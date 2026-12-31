@@ -1,0 +1,11 @@
+node_modules/
+dist/
+assets/refs/*.png
+assets/refs/*.jpg
+assets/refs/*.webp
+capturas/
+
+# La firma de la app no se publica nunca
+*.keystore
+android/build/
+node_modules/

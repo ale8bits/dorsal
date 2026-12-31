@@ -1,0 +1,82 @@
+import { BALANCE_CONFIG } from '../../config/balance.ts';
+import type { CareerState, DramaEffects, Talk, TalkKind, Temper } from '../../types/index.ts';
+import { applyEffects } from './drama.ts';
+import { leanByTone } from './persona.ts';
+import { befriend, memoryOf, pledge } from './memory.ts';
+import { clubOf, draw, pick } from './world.ts';
+import { shuffled } from './schedule.ts';
+
+const T = BALANCE_CONFIG.talks;
+const TEMPERS: readonly Temper[] = ['exigente', 'cercano', 'estratega', 'orgulloso'];
+
+/** Conversación en curso. Vive en la sesión: si recargas a medias, no gastas el hueco. */
+export interface Conversation {
+  kind: TalkKind;
+  rounds: { talk: Talk; who: string; temper: Temper; order: number[] }[];
+  step: number;
+  /** Respuesta dada en la ronda actual, a la espera de "Seguir". */
+  answer: { option: number; fit: -1 | 0 | 1; effects: DramaEffects; pledged: boolean } | null;
+}
+
+const temperOf = (name: string): Temper => TEMPERS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TEMPERS.length]!;
+
+/** Qué charlas encajan con lo que acaba de pasarte. */
+function fits(st: CareerState, t: Talk): boolean {
+  const r = st.lastReport;
+  if (!t.when) return true;
+  if (!r) return false;
+  const mine = r.home === st.player.clubId ? 0 : 1;
+  const diff = r.score[mine]! - r.score[1 - mine]!;
+  switch (t.when) {
+    case 'victoria': return diff > 0;
+    case 'derrota': return diff < 0;
+    case 'gol': return r.goals > 0;
+    case 'poco': return r.minutes < 45;
+  }
+}
+
+export function startTalk(st: CareerState, kind: TalkKind, talks: readonly Talk[]): Conversation {
+  const rng = draw(st, 'drama');
+  const club = clubOf(st, st.player.clubId);
+  const bag = talks.filter((t) => t.kind === kind && fits(st, t));
+  // Lo que viene a cuento sale antes que lo genérico.
+  const chosen = shuffled(rng, bag).sort((a, b) => Number(!!b.when) - Number(!!a.when)).slice(0, T.rounds[kind]);
+  // Tu amigo siempre se sienta contigo.
+  const pal = memoryOf(st).friend?.id;
+  const mates = shuffled(rng, club.squad).sort((a, b) => Number(b.id === pal) - Number(a.id === pal));
+  return {
+    kind, step: 0, answer: null,
+    rounds: shuffled(rng, chosen).map((talk, i) => {
+      const who = kind === 'hablar-dt' ? club.coachName : kind === 'vestuario' ? mates[i]!.name : talk.who ?? pick(rng, T.reporters);
+      return { talk, who, temper: temperOf(who), order: shuffled(rng, talk.options.map((_, k) => k)) };
+    }),
+  };
+}
+
+/** Elige una respuesta. El mismo tono cae distinto según con quién hables. */
+export function answerTalk(st: CareerState, c: Conversation, option: number): boolean {
+  const round = c.rounds[c.step];
+  const o = round?.talk.options[option];
+  if (!round || !o || c.answer) return false;
+  let fit: -1 | 0 | 1 = 0;
+  let effects: DramaEffects;
+  if (c.kind === 'hablar-dt' || c.kind === 'vestuario') {
+    fit = T.fit[round.temper][o.tone];
+    const by = T.gain[c.kind][fit + 1]!;
+    effects = { [c.kind === 'hablar-dt' ? 'coach' : 'dressingRoom']: by, ...(fit !== 0 ? { morale: fit * 2 } : {}) };
+  } else effects = { ...(c.kind === 'prensa' ? T.press[o.tone] : {}), ...o.effects };
+  applyEffects(st, effects);
+  if (c.kind === 'vestuario' && fit === 1) befriend(st, round.who);
+  // Lo que se dice con ambición se apunta. El DT solo lo toma como promesa si le gustó.
+  const pledged = o.tone === 'ambicioso' && (c.kind === 'prensa' || (c.kind === 'hablar-dt' && fit === 1)) && pledge(st, c.kind === 'prensa' ? 'prensa' : 'dt', round.who);
+  leanByTone(st, o.tone);
+  c.answer = { option, fit, effects, pledged };
+  return true;
+}
+/** Pasa a la siguiente pregunta; false cuando ya no quedan. */
+export function nextTalk(c: Conversation): boolean {
+  if (!c.answer) return true;
+  c.answer = null;
+  c.step++;
+  return c.step < c.rounds.length;
+}
