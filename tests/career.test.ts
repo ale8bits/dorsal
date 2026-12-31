@@ -80,7 +80,7 @@ test('24 carreras completas, de los 15 al retiro, sin bloqueos ni estados invál
   assert.ok(Math.max(...peaks) >= 86 && Math.min(...peaks) <= 88, `picos ${peaks.join(' ')}`);
 });
 
-test('en liga todos juegan 18 partidos, una vez por jornada', () => {
+test('en liga todos juegan los mismos partidos, una vez por jornada', () => {
   const ids = Array.from({ length: 10 }, (_, i) => `c${i}`);
   const all = roundRobin('x', ids);
   assert.equal(all.length, 90);
@@ -94,7 +94,7 @@ test('en liga todos juegan 18 partidos, una vez por jornada', () => {
   for (const league of CATALOG.leagues) {
     const rows = standings(st, league.id);
     // Con los ascensos cambian de liga cuatro clubes por país: se comprueba el resto.
-    if (!Object.entries(B.season.promotions).flat().includes(league.id)) assert.ok(rows.every((r) => r.played === 18), league.id);
+    if (!Object.entries(B.season.promotions).flat().includes(league.id)) assert.ok(rows.every((r) => r.played === (rows.length > 10 ? 19 : 18)), `${league.id}: ${rows.map((r) => r.played)}`);
   }
 });
 

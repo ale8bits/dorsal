@@ -98,7 +98,8 @@ export class LiveMatch {
     const state = this.game.view();
     if (!state || !match) return;
     this.sync = this.net?.begin({ step: (a, b) => this.game.tick(a, b), save: () => JSON.stringify(this.game.match), load: (text) => this.game.loadMatch(text) }) ?? null;
-    root.innerHTML = matchShell(hudView(state, match), this.duo);
+    const h = hudView(state, match);
+    root.innerHTML = matchShell(h, this.duo);
     this.scene = new Scene(document.getElementById('pitch') as HTMLCanvasElement);
     this.scene.captainId = state.player.squadStatus === 'capitan' ? state.player.id : null;
     this.visuals = matchVisuals(state, match);
@@ -111,11 +112,10 @@ export class LiveMatch {
     void goWide();
     document.addEventListener('visibilitychange', this.onHide);
     this.sound.start();
-    this.crowd = new Crowd(this.sound, match, crowdSize(match.pitch.boundary === 'muros' ? 5 : state.clubs.find((c) => c.id === match.teams.local.clubId)?.tier ?? 2));
+    this.crowd = new Crowd(this.sound, match, crowdSize(match.pitch.boundary === 'muros' ? 5 : state.clubs.find((c) => c.id === match.teams.local.clubId)?.tier ?? 2), { local: h.home.name, visitante: h.away.name });
     this.cinema = new Cinema(this.scene);
     this.turn = match.seed % 5;
-    if (match.tick === 0) this.wait(true); else this.sound.whistle();
-    this.seen = match.events.length;
+    if (match.tick === 0) this.wait(true); else this.sound.whistle(); this.seen = match.events.length;
     if (match.half === 2) {
       // Entras desde el banquillo: tu cambio también se ve.
       this.toast('Te llaman: entras al campo');
@@ -172,7 +172,7 @@ export class LiveMatch {
     this.controls.enabled = false;
     if (this.rival) this.rival.enabled = false;
     this.controls.clear();
-    this.sound.silence();
+    this.sound.silence(); this.crowd?.leave();
   }
   private resize(): void {
     const el = document.querySelector('.match');

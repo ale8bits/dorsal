@@ -83,6 +83,8 @@ export interface SeasonState {
   renegotiated: boolean;
   /** Fechas en las que tu equipo jugó, para repartir minutos. */
   teamMatches: number;
+  /** Los que esperan rival en octavos mientras se juega el play-off. */
+  seeds?: Record<string, string[]>;
 }
 
 /** Una línea de la ficha del partido. `other`: quien asistió o quien se fue en el cambio. */

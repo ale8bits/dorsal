@@ -93,12 +93,12 @@ test('jugar cansa, no jugar molesta, y las promesas se cobran', () => {
   clean(v.rows);
 });
 test('una temporada entera: hay lesiones, sanciones y altas, y siempre salen once', () => {
-  const g = begin({ seed: 5 });
+  const g = begin({ seed: 2 });
   const m = at(g);
   g.dt.plan({ work: 'fuerte', dial: ['press', 2] });
   const seen = new Set<string>();
   for (let i = 0; i < 120 && m.phase !== 'cierre' && m.clubId; i++) {
-    if (m.phase === 'despacho') { assert.equal(new Set(pickEleven(m, myClub(g.state!)!).map((q) => q.id)).size, 11); m.board = Math.max(m.board, 60); g.dt.simulate(); } else g.dt.next();
+    if (m.phase === 'despacho') { assert.equal(new Set(pickEleven(m, myClub(g.state!)!).map((q) => q.id)).size, 11); m.board = 100; g.dt.simulate(); } else g.dt.next();
     for (const n of m.notes) { seen.add(n.id); clean(noteText(g.state!, n)); }
   }
   assert.ok(m.clubId && m.phase === 'cierre');

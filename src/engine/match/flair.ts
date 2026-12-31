@@ -9,6 +9,21 @@ import { dirOf, dist, has, isKeeper, rnd, topSpeed } from './geometry.ts';
 const D = BALANCE_CONFIG.match.dribble;
 const FX = BALANCE_CONFIG.skills.fx;
 
+/**
+ * Con qué fuerza se la adelanta: la justa para volver a tenerla en el pie `long` segundos después, corra lo que corra
+ * quien la toca y esté como esté el césped.
+ */
+function longTouch(s: MatchState, p: MatchPlayer): number {
+  const c = BALANCE_CONFIG.match.player;
+  const T = D.long;
+  const top = topSpeed(p);
+  const now = Math.min(top, Math.hypot(p.vel.x, p.vel.y));
+  const rise = (top - now) / (c.acceleration * (0.75 + p.skill.dribbling / 300));
+  const run = top * T - (top - now) * rise / 2;
+  const roll = BALANCE_CONFIG.match.surfaces[s.pitch.surface].rollDecel;
+  return (run + c.controlRadius - dist(p.pos, s.ball)) / T + roll * T / 2 + D.longDrag * top;
+}
+
 /** Finta que deja atrás al rival, o toque largo para ganarle la carrera. Cuesta energía y puede salir mal. */
 export function dribbleMove(s: MatchState, p: MatchPlayer, move: Vec2, long: boolean): void {
   if (p.actionLock > 0 || p.touchLock > 0 || isKeeper(p)) return;
@@ -17,7 +32,7 @@ export function dribbleMove(s: MatchState, p: MatchPlayer, move: Vec2, long: boo
   p.energy = Math.max(0, p.energy - D.energy * (has(s, p, 'elastica') ? 0.5 : 1));
   p.facing = angle;
   if (long) {
-    const v = topSpeed(p) + D.longTouch;
+    const v = longTouch(s, p);
     s.ballOwnerId = null;
     s.lastTouchId = p.id;
     s.pass = null;

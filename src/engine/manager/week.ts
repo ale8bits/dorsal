@@ -7,7 +7,8 @@ import { createMatch } from '../match/setup.ts';
 import { closeClubGroups, openClubWorld } from '../career/clubworld.ts';
 import { simulateScore } from '../career/matchday.ts';
 import { liveSheet, simulatedSheet } from '../career/matchsheet.ts';
-import { advanceKnockout, CONTINENTAL, currentSlot, fixturesOf, isKnockout, isNational, nextUserFixture } from '../career/schedule.ts';
+import { advanceKnockout, CONTINENTAL, currentSlot, fixturesOf, isKnockout, isNational, nextUserFixture, weeksOf } from '../career/schedule.ts';
+import { closePhase } from '../career/continental.ts';
 import { styleOf, teamSheet } from '../career/squads.ts';
 import { isDerby } from '../career/story.ts';
 import { clubOf, draw } from '../career/world.ts';
@@ -70,7 +71,7 @@ export function settleDt(st: CareerState, live: { match: MatchState; shootout?: 
     f.score = f === mine && live ? [live.match.teams.local.goals, live.match.teams.visitante.goals] : simulateScore(rng, h, a, f === mine ? TEAM.open[m.plan.mentality] : 1);
     if (isKnockout(slot, f) && f.score[0] === f.score[1]) f.penalties = f === mine && live?.shootout ? (live.shootout === 'local' ? f.home : f.away) : rng() < 0.5 + (h - a) * 0.01 ? f.home : f.away;
   }
-  const weeks = slot.kind === 'L' ? 2 : 1;
+  const weeks = weeksOf(st, slot);
   if (mine && club) {
     const sheet = live ? liveSheet(live.match) : simulatedSheet(st, mine, { score: mine.score!, minutes: 0, goals: 0, assists: 0, rating: 0, yellow: false, red: false, energy: 100, injured: false, cleanSheet: false }, club.id, 'fuera');
     st.lastReport = { competitionId: mine.competitionId, home: mine.home, away: mine.away, score: mine.score!, penalties: mine.penalties, minutes: 0, goals: 0, assists: 0, rating: null, yellow: false, red: false, ovrBefore: club.ovr, ovrAfter: club.ovr, income: 0, notes: [], sheet };
@@ -87,16 +88,21 @@ export function settleDt(st: CareerState, live: { match: MatchState; shootout?: 
     learn(m, mine !== undefined);
     if (m.clock % TEAM.staff.every === TEAM.staff.every - 1) freshCandidates(st, dice(st));
     const cup = slot.kind !== 'L';
+    const won3 = mine !== undefined && (mine.home === club.id ? 1 : -1) * (mine.score![0] - mine.score![1]) > 0;
     const won = mine !== undefined && cup && isKnockout(slot, mine) && (mine.penalties ?? (mine.score![0] > mine.score![1] ? mine.home : mine.away)) === club.id;
     if (won) wonRound(st, mine!.competitionId);
     book(st, {
       ...weeklyFlows(st, weeks),
       ...(mine && mine.home === club.id && slot.kind !== 'W' ? { taquilla: gateFor(st, cup) } : {}),
+      // Ganar en la fase de liga también paga, aunque menos que pasar una ronda.
+      ...(mine?.group && slot.kind === 'E' && won3 ? { premios: m.money.scale * MANAGER.money.europeWin } : {}),
       ...(won ? { premios: m.money.scale * (CONTINENTAL.includes(mine!.competitionId) || mine!.competitionId === 'clubes' ? MANAGER.money.europeRound : MANAGER.money.cupRound) } : {}),
     });
   }
   if (!isNational(slot)) worldNews(st, fixturesOf(st, slot), slot.kind === 'L');
   closeClubGroups(st, slot);
+  const alive = closePhase(st, slot);
+  if (club && alive.includes(club.id)) { wonRound(st, st.season.fixtures.findLast((f) => f.home === club.id || f.away === club.id)!.competitionId); note(st, 'pasa'); }
   const champions = slot.kind === 'L' || isNational(slot) ? [] : advanceKnockout(st, slot);
   if (mine && club && champions.includes(club.id)) { lift(st, TITLE[mine.competitionId]!, mine.competitionId); book(st, { premios: m.money.scale * MANAGER.money.title }); }
   st.date = addWeeks(st.date, weeks);

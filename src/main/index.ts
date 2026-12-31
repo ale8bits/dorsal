@@ -8,7 +8,9 @@ import { leaveWide } from './touch.ts';
 import { heirDraft } from '../app/museum.ts';
 import { Music } from '../platform/music.ts';
 import { Sound } from '../platform/sound.ts';
+import { voice } from './voice.ts';
 import { create, type Draft } from '../ui/create.ts';
+import { turnLook } from '../ui/looks.ts';
 import { goodbye } from '../ui/journey.ts';
 import { dealRoom } from '../ui/deal.ts';
 import { dealTalk, tableView } from '../app/bargain.ts';
@@ -38,6 +40,7 @@ import { careers } from '../ui/slots.ts';
 import { DtDesk } from './dt.ts';
 import { Director } from '../app/director.ts';
 import { LiveScene } from './scene.ts';
+import { ui as deals } from '../ui/dt-trade.ts';
 import { cinema } from '../ui/scene.ts';
 import { LiveGala } from './gala.ts';
 import { LiveMatch } from './live.ts';
@@ -86,23 +89,23 @@ const draft: Draft = {
   name: '', nationId: 'es', position: 'DC', roll: seed(), clubId: '', aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 }, start: { ...START_DRAFT },
 };
 try {
-  const saved = JSON.parse(storage.read('ballszn_fc_ajustes') ?? '{}') as { half?: number; muted?: boolean; music?: boolean; offside?: boolean; difficulty?: Difficulty; switching?: SwitchMode; keys?: KeyLayout; scenes?: SceneLevel };
+  const saved = JSON.parse(storage.read('ballszn_fc_ajustes') ?? '{}') as { half?: number; muted?: boolean; music?: boolean; voice?: boolean; speaker?: string; offside?: boolean; difficulty?: Difficulty; switching?: SwitchMode; keys?: KeyLayout; scenes?: SceneLevel };
   if (saved.half) game.halfSeconds = saved.half;
   sound.muted = saved.muted === true;
-  music.off = saved.music === false;
+  music.off = saved.music === false; voice.off = saved.voice === false; voice.want = saved.speaker ?? '';
   game.offside = saved.offside !== false;
   if (saved.switching) game.switching = saved.switching;
   if (saved.keys && LAYOUTS[saved.keys]) useLayout(saved.keys);
   if (saved.difficulty) game.difficulty = saved.difficulty;
   if (saved.scenes) director.level = saved.scenes;
 } catch { /* ajustes ilegibles: valen los de serie */ }
-const saveSettings = () => storage.write('ballszn_fc_ajustes', JSON.stringify({ half: game.halfSeconds, muted: sound.muted, music: !music.off, offside: game.offside, difficulty: game.difficulty, switching: game.switching, keys: layout(), scenes: director.level }));
+const saveSettings = () => storage.write('ballszn_fc_ajustes', JSON.stringify({ half: game.halfSeconds, muted: sound.muted, music: !music.off, voice: !voice.off, speaker: voice.want, offside: game.offside, difficulty: game.difficulty, switching: game.switching, keys: layout(), scenes: director.level }));
 
-const settings = () => screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off, director.level);
+const settings = () => screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off, director.level, { on: !voice.off, name: voice.name, choices: voice.choices });
 function careerScreen(): string {
   const st = game.state!;
   if (director.now) return cinema();
-  if (st.manager) return desk.screen(st, tab);
+  if (st.manager) { deals.tables = director.level !== 'no'; return desk.screen(st, tab); }
   if (st.phase === 'retirado') return flow.retirement(st);
   if (st.phase === 'despedida') return goodbye(st);
   if (momentView(st)) return galaScript(st) ?? titleScript(st) ? gala() : story.moment(st);
@@ -229,7 +232,7 @@ const commands: Record<string, (arg: string) => void> = {
   'goodbye-play': () => { if (game.playFarewell()) enter(new LiveMatch(game, controls, sound)); },
   'goodbye-skip': () => game.skipFarewell(),
   skin: (i) => { draft.look.skin = Number(i); },
-  hair: () => { draft.look.hair = (draft.look.hair + 1) % 7; },
+  look: (arg) => turnLook(draft.look, arg, Math.random),
   haircolor: (i) => { draft.look.hairColor = Number(i); },
   start: () => {
     const { heir } = draft;
@@ -297,6 +300,8 @@ const commands: Record<string, (arg: string) => void> = {
   next: () => { game.next(); window.scrollTo(0, 0); },
   retire: () => { if (confirm('¿Colgar las botas? La carrera termina aquí.')) game.retire(); },
   half: (s) => { game.halfSeconds = Number(s); saveSettings(); },
+  voice: () => { voice.off = !voice.off; saveSettings(); if (voice.off) voice.hush(); else voice.say('Probando. Se escucha bien.', 0.2); },
+  narrator: () => { voice.off = false; voice.swap(); saveSettings(); },
   mute: () => { sound.muted = !sound.muted; saveSettings(); },
   walkout: () => { if (live instanceof LiveMatch) live.begin(true); },
   kickoff: () => { if (live instanceof LiveMatch) live.begin(false); },

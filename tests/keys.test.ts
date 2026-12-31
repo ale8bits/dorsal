@@ -17,7 +17,7 @@ test('cada reparto de teclas tiene todas las acciones y ninguna tecla hace dos c
 test('las instrucciones nombran la tecla que de verdad hace cada cosa', () => {
   const said = { Espacio: 'pass', K: 'shoot', L: 'through', I: 'cross', J: 'skill', C: 'shield', E: 'curl', Q: 'switch', Mayús: 'sprint' };
   for (const [id, s] of Object.entries(LAYOUTS)) for (const [old, action] of Object.entries(said)) {
-    const label = keyText(old, id as keyof typeof LAYOUTS);
+    const label = keyText(old, id as keyof typeof LAYOUTS).split(' o ')[0]!;
     assert.equal(s.keys[label === 'Espacio' ? 'Space' : label === 'Mayús' ? 'ShiftLeft' : `Key${label}`], action, `${id}: ${old}`);
   }
   assert.equal(keyText('Espacio pase · K tiro · L filtrado', 'wasd'), 'K pase · L tiro · I filtrado');

@@ -1,3 +1,4 @@
+import { plainLook } from '../engine/core/look.ts';
 import { REMARK_EVERY, SCENE_EFFECTS } from '../config/scenes.ts';
 import { DT_STYLES } from '../data/manager.ts';
 import { AWARDED } from '../data/scene-lines.ts';
@@ -11,25 +12,25 @@ import type { CareerState, Club, DtNote, Fixture, SceneBeat, SceneReply, Script,
 import type { Effect } from '../config/press.ts';
 import { deskView, dtReviewView, moneyView, noteText } from './dt.ts';
 import { inboxView, pressView, type MailView } from './dt-press.ts';
+import { drawScene, tiesOf, tieScene } from './draw.ts';
 import type { Game } from './game.ts';
 import { clubVoices, fill, lower, marginOf, moodOf, pickBy, plus, seedOf, squadVoice, Stage, tickerOf, type Scene, type Voices } from './stage.ts';
 
 /** Lo que se compara antes y después de cada orden. */
-export interface DtBefore { clubId: string | null; phase: string; note: DtNote | undefined; squad: SquadPlayer[]; played: Set<Fixture>; year: number }
+export interface DtBefore { clubId: string | null; phase: string; note: DtNote | undefined; squad: SquadPlayer[]; played: Set<Fixture>; ties: Set<Fixture>; year: number }
 const playedBy = (st: CareerState, id: string | null): Fixture[] => st.season.fixtures.filter((f) => f.score && (f.home === id || f.away === id));
 export function beforeDt(st: CareerState): DtBefore {
   const m = dt(st);
-  return { clubId: m.clubId, phase: m.phase, note: m.notes[0], squad: [...(myClub(st)?.squad ?? [])], played: new Set(playedBy(st, m.clubId)), year: st.season.year };
+  return { clubId: m.clubId, phase: m.phase, note: m.notes[0], squad: [...(myClub(st)?.squad ?? [])], played: new Set(playedBy(st, m.clubId)), ties: tiesOf(st, m.clubId), year: st.season.year };
 }
 
-function voicesOf(st: CareerState, club: Club, he?: SquadPlayer, other?: SquadPlayer): Voices {
+export function voicesOf(st: CareerState, club: Club, he?: SquadPlayer, other?: SquadPlayer): Voices {
   const m = dt(st);
-  const { skin, hair, hairColor } = st.player.appearance;
   const all = clubVoices(club, m.plan.takers.captain ?? undefined);
   const aide = m.staff.find((s) => s.role === 'asistente');
   const n = seedOf(club.id) + m.clock;
   return {
-    ...all, yo: { name: m.name, look: { skin, hair, hairColor }, wear: 'traje' },
+    ...all, yo: { name: m.name, look: plainLook(st.player.appearance), wear: 'traje' },
     ayudante: { name: aide?.name ?? 'Tu ayudante', look: { skin: n % 5, hair: 1, hairColor: 2 }, wear: 'chandal' },
     prensa1: { name: pickBy(T.REPORTERS, n) }, prensa2: { name: pickBy(T.REPORTERS, n + 1) }, leyenda: { name: 'Una leyenda del club', look: { skin: n % 4, hair: 0, hairColor: 4 }, wear: 'traje', color: '#5b4a2e' },
     ...(he ? { él: squadVoice(he) } : {}), ...(other ? { otro: squadVoice(other) } : {}),
@@ -104,6 +105,7 @@ function noteScene(st: CareerState, n: DtNote, was: DtBefore, game: Game): Scene
   const stage = new Stage(club, voicesOf(st, club, he), { ...varsOf(st, club), ...n.vars });
   const show = (script: Script, more: Record<string, string> = {}, big = false): Scene => ({ big, beats: stage.play(script, more) });
   if (n.id === 'llega' || n.id === 'llega-cedido') return he ? show(pickBy(T.SIGNED, seed), { from: n.vars.from ? `Llega de: ${n.vars.from}.` : '' }) : null;
+  if (n.id === 'firmado') { const c = dt(st).trade.coming?.find((x) => x.name === n.vars.who); const q = c && clubOf(st, c.clubId).squad.find((x) => x.id === c.playerId); return q ? { big: false, beats: new Stage(club, voicesOf(st, club, q), { ...varsOf(st, club), ...n.vars }).play(T.SIGNED_AHEAD) } : null; }
   if (n.id === 'vendido' || n.id === 'sale-cedido') return he ? show(pickBy(T.SOLD, seed), { to: n.vars.club ?? '' }) : null;
   if (n.id === 'renovado') return he ? show(pickBy(T.RENEWED, seed)) : null;
   if (n.id === 'baja') return he ? show(T.RELEASED) : null;
@@ -152,13 +154,19 @@ function journey(st: CareerState, was: DtBefore): Scene | null {
   return { big: false, beats };
 }
 
+/** El sorteo continental, si vuestro club está. */
+function galaOf(game: Game): Scene | null {
+  const st = game.state!;
+  const club = myClub(st);
+  return club && drawScene(st, club.id, new Stage(club, voicesOf(st, club), varsOf(st, club)), (tone) => { const tags = measured(st, () => applyEffect(st, SCENE_EFFECTS.party[tone])); game.keep(); return tags; });
+}
 /** Lo que merece verse tras una orden. `later` espera a que dejes el informe del partido. */
 export function afterDt(game: Game, was: DtBefore | null, cmd: string, arg: string): { now: Scene[]; later: Scene[] } {
   const st = game.state!;
   const m = dt(st);
   const now: (Scene | null)[] = [];
   const later: Scene[] = [];
-  if (cmd === 'dt-start') return { now: [m.clubId ? arrival(game) : waiting(st)].filter((s) => s !== null), later };
+  if (cmd === 'dt-start') return { now: (m.clubId ? [arrival(game), galaOf(game)] : [waiting(st)]).filter((s) => s !== null), later };
   if (!was) return { now: [], later };
   const old = was.clubId ? clubOf(st, was.clubId) : null;
   const cut = was.note ? m.notes.indexOf(was.note) : m.notes.length;
@@ -193,7 +201,8 @@ export function afterDt(game: Game, was: DtBefore | null, cmd: string, arg: stri
     if (v?.club && v.fired) now.push({ big: true, beats: new Stage(old, voicesOf(st, old), varsOf(st, old)).play(T.FIRED) });
     else if (v?.club) { const top = v.goals[0]; now.push({ big: true, beats: new Stage(old, voicesOf(st, old), { ...varsOf(st, old), place: String(v.position), league: v.competition }).play(T.YEAR_END[v.board < 45 ? 'mal' : top?.state === 'cumplido' && v.board >= 62 ? 'bien' : 'normal']) }); }
   }
-  if (cmd === 'dt-next' && was.phase === 'cierre' && m.clubId) { const club = myClub(st)!; now.push({ big: true, beats: new Stage(club, voicesOf(st, club), varsOf(st, club)).play(T.NEW_YEAR) }); }
+  if (cmd === 'dt-next' && was.phase === 'cierre' && m.clubId) { const club = myClub(st)!; now.push({ big: true, beats: new Stage(club, voicesOf(st, club), varsOf(st, club)).play(T.NEW_YEAR) }, galaOf(game)); }
+  else if (m.clubId && m.clubId === was.clubId && old && m.phase === 'despacho') now.push(tieScene(st, old.id, was.ties, new Stage(old, voicesOf(st, old), varsOf(st, old))));
   return { now: now.filter((s) => s !== null), later };
 }
 

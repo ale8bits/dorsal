@@ -1,3 +1,4 @@
+import { plainLook } from '../engine/core/look.ts';
 import { SHOP } from '../data/shop.ts';
 import { ITEMS, lifeOf } from '../engine/career/life.ts';
 import { clubOf } from '../engine/career/world.ts';
@@ -34,7 +35,7 @@ export function hallView(st: CareerState): Hall {
       awards.set(name, a);
     }
   });
-  const out: Hall = { pieces: [], rooms: [], length: 0, me: { look: { skin: p.appearance.skin, hair: p.appearance.hair, hairColor: p.appearance.hairColor }, kit: kitOf(m.shirts.at(-1)!.club), jersey: p.jersey, keeper: p.position === 'POR' }, tone: m.shirts.at(-1)!.club.primary };
+  const out: Hall = { pieces: [], rooms: [], length: 0, me: { look: plainLook(p.appearance), kit: kitOf(m.shirts.at(-1)!.club), jersey: p.jersey, keeper: p.position === 'POR' }, tone: m.shirts.at(-1)!.club.primary };
   let x = 6;
   const room = (name: string, list: Bare[], gap: number): void => {
     if (!list.length) return;

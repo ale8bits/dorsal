@@ -50,6 +50,9 @@ export interface Appearance {
   hair: number;
   hairColor: number;
   boots: number;
+  beard?: number;
+  build?: number;
+  extra?: number;
 }
 
 export interface Relationships {
@@ -125,5 +128,5 @@ export interface SquadPlayer {
   ovr: number;
   potential: number;
   /** Solo las figuras: el resto recibe una cara estable a partir de su id. */
-  look?: { skin: number; hair: number; hairColor: number };
+  look?: { skin: number; hair: number; hairColor: number; beard?: number; build?: number; extra?: number };
 }

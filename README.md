@@ -37,6 +37,8 @@ Botones, como en DLS: **B** pasa (cuanto más lo aprietas, más lejos; a tope, a
 
 Ahí llevas a todo el equipo: sin balón cambias de jugador con **Q** (**U** el segundo jugador, **LB** en el mando, **C** en el celular). En la carrera de jugador solo llevas al tuyo; en el Modo Mánager, a todos.
 
+**Comentarista**: narra paradas, tiros libres, tarjetas, goles y a los jugadores importantes. Usa las voces en español del aparato; en una PC con Windows, abre el juego con **Microsoft Edge**, que trae las mejores. Se cambia o se apaga en **Ajustes**.
+
 **Modo Mánager**: al empezar una carrera eliges si juegas o diriges. Llevas la pizarra, el vestuario, los fichajes, la cantera, las cuentas, la prensa y la relación con la directiva y la afición de un club que parte de su situación real a 31-12-2026. Cada partido lo puedes jugar, dirigir desde la banda o simular.
 
 **Escenas**: en las dos carreras, lo importante se vive con diálogo: tu llegada, la rueda de prensa, el vestuario, los fichajes, las lesiones, los títulos o el despido. Se saltan con un botón, y en Ajustes eliges verlas todas, solo las importantes o ninguna.

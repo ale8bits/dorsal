@@ -4,6 +4,7 @@ import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
 import { journeyOf } from './aims.ts';
 import { draftContract } from './contracts.ts';
+import { company, embody } from './figure.ts';
 import { advance, settleMatchday } from './matchday.ts';
 import { ownerOf, spareNumber, welcomeNumber } from './number.ts';
 import { attributesForOverall } from './rating.ts';
@@ -18,12 +19,16 @@ export function beginCareer(catalog: Catalog, options: CareerOptions): CareerSta
   const st = createCareer(catalog, options);
   st.origin = plan.id;
   if (clubOf(st, options.clubId).tier !== 5) turnPro(st, catalog, plan, options.clubId);
+  if (plan.figure) embody(st, plan.figure, streamRng(st.seed, 'career', 4));
+  if (plan.figure || plan.id === 'real') company(st, plan.rival ?? null);
   startSeason(st);
   if (plan.when !== 'agosto') skipTo(st, plan);
   if (st.player.birth.year <= st.date.year - START.known || plan.id === 'real') {
     storyOf(st).seen.push('debut', 'primer-gol');
     journeyOf(st).chapter = 3;
   }
+  // Quien llega con partidos jugados también tiene su bienvenida.
+  addMoment(st, { type: 'bienvenida', clubId: st.player.clubId, year: st.date.year });
   advance(st);
   return st;
 }
@@ -52,6 +57,12 @@ function turnPro(st: CareerState, catalog: Catalog, plan: StartPlan, clubId: str
   }
   if (twin) {
     p.name = twin.name;
+  }
+  if (plan.id === 'leyenda') {
+    // Dos con el mismo nombre no caben: el veterano de hoy deja su sitio.
+    for (const c of st.clubs) c.squad = c.squad.map((q) => (q.name === p.name ? understudy(st, c, q, catalog, rng) : q));
+  }
+  if (twin) {
     for (const c of st.clubs) c.squad = c.squad.map((q) => (q.name === twin.name && q.birth.year === twin.birth.year && q.birth.week === twin.birth.week ? understudy(st, c, q, catalog, rng) : q));
   }
   st.contract = { ...draftContract(st, club, START.years), ...(rule?.bet ? { bet: true as const, promisedStatus: 'rotacion' as const } : {}) };

@@ -4,6 +4,8 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- Para encontrar la voz del teléfono, que hace de comentarista. -->
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
   <application android:label="Dorsal" android:icon="@drawable/icon" android:theme="@style/Game" android:appCategory="game" android:allowBackup="true" android:hardwareAccelerated="true">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="sensorLandscape" android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale">

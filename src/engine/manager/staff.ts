@@ -5,6 +5,7 @@ import { clamp } from '../core/math.ts';
 import type { Rng } from '../core/rng.ts';
 import { pick } from '../career/world.ts';
 import { benches, dt, note } from './core.ts';
+import { ledger } from './finance.ts';
 
 const T = TEAM.staff;
 const wageOf = (scale: Euros, level: number): Euros => Math.round(scale * T.wage[level]!);
@@ -31,7 +32,7 @@ export function hireStaff(st: CareerState, id: string): OfferResult {
   if (!who) return { ok: false, reason: 'Ya no está disponible.' };
   const fee = staffFee(who);
   if (fee > m.money.transfers) return { ok: false, reason: 'No te alcanza el presupuesto de fichajes para contratarle.' };
-  m.money.transfers -= fee;
+  m.money.transfers -= fee; ledger(st, { 'cuerpo-tecnico': -fee });
   m.staff = [...m.staff.filter((x) => x.role !== who.role), who];
   m.hire = m.hire.filter((x) => x.id !== id);
   note(st, 'ayudante', { who: who.name, role: who.role });

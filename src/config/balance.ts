@@ -81,7 +81,9 @@ export const BALANCE_CONFIG = {
   },
 
   /** Copa Libertadores: puestos por liga jugada, invitados por país y tamaño. */
-  libertadores: { countries: ['AR', 'BR', 'CL', 'CO', 'EC', 'PE', 'PY', 'UY', 'VE'] as string[], places: 3, perCountry: 2, size: 16, surprise: 6 },
+  /** Fase previa de los torneos continentales: fechas, ronda de octavos, equipos mínimos e intentos de evitar cruces del mismo país. */
+  continental: { rounds: 6, last16: 8, least: 12, tries: 400 },
+  libertadores: { countries: ['AR', 'BR', 'CL', 'CO', 'EC', 'PE', 'PY', 'UY', 'VE'] as string[], /** Plazas por liga; las que no salen aquí, `other`. */ places: { 'liga-br': 7, 'liga-ar': 6 } as Record<string, number>, other: 4, perCountry: 3, size: 32, surprise: 6 },
 
   energy: {
     matchCost: 34, trainingCost: 10, weeklyRecovery: 26, restBonus: 16,
@@ -96,13 +98,15 @@ export const BALANCE_CONFIG = {
   },
 
   season: {
-    leagueRounds: 18, clubsPerLeague: 10, squadSize: 20, promoted: 2, /** Segunda división → primera. */ promotions: { segunda: 'laliga', 'liga-en': 'premier', 'liga-de': 'bundesliga', 'liga-it': 'seriea', 'liga-fr2': 'liga-fr', 'liga-br2': 'liga-br', 'liga-ar2': 'liga-ar' } as Record<string, string>,
-    /** Orden de la temporada: L liga, C copa (8 equipos), E Europa: Champions (16), Europa League y Conference (8, desde cuartos), I ventana de invierno. */
-    calendar: ['L', 'L', 'L', 'C', 'L', 'L', 'L', 'E', 'L', 'L', 'L', 'I', 'L', 'L', 'C', 'L', 'E', 'L', 'L', 'L', 'E', 'L', 'L', 'L', 'C', 'E'],
-    europeanPlaces: { laliga: 3, premier: 4, seriea: 3, bundesliga: 2, eredivisie: 1, 'liga-fr': 2, 'liga-pt': 1 } as Record<string, number>,
-    /** Puestos siguientes, en orden: cada torneo suma ocho. */
-    uelPlaces: { laliga: 2, premier: 1, seriea: 1, bundesliga: 1, eredivisie: 1, 'liga-fr': 1, 'liga-pt': 1 } as Record<string, number>,
-    ueclPlaces: { laliga: 1, premier: 1, seriea: 1, bundesliga: 1, eredivisie: 1, 'liga-fr': 1, 'liga-pt': 1, 'liga-tr': 1 } as Record<string, number>,
+    squadSize: 20, promoted: 2, /** Segunda división → primera. */ promotions: { segunda: 'laliga', 'liga-en': 'premier', 'liga-de': 'bundesliga', 'liga-it': 'seriea', 'liga-fr2': 'liga-fr', 'liga-br2': 'liga-br', 'liga-ar2': 'liga-ar' } as Record<string, string>,
+    /** Orden de la temporada: L liga (19 jornadas: una vuelta en las de 20 clubes, dos en las de 10), C copa (8 equipos), E torneo continental (6 de fase, play-off, octavos… final), I ventana de invierno. */
+    calendar: [...'LLELLELCLELLELLELILELCLELLELELCELE'],
+    /** 36 clubes en la Champions; 24 en la Europa League y en la Conference. */
+    europeanPlaces: { laliga: 5, premier: 5, seriea: 4, bundesliga: 4, 'liga-fr': 4, eredivisie: 3, 'liga-pt': 3, 'liga-tr': 3, 'liga-gr': 3, 'liga-sc': 2 } as Record<string, number>,
+    uelPlaces: { laliga: 3, premier: 3, seriea: 3, bundesliga: 3, 'liga-fr': 3, eredivisie: 2, 'liga-pt': 2, 'liga-tr': 2, 'liga-gr': 2, 'liga-sc': 1 } as Record<string, number>,
+    ueclPlaces: { laliga: 2, premier: 2, seriea: 2, bundesliga: 2, 'liga-fr': 2, eredivisie: 2, 'liga-pt': 3, 'liga-tr': 3, 'liga-gr': 3, 'liga-sc': 3 } as Record<string, number>,
+    /** Puestos de las ligas europeas que solo están si naciste allí: ocupan los de Grecia y Escocia. */
+    guestPlaces: { europeanPlaces: 2, uelPlaces: 1, ueclPlaces: 2, leagues: ['liga-be', 'liga-hr', 'liga-ch', 'liga-dk'] as string[] },
     /** Goles esperados de un partido igualado y peso de la diferencia de OVR. */
     sim: { homeGoals: 1.5, awayGoals: 1.25, perOvr: 0.055 },
     goalShare: { DC: 0.34, EXT: 0.22, MC: 0.13, MCD: 0.05, DFC: 0.04, POR: 0 } as Record<string, number>,
@@ -138,8 +142,8 @@ export const BALANCE_CONFIG = {
   scouting: { talent: 87, prodigy: 92, continent: { ovr: 69, reputation: 25 }, world: { ovr: 74, reputation: 45 }, giant: 84, giantChance: 0.5 },
   market: {
     /** valor = base · e^(growth·(OVR − pivotOvr)) · edad · contrato · forma · proyección */
-    value: { base: 750_000, pivotOvr: 68, growth: 0.185, min: 25_000, /** Un chaval sin debutar no vale dinero de verdad: qué parte queda por edad, y entre qué niveles empieza a contar lo que ya juega. */ minor: { 14: 0.02, 15: 0.03, 16: 0.12, 17: 0.4, 19: 1 } as Curve, minorOvr: [60, 74], minorMin: 500, max: 260_000_000 },
-    ageFactor: { 15: 1.1, 18: 1.35, 22: 1.4, 25: 1.3, 28: 1.0, 30: 0.72, 33: 0.36, 36: 0.14, 41: 0.05 } as Curve,
+    value: { base: 1_500_000, pivotOvr: 68, growth: 0.17, min: 25_000, /** Un chaval sin debutar no vale dinero de verdad: qué parte queda por edad, y entre qué niveles empieza a contar lo que ya juega. */ minor: { 14: 0.01, 15: 0.015, 16: 0.08, 17: 0.4, 19: 1 } as Curve, minorOvr: [60, 74], minorMin: 500, max: 260_000_000 },
+    ageFactor: { 15: 1.1, 18: 1.35, 22: 1.4, 25: 1.3, 28: 1.0, 30: 0.76, 33: 0.46, 36: 0.16, 41: 0.05 } as Curve,
     contractYearsFactor: { 0: 0.3, 1: 0.65, 2: 0.88, 3: 1, 5: 1.12 } as Curve,
     formSwing: 0.15,
     /** Prima por punto de proyección; se apaga poco a poco para que el valor no dé saltos. */
@@ -208,9 +212,9 @@ export const BALANCE_CONFIG = {
       tiredSpeed: 0.8, controlRadius: 1.0, headHeight: 2.35, footHeight: 1.05,
       energyPerSecond: 0.2, energySprintPerSecond: 0.55,
     },
-    tackle: { /** Rival casi parado (m/s): cuánto más fácil es quitársela y qué parte de las faltas queda. */ still: { speed: 1.2, bonus: 0.15, foul: 0.18 }, /** Barrida: segundos entre deslizarse y levantarse, y con qué frecuencia el barrido cae y se lesiona en una limpia. */ slideTime: 1.05, slideFall: 0.5, slideHurt: 0.1, range: 1.6, slideRange: 2.4, base: 0.52, skillScale: 130, shieldBonus: 0.24, foul: 0.16, slideFoul: 0.33, /** A quien juega se le pita más que a la máquina: de pie y en barrida. */ mine: [1.3, 1.5], yellowOnFoul: 0.2, slideYellow: 0.42, redOnFoul: 0.012, retry: 0.95, aiRate: 2.2, lunge: 2.8, pressRate: 2.8 },
+    tackle: { /** Rival casi parado (m/s): cuánto más fácil es quitársela y qué parte de las faltas queda. */ still: { speed: 1.2, bonus: 0.36, foul: 0.12, /** Cuánto le vale cubrirla sin moverse, y con cuánta más gana entra la máquina. */ shield: 0.45, rate: 1.7 }, /** Por la espalda: cuánto más difícil es sacarla limpia y cuántas faltas más. */ back: { from: -0.35, chance: 0.2, foul: 1.4 }, /** Al ganarla, la frecuencia con la que se queda en el pie; el resto, suelta para quien llegue. */ keep: { still: 0.62, move: 0.45 }, /** Barrida: segundos entre deslizarse y levantarse, y con qué frecuencia el barrido cae y se lesiona en una limpia. */ slideTime: 1.05, slideFall: 0.5, slideHurt: 0.1, range: 1.6, slideRange: 2.4, base: 0.52, skillScale: 130, shieldBonus: 0.24, foul: 0.16, slideFoul: 0.33, /** A quien juega se le pita más que a la máquina: de pie y en barrida. */ mine: [1.3, 1.5], yellowOnFoul: 0.2, slideYellow: 0.42, redOnFoul: 0.012, retry: 0.95, aiRate: 2.2, lunge: 2.8, pressRate: 2.8 },
     /** Regate del usuario: `floorChance` = el rival acaba en el suelo. */
-    dribble: { range: 2.6, base: 0.62, skillScale: 110, burst: 1.18, longTouch: 2.5, energy: 3, cooldown: 0.9, floorChance: 0.3 },
+    dribble: { range: 2.6, base: 0.62, skillScale: 110, burst: 1.18, /** Toque largo: segundos hasta volver a tocarla, y lo que le quita el aire. */ long: 1.4, longDrag: 0.02, energy: 3, cooldown: 0.9, floorChance: 0.3 },
     goalSeconds: 3.6,
     /** Tiempo añadido, en minutos: base de cada parte y lo que suma cada parón. Con el tiempo cumplido se deja acabar el ataque (fracción de campo desde la que lo es, y cuándo es ocasión clara); `patience`: segundos hasta exigir más. */
     added: { base: [0.6, 1.4], cost: { gol: 0.7, cambio: 0.35, amarilla: 0.4, roja: 1, lesion: 1.2, falta: 0.12 }, max: 9, attack: 0.15, clear: 0.55, patience: 12 },
@@ -349,7 +353,7 @@ export const BALANCE_CONFIG = {
   /** Redes: los seguidores persiguen a la fama, `start · e^(fama · growth)`. */
   social: { start: 120, growth: 0.135, pull: 0.03, cool: 5, feed: 9, heatLimit: 60, dropChance: 0.3, sponsorPerDecade: 0.05, ad: { base: 25, perFollower: 0.01 } },
   /** Selección: `standing` 0–100 es lo que te has ganado con ella. */
-  national: { standing: 45, standingPerOvr: 12, perRating: 7, qualifyingAfter: [3, 6, 10, 14, 19] as number[],
+  national: { standing: 45, standingPerOvr: 12, perRating: 7, qualifyingAfter: [4, 9, 13, 20, 26] as number[],
     /** Juegan la Eurocopa; el resto, la Copa América. */
     europe: ['es', 'fr', 'en', 'pt', 'de', 'nl', 'it', 'hr', 'be', 'ch', 'dk', 'tr', 'no', 'se', 'at', 'pl', 'rs', 'ua', 'sc', 'gr', 'hu', 'cz', 'ro', 'wl'] as string[], america: ['ar', 'br', 'co', 'uy', 'mx', 'do', 'ec', 've', 'cl', 'pe', 'us', 'py'] as string[] },
   shootout: { rounds: 5, resultSeconds: 1.6 },
@@ -367,9 +371,7 @@ export const BALANCE_CONFIG = {
   life: {
     resale: 0.6, upkeep: 0.0015,
     perks: { energy: 4, care: 0.5, training: 1.15, injury: 0.75, wage: 1.12, morale: 2.5, moralePerHome: 0.4, sponsorPerLevel: 0.06 },
-    items: {
-      'casa-1': { kind: 'casa', price: 9_000, level: 1 }, 'casa-2': { kind: 'casa', price: 140_000, level: 2 }, 'casa-3': { kind: 'casa', price: 650_000, level: 3 }, 'casa-4': { kind: 'casa', price: 2_400_000, level: 4 }, 'casa-5': { kind: 'casa', price: 7_500_000, level: 5 },
-      'coche-1': { kind: 'coche', price: 4_000, level: 1 }, 'coche-2': { kind: 'coche', price: 26_000, level: 2 }, 'coche-3': { kind: 'coche', price: 85_000, level: 3 }, 'coche-4': { kind: 'coche', price: 290_000, level: 4 }, 'coche-5': { kind: 'coche', price: 1_600_000, level: 5 },
+    items: { 'casa-1': { kind: 'casa', price: 9_000, level: 1 }, 'casa-2': { kind: 'casa', price: 140_000, level: 2 }, 'casa-3': { kind: 'casa', price: 650_000, level: 3 }, 'casa-4': { kind: 'casa', price: 2_400_000, level: 4 }, 'casa-5': { kind: 'casa', price: 7_500_000, level: 5 }, 'coche-1': { kind: 'coche', price: 4_000, level: 1 }, 'coche-2': { kind: 'coche', price: 26_000, level: 2 }, 'coche-3': { kind: 'coche', price: 85_000, level: 3 }, 'coche-4': { kind: 'coche', price: 290_000, level: 4 }, 'coche-5': { kind: 'coche', price: 1_600_000, level: 5 },
       'botas-rayo': { kind: 'botas', price: 900, level: 1, boost: { pace: 2 } }, 'botas-bisturi': { kind: 'botas', price: 900, level: 1, boost: { passing: 2 } }, 'botas-martillo': { kind: 'botas', price: 900, level: 1, boost: { finishing: 2 } },
       'botas-rayo-pro': { kind: 'botas', price: 45_000, level: 2, boost: { pace: 4 } }, 'botas-bisturi-pro': { kind: 'botas', price: 45_000, level: 2, boost: { passing: 4 } }, 'botas-martillo-pro': { kind: 'botas', price: 45_000, level: 2, boost: { finishing: 4 } },
       'botas-asfalto': { kind: 'botas', price: 0, level: 1, boost: { dribbling: 2 }, prize: true }, 'botas-corona': { kind: 'botas', price: 0, level: 2, boost: { dribbling: 4 }, prize: true },
@@ -383,10 +385,8 @@ export const BALANCE_CONFIG = {
   talks: {
     rounds: { 'hablar-dt': 2, vestuario: 2, prensa: 3, familia: 1, plaza: 2 }, gain: { 'hablar-dt': [-3, 1, 4], vestuario: [-3, 2, 5] },
     fit: {
-      exigente: { humilde: 1, ambicioso: 0, tactico: 0, broma: -1, excusa: -1 },
-      cercano: { humilde: 1, ambicioso: 0, tactico: -1, broma: 1, excusa: 0 },
-      estratega: { humilde: 0, ambicioso: -1, tactico: 1, broma: 0, excusa: -1 },
-      orgulloso: { humilde: -1, ambicioso: 1, tactico: 0, broma: 0, excusa: -1 },
+      exigente: { humilde: 1, ambicioso: 0, tactico: 0, broma: -1, excusa: -1 }, cercano: { humilde: 1, ambicioso: 0, tactico: -1, broma: 1, excusa: 0 },
+      estratega: { humilde: 0, ambicioso: -1, tactico: 1, broma: 0, excusa: -1 }, orgulloso: { humilde: -1, ambicioso: 1, tactico: 0, broma: 0, excusa: -1 },
     },
     /** Con la prensa no hay respuesta buena: cada una gana algo y cuesta algo. */
     press: {

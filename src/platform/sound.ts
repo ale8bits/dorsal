@@ -36,10 +36,12 @@ export class Sound {
     src.connect(this.tense).connect(this.crowd).connect(ctx.destination);
     src.start();
   }
+  /** Mientras alguien narra, la grada baja y se le entiende. */
+  duck = false;
   /** Rumor de la grada, 0–1. Sube de volumen y de tono, como la gente. */
   excitement(level: number): void {
     if (!this.ctx || !this.crowd || !this.tense) return;
-    this.crowd.gain.setTargetAtTime(this.muted ? 0 : 0.02 + level * 0.18, this.ctx.currentTime, 0.3);
+    this.crowd.gain.setTargetAtTime(this.muted ? 0 : (0.02 + level * 0.18) * (this.duck ? 0.5 : 1), this.ctx.currentTime, 0.3);
     this.tense.frequency.setTargetAtTime(520 + level * 420, this.ctx.currentTime, 0.3);
   }
   silence(): void { if (this.ctx && this.crowd) this.crowd.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2); }
@@ -107,39 +109,14 @@ export class Sound {
   push(k = 1): void { let t = 0; for (let i = 0; i < 12; i++) { this.noise(1700, 1100, 0.1, (0.07 + i * 0.006) * k, 0.003, t); this.tone(82, 48, 0.12, 0.07 * k, 'sine', t); t += 0.55 - i * 0.03; } }
   /** Lo que sonaba termina y no se arranca otro cántico enseguida. */
   hushChant(): void { if (this.ctx) this.nextChant = Math.max(this.nextChant, this.ctx.currentTime + 2.5); }
-  /** La grada canta lo suyo; con poca tensión, solo de vez en cuando. */
+  /** Bombo y palmas del club, sin melodía; con poca tensión, solo de vez en cuando. */
   chant(clubId: string, heat: number): void {
     const { ctx } = this;
     if (!ctx || this.muted || ctx.currentTime < this.nextChant) return;
     const c = chantOf(clubId);
     const volume = 0.35 + heat * 0.65;
-    let t = 0.05;
-    for (const [note, beats] of c.notes) { this.voices(c.root + note, t, beats * c.beat, volume); t += beats * c.beat; }
     for (const at of c.claps) { this.tone(82, 48, 0.16, 0.1 * volume, 'sine', at * c.beat); this.noise(1700, 1100, 0.12, 0.11 * volume, 0.003, at * c.beat); }
     this.nextChant = ctx.currentTime + c.length * c.beat + (heat > 0.5 ? 0 : 9);
-  }
-  /** Muchas gargantas: voces desafinadas pasadas por dos vocales. */
-  private voices(midi: number, delay: number, length: number, volume: number): void {
-    const ctx = this.ctx!;
-    const t = ctx.currentTime + delay;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.055 * volume, t + 0.07);
-    g.gain.setValueAtTime(0.055 * volume, t + length * 0.7);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + length);
-    for (const [freq, q] of [[620, 3], [1080, 4]] as const) {
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-      f.connect(g);
-      for (const cents of [-22, -6, 11, 25]) {
-        const o = ctx.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-        o.detune.value = cents + (Math.random() - 0.5) * 10;
-        o.connect(f); o.start(t); o.stop(t + length);
-      }
-    }
-    g.connect(ctx.destination);
   }
   /** Latido: dos golpes graves, más fuertes con la tensión (0–1). */
   heart(k: number): void { this.tone(62, 40, 0.13, 0.1 + k * 0.16, 'sine'); this.tone(54, 36, 0.16, 0.07 + k * 0.12, 'sine', 0.2); }

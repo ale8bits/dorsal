@@ -1,7 +1,7 @@
 import { MANAGER } from '../../config/manager.ts';
-import type { Catalog, CareerState, DtStyle, FameId } from '../../types/index.ts';
+import type { Appearance, Catalog, CareerState, DtStyle, FameId } from '../../types/index.ts';
 import { streamRng } from '../core/rng.ts';
-import { openSeason } from '../career/schedule.ts';
+import { openSeason } from '../career/continental.ts';
 import { ARCHIVE } from '../career/academy.ts';
 import { createCareer } from '../career/world.ts';
 import { emptyAcademy } from './academy.ts';
@@ -16,7 +16,7 @@ import { advanceDt } from './week.ts';
 
 export interface ManagerOptions {
   name: string; nationId: string; style: DtStyle; start: FameId; seed: number; aliases: boolean;
-  look: { skin: number; hair: number; hairColor: number; boots: number };
+  look: Appearance;
   /** `null`: empiezas sin equipo y esperas ofertas. */
   clubId: string | null;
 }

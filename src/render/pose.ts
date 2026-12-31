@@ -46,6 +46,12 @@ const DANCES: Record<Celebration, (t: number) => Shape> = {
 export const CELEBRATION_ORDER = Object.keys(DANCES) as Celebration[];
 
 const GESTURES: Record<Gesture, (t: number, run: number) => Shape> = {
+  cruzado: (t) => ({ arms: [-0.55, 0.45], elbows: [-1.75, -1.95 + Math.sin(t * 1.4) * 0.05], tilt: -0.07, legs: [0.05, -0.05, 0, 0] }),
+  // Mira la hora y mueve el pie.
+  reloj: (t) => (t % 3.4 < 2 ? { arms: [0.12, -0.95], elbows: [0, -1.35], headDown: true, legs: [0, -0.1 - Math.max(0, Math.sin(t * 11)) * 0.18, 0, 0.1] } : { arms: [0.6, -0.5], elbows: [-1.3, 1.2], legs: [0, -0.1 - Math.max(0, Math.sin(t * 11)) * 0.18, 0, 0.1] }),
+  golpe: (t) => { const k = Math.max(0, Math.sin(t * 7)); return { arms: [-0.5, -1.9 + (1 - k) * 1.2], elbows: [-0.6, -0.5], tilt: 0.2 + (1 - k) * 0.08 }; },
+  piensa: (t) => ({ arms: [-0.5, -0.6], elbows: [-1.5, -2.05 + Math.sin(t * 2) * 0.05], tilt: 0.04, headDown: t % 5 < 2 }),
+  mano: (t) => ({ arms: [0.1, -1.35 + Math.sin(t * 9) * 0.1], elbows: [0, -0.1], tilt: 0.08 }),
   tarjeta: () => ({ arms: [0.25, -2.95], elbows: [0, 0], legs: [0.12, -0.12, 0, 0] }),
   tabla: () => ({ arms: [Math.PI - 0.1, Math.PI + 0.1], elbows: [0, 0], legs: [0.12, -0.12, 0, 0] }),
   firme: () => ({ arms: [0.05, -0.75], elbows: [0, 2.2], legs: [0.04, -0.04, 0, 0] }),

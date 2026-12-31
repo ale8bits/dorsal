@@ -1,3 +1,4 @@
+import { surname } from '../config/names.ts';
 import { TEAM } from '../config/team.ts';
 import { DT_STYLES } from '../data/manager.ts';
 import { STYLES } from '../data/styles.ts';
@@ -45,7 +46,7 @@ export function tacticsView(st: CareerState, slot: number | null) {
   const { plan } = m;
   const eleven = pickEleven(m, club);
   const spots = FORMATIONS[plan.formation];
-  const man = (q: (typeof eleven)[number], at: number) => { const s = shapeOf(m, q.id); return { id: q.id, name: q.name, short: q.name.split(' ').at(-1)!, position: q.position, jersey: q.jersey, ovr: Math.round(today(m, q)), base: q.ovr, look: q.look ?? lookOf(q.id), off: at < 0 ? 0 : misfit(q.position, spots[at]!.position), ...shapeView(s) }; };
+  const man = (q: (typeof eleven)[number], at: number) => { const s = shapeOf(m, q.id); return { id: q.id, name: q.name, short: surname(q.name), position: q.position, jersey: q.jersey, ovr: Math.round(today(m, q)), base: q.ovr, look: q.look ?? lookOf(q.id), off: at < 0 ? 0 : misfit(q.position, spots[at]!.position), ...shapeView(s) }; };
   const f = nextDtFixture(st);
   const rival = f ? clubOf(st, f.home === club.id ? f.away : f.home) : null;
   const edge = rival ? edgeOf(m, club, { ovr: rival.ovr, style: styleOf(rival) }) : null;

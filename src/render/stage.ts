@@ -3,9 +3,10 @@ import { ease } from './backdrop.ts';
 import type { SetDef } from './sets/kit.ts';
 import { casa, cena, clinica, despacho, prensa, vestuario } from './sets/inside.ts';
 import { aeropuerto, barrio, bus, calle, campo, estadio, fuera, pasillo } from './sets/outside.ts';
+import { mesa, sorteo } from './sets/table.ts';
 import { Space, type Camera } from './space.ts';
 
-const SETS: Record<SetId, SetDef> = { fuera, pasillo, despacho, prensa, vestuario, campo, estadio, casa, calle, barrio, clinica, bus, aeropuerto, cena };
+const SETS: Record<SetId, SetDef> = { mesa, sorteo, fuera, pasillo, despacho, prensa, vestuario, campo, estadio, casa, calle, barrio, clinica, bus, aeropuerto, cena };
 const HOME: Camera = { x: 0, y: 1.6, z: 0, yaw: 0, rise: 0.34, zoom: 0.95 };
 
 /** Pone en pie una escena: decorado, reparto y cámara. Entre dos planos del mismo sitio, la cámara viaja en vez de cortar. */

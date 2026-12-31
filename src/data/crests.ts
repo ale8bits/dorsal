@@ -129,6 +129,16 @@ cl-universidad-catolica: r f:w ring:b E:cross,b,30,25,29 ring2:r
 pe-universitario-de-deportes: r f:#f3e9c8 ring:#a51c30 T:U,#a51c30,30,40
 pe-alianza-lima: s v5:n,w plate:n@13 T:AL,w,14,20
 pe-sporting-cristal: s f:s sash:w T:SC,b,18,34 ring:w
+pe-fbc-melgar: s half:r,k chief:w T:FBC,k,9,16 T:M,w,24,40
+pe-cienciano: s f:r ring:w T:C,w,30,40
+pe-cusco-fc: r f:k ring:G E:sun,G,24,25,22 T:CUSCO,G,7,43
+pe-sport-boys: s v5:l,k plate:k@13 T:SBA,l,12,20
+pe-sport-huancayo: s f:r chief:w T:SH,r,10,16 E:star,w,22,25,34
+pe-deportivo-garcilaso: s f:s sash:w ring:n T:DG,n,16,34
+pe-atletico-grau: r f:w ring:r T:CAG,r,14,28 band:r,36,4
+de-sc-paderborn: r f:b ring:k T:SCP,w,15,30 T:07,w,11,43
+it-frosinone: s f:y ring:b E:lion,b,30,25,28
+fr2-es-troyes-ac: s f:b sash:w ring:w T:ESTAC,n,8.5,32
 ec-liga-de-quito: r f:w ring:r T:LDU,r,15,34
 ec-barcelona-de-guayaquil: q v5:y,k chief:w cross2:r T:BSC,r,10,44
 do-cibao-fc: s f:o E:bull,k,30,25,28 T:CIBAO,w,7,46
@@ -165,7 +175,6 @@ tr-besiktas: s v3:k,w,k E:eagle,k,20,25,26 E:crescent,r,8,25,12 T:BJK,k,7,44
 tr-trabzonspor: r half:c,s T:TS,w,22,37 ring:c
 py-olimpia: r f:w ring:k band:k,24,10 T:O,k,0,0 T:OLIMPIA,w,8.5,32
 py-cerro-porteno: s v5:b,r T:CCP,w,14,34
-en-leicester-city: r f:b ring:w E:wolf,o,30,25,29
 en-southampton: s v5:r,w E:tree,g,15,25,37 E:ball,k,12,25,18 E:halo,y,14,25,10
 en-norwich-city: s f:y E:bird,g,30,25,28 E:tower,w,9,11,12
 en-west-bromwich-albion: s v5:n,w E:bird,g,20,25,27 T:WBA,w,8,48
@@ -207,6 +216,128 @@ gr-olympiacos: r f:r ring:w E:face,w,30,25,29
 gr-paok: s f:k E:eagle,w,34,25,28
 gr-aek-atenas: s f:y E:eagle,k,34,25,28
 gr-panathinaikos: r f:g ring:w E:clover,w,34,25,29
+mallorca: q f:r ring:y E:ball,y,12,25,14 T:RCDM,w,11,34 crown:G
+girona: r v7:r,w ring:r plate:r T:GFC,w,14,35
+oviedo: s f:b E:cross,y,28,25,27 T:RO,w,10,51 crown:G
+rayo: s f:w sash:r T:RV,k,14,22 E:needle,r,12,38,44
+osasuna: s f:r ring:n E:lion,y,24,25,30 crown:G
+getafe: r f:b ring:w cross:w T:GCF,r,12,33
+espanyol: r v7:b,w ring:b plate:w T:RCDE,b,11,34 crown:G
+alaves: d v5:b,w plate:b T:DA,w,15,35
+levante: s v7:m,b chief:y T:LUD,b,13,15 E:bat,k,14,25,38
+elche: s f:w band:g,26,9 T:ECF,g,13,21 E:tree,g,16,25,45
+nec: s v3:r,g T:NEC,w,16,34 ring:k
+fortuna: r f:y ring:g T:FS,g,20,36
+goahead: r f:r ring:y E:eagle,y,30,25,27 T:GAE,y,8,47
+excelsior: s v5:k,r plate:w T:SBV,k,13,34
+cambuur: s f:y E:deer,b,28,25,24 T:SC,b,13,49
+telstar: r f:w ring:b E:star,b,22,25,25 T:T,w,9,29
+ado: r f:y ring:g E:heron,g,28,25,27
+willemii: s h3:r,w,b plate:w T:WII,n,15,34
+hoffenheim: s f:b chev:w T:TSG,w,12,20
+mainz: r f:r ring:w T:M05,w,16,35
+augsburg: s half:r,g chief:w T:FCA,k,13,16 E:clover,w,18,25,36
+union: r f:r ring:y E:bear,y,26,25,26 T:UNION,w,8,46
+koln: r f:w ring:r E:lamb,r,26,25,22 T:KÖLN,r,10,45
+hsv: q f:b dia:w dia2:k E:lozenge,w,12,25,29
+elversberg: s v5:w,k plate:w T:SVE,k,13,34
+como: r f:b ring:w E:wave,w,24,25,38 T:COMO,w,11,26
+udinese: s v5:w,k chev:k T:UC,w,12,18
+genoa: s half:r,n E:griffin,y,28,25,30
+sassuolo: s v5:g,k plate:g T:US,w,14,34
+parma: s f:w pale:k,25,9 band:k,22,9 T:PC,n,11,50 crown:G
+cagliari: s half:r,n plate:w T:CAG,n,13,34
+lecce: s v7:y,r plate:w E:wolf,k,16,25,30
+monza: s f:r chief:w T:ACM,r,13,16 E:sword,w,24,25,38
+everton: s f:b E:tower,w,24,25,23 T:EFC,w,11,48
+crystalpalace: s f:b E:eagle,r,30,25,22 E:ball,w,14,25,44
+nforest: s f:r E:tree,w,30,25,24 E:wave,w,22,25,47
+bournemouth: s v5:r,k E:ball,w,16,25,18 T:AFCB,w,11,44
+brentford: r f:w ring:r E:bird,k,26,25,29
+fulham: s f:w v3:w,k,w T:FFC,r,13,34
+sunderland: s v5:r,w chief:k E:ship,w,14,25,12 T:SAFC,k,11,40
+leeds: s f:w v3:b,w,y T:LUFC,b,11,33 E:rose,w,12,25,46
+coventry: r f:s ring:n E:ball,w,16,25,20 T:CCFC,n,11,42
+ipswich: s f:b E:horse,w,30,25,28 ring:r
+hull: s f:o E:tigerh,k,30,25,26 ring:k
+fr-rc-strasbourg: r f:b ring:w T:RCS,w,15,34 E:heron,r,14,25,46
+fr-stade-rennais: s half:r,k E:fleur,w,20,25,20 T:SRFC,w,11,46
+fr-paris-fc: r f:n ring:s E:eiffel,s,26,25,25 T:PFC,w,10,48
+fr-stade-brestois: s f:r T:SB,w,22,33 T:29,w,12,48
+fr-fc-lorient: s f:o E:gull,k,28,25,24 T:FCL,k,12,48
+fr-aj-auxerre: r f:w ring:b cross:b T:AJA,b,13,19
+fr-angers-sco: r v5:k,w ring:k plate:w T:SCO,k,14,35
+fr-le-mans-fc: s f:r chief:y T:72,r,14,16 T:MANS,y,12,38
+de-fc-st-pauli: r f:w ring:#6b4a2f E:tower,r,22,25,26 T:1910,k,9,46
+it-hellas-verona: s f:b E:dog,y,20,16,26 E:dog,y,20,34,26 T:HVFC,y,11,48
+it-cremonese: s v5:r,e T:USC,w,13,34 E:sword,w,14,25,48
+br-cruzeiro: r f:b ring:w E:star,w,9,25,14 E:star,w,9,15,24 E:star,w,9,35,24 E:star,w,7,28,31 E:star,w,9,25,42
+br-atletico-mineiro: s v5:k,w chief:k T:CAM,w,14,16 star:y,1
+br-bahia: r f:b ring:r v3:b,w,r@in T:ECB,k,13,34
+br-athletico-paranaense: s f:r sashes:k T:CAP,w,14,20
+br-rb-bragantino: r f:w ring:n E:bull,r,28,25,27
+br-vasco-da-gama: s f:k sash:w E:cross,r,16,25,29 T:VG,w,9,15
+br-coritiba: r f:w ring:g E:globe,g,24,25,29 T:CFC,g,10,33
+br-mirassol: s f:y E:sun,g,24,25,22 T:MFC,g,12,47
+br-remo: s f:n E:anchor,w,26,25,24 T:CR,w,12,50
+br-chapecoense: s f:g T:ACF,w,17,32 band:w,38,3
+ar-talleres-de-cordoba: s v5:n,w plate:n T:CAT,w,14,34
+ar-lanus: s f:c T:CAL,w,17,34 ring:w
+ar-argentinos-juniors: s f:r sash:w T:AAAJ,w,10,16
+ar-huracan: r f:w ring:r E:globe,r,22,25,25 T:CAH,r,9,47
+ar-belgrano: r f:s ring:k T:B,w,28,39
+ar-defensa-y-justicia: s f:y band:g,24,11 T:DYJ,y,10,33 E:bird,g,13,25,14
+ar-tigre: s f:b band:r,24,10 T:CAT,w,12,20 T:TIGRE,w,8,46
+ar-banfield: s v5:g,w plate:g T:CAB,w,14,34
+ar-gimnasia-la-plata: s f:w band:n,24,11 T:GELP,n,11,20 E:wolf,n,14,25,46
+ar-union-de-santa-fe: s v7:r,w plate:w T:CAU,r,14,34
+pe-adt-tarma: s f:s T:ADT,w,17,32 E:leaf,g,14,25,45
+pe-alianza-atletico: s f:w sashl:p T:AAS,p,12,48
+pe-los-chankas: s v5:r,y plate:k T:CHK,y,13,34
+pe-comerciantes-unidos: s f:p E:horse,w,24,25,22 T:CU,w,13,49
+pe-utc-de-cajamarca: s f:#f3e9c8 E:eagle,c,28,25,22 T:UTC,c,13,48
+pe-fc-cajamarca: r f:k ring:y E:sun,y,22,25,23 T:FCC,y,11,46
+pe-juan-pablo-ii: s half:y,w ring:b E:cross,b,16,25,20 T:JPII,b,11,44
+pe-deportivo-moquegua: s f:g chief:w T:CDM,g,13,16 E:sun,y,20,25,36
+co-deportivo-pasto: s v3:r,b,y T:DP,w,18,35
+co-deportivo-pereira: s half:y,r T:DP,k,16,33 ring:k
+co-aguilas-doradas: r f:k ring:y E:eagle,y,32,25,29
+co-internacional-de-bogota: r f:b ring:w T:IB,w,20,36
+co-fortaleza-ceif: s f:b E:tower,w,24,25,24 T:FCF,r,11,49
+co-cucuta-deportivo: s half:r,k T:CD,w,20,35
+co-llaneros: r f:y ring:g E:horse,g,28,25,28
+co-alianza-valledupar: s v5:y,k plate:y T:AFC,k,13,34
+co-jaguares-de-cordoba: s f:s E:puma,g,28,25,25 T:JFC,g,11,49
+co-boyaca-chico: s f:b chev:w T:BCH,w,12,18
+cl-coquimbo-unido: s v5:y,k E:ship,b,18,25,29 T:CU,k,11,14
+cl-nublense: s f:r T:Ñ,w,30,39 ring:w
+cl-union-la-calera: s f:r pale:w,25,12 T:ULC,k,11,33
+cl-deportes-la-serena: s f:c T:DLS,w,16,32 E:tower,w,14,25,45
+cl-deportes-limache: s f:r T:L,w,28,38 ring:k
+cl-deportes-concepcion: s f:p E:lion,w,28,25,26 T:DC,w,10,50
+cl-universidad-de-concepcion: s f:y T:UdeC,b,13,33 ring:b
+uy-montevideo-city-torque: r f:s ring:n E:ship,w,18,25,25 T:MCT,w,10,43
+uy-boston-river: s half:g,r T:BR,w,18,34
+uy-cerro-largo: s f:b T:CLFC,w,12,32 chief:w
+uy-juventud-de-las-piedras: s f:b sash:w T:CAJ,w,11,17
+uy-deportivo-maldonado: s v3:r,g,r T:DM,w,17,34
+uy-central-espanol: s v5:r,b plate:w T:CEFC,b,11,33
+uy-progreso: s v5:y,r plate:y T:CAP,r,13,34
+uy-albion: s f:b cross:r T:AFC,w,11,17
+ec-macara: s f:s T:M,w,28,38 ring:w
+ec-mushuc-runa: s half:g,r E:sun,y,20,25,22 T:MR,w,13,46
+ec-libertad-de-loja: s f:o E:bird,w,24,25,22 T:LFC,k,12,47
+ec-tecnico-universitario: s f:w sash:r T:TU,r,14,20
+ec-guayaquil-city: r f:s ring:n E:anchor,n,22,25,24 T:GCFC,n,9,46
+ec-leones-fc: s f:r E:lion,y,32,25,29
+ec-manta: r f:s ring:w E:wave,w,24,25,36 T:MFC,w,12,27
+py-recoleta-fc: s f:y E:cannon,k,22,25,22 T:RFC,k,12,46
+py-rubio-nu: s v5:g,w plate:g T:RÑ,w,15,34
+py-san-lorenzo-de-paraguay: s v5:r,b plate:w T:SSL,b,13,34
+ve-universidad-central: r f:y ring:n T:UCV,n,15,35
+ve-rayo-zuliano: s f:o E:quasar,k,26,25,24 T:RZ,k,13,49
+ve-anzoategui-fc: s half:y,b T:AFC,w,14,34
+ve-trujillanos: s f:y E:cock,#5a3a22,26,25,24 T:TFC,#5a3a22,11,48
 `;
 /** Banderas simplificadas de las selecciones. */
 export const FLAGS = `

@@ -21,6 +21,7 @@ const PAGES: Record<string, string> = {
   mancity: 'Manchester City F.C.', liverpool: 'Liverpool F.C.', arsenal: 'Arsenal F.C.', chelsea: 'Chelsea F.C.', manutd: 'Manchester United F.C.', tottenham: 'Tottenham Hotspur F.C.', newcastle: 'Newcastle United F.C.', astonvilla: 'Aston Villa F.C.', brighton: 'Brighton & Hove Albion F.C.', westham: 'West Ham United F.C.',
   flamengo: 'CR Flamengo', palmeiras: 'SE Palmeiras', river: 'Club Atlético River Plate', boca: 'Boca Juniors', alhilal: 'Al Hilal SFC', alahly: 'Al Ahly SC', miami: 'Inter Miami CF', america: 'Club América',
   rmadrid: 'Real Madrid CF', barca: 'FC Barcelona', atletico: 'Atlético Madrid', athletic: 'Athletic Bilbao', betis: 'Real Betis', sociedad: 'Real Sociedad', villarreal: 'Villarreal CF', sevilla: 'Sevilla FC', valencia: 'Valencia CF', celta: 'RC Celta de Vigo',
+  'mallorca': 'RCD Mallorca', 'girona': 'Girona FC', 'oviedo': 'Real Oviedo', 'rayo': 'Rayo Vallecano', 'osasuna': 'CA Osasuna', 'getafe': 'Getafe CF', 'espanyol': 'RCD Espanyol', 'alaves': 'Deportivo Alavés', 'levante': 'Levante UD', 'elche': 'Elche CF', 'nec': 'NEC Nijmegen', 'fortuna': 'Fortuna Sittard', 'goahead': 'Go Ahead Eagles', 'excelsior': 'Excelsior Rotterdam', 'cambuur': 'SC Cambuur', 'telstar': 'SC Telstar', 'ado': 'ADO Den Haag', 'willemii': 'Willem II (football club)', 'hoffenheim': 'TSG 1899 Hoffenheim', 'mainz': '1. FSV Mainz 05', 'augsburg': 'FC Augsburg', 'union': '1. FC Union Berlin', 'koln': '1. FC Köln', 'hsv': 'Hamburger SV', 'de-schalke-04': 'FC Schalke 04', 'de-sc-paderborn': 'SC Paderborn 07', 'elversberg': 'SV Elversberg', 'como': 'Como 1907', 'udinese': 'Udinese Calcio', 'genoa': 'Genoa CFC', 'sassuolo': 'US Sassuolo Calcio', 'parma': 'Parma Calcio 1913', 'cagliari': 'Cagliari Calcio', 'lecce': 'US Lecce', 'monza': 'AC Monza', 'it-venezia': 'Venezia FC', 'it-frosinone': 'Frosinone Calcio', 'everton': 'Everton F.C.', 'crystalpalace': 'Crystal Palace F.C.', 'nforest': 'Nottingham Forest F.C.', 'bournemouth': 'AFC Bournemouth', 'brentford': 'Brentford F.C.', 'fulham': 'Fulham F.C.', 'sunderland': 'Sunderland A.F.C.', 'leeds': 'Leeds United F.C.', 'coventry': 'Coventry City F.C.', 'ipswich': 'Ipswich Town F.C.', 'hull': 'Hull City A.F.C.',
 };
 for (const [nation, list] of Object.entries(HOME_PAGES)) for (const [i, page] of list.split(', ').entries()) if (page !== '=') PAGES[HOMES[nation]!.clubs[i]!.id] = page;
 const NAT: Record<string, string> = { es: 'Spain', ar: 'Argentina', br: 'Brazil', fr: 'France', en: 'England', pt: 'Portugal', de: 'Germany', nl: 'Netherlands', it: 'Italy', co: 'Colombia', uy: 'Uruguay', mx: 'Mexico', do: 'Dominican Republic', ec: 'Ecuador', ve: 'Venezuela', cl: 'Chile', pe: 'Peru', hr: 'Croatia', be: 'Belgium', ch: 'Switzerland', dk: 'Denmark', tr: 'Turkey', py: 'Paraguay', no: 'Norway', se: 'Sweden', at: 'Austria', pl: 'Poland', rs: 'Serbia', ua: 'Ukraine', sc: 'Scotland', gr: 'Greece', hu: 'Hungary', cz: 'Czech Republic', ro: 'Romania', wl: 'Wales', ma: 'Morocco', sn: 'Senegal', ng: 'Nigeria', ci: 'Ivory Coast', eg: 'Egypt', dz: 'Algeria', cm: 'Cameroon', gh: 'Ghana', jp: 'Japan', kr: 'South Korea', ir: 'Iran', sa: 'Saudi Arabia' };
@@ -131,8 +132,10 @@ const teams = [...clubs, ...NATIONS.map((n) => ({ id: `nat-${n.id}`, ovr: n.ovr,
 const teamPages = await pages(teams.map((t) => t.page));
 // Algunas fichas de club guardan la plantilla en una plantilla aparte de Wikipedia.
 const boxOf = (t: { page: string }) => /\{\{\s*([^|{}\n]+ squad)\s*[|}]/i.exec(teamPages.get(t.page)?.text ?? '')?.[1];
-const boxes = await pages(teams.filter((t) => squad(t.id, teamPages.get(t.page)?.text ?? '').length < 8).flatMap((t) => (boxOf(t) ? [`Template:${boxOf(t)}`] : [])));
-const raw = teams.flatMap((t) => { const own = squad(t.id, teamPages.get(t.page)?.text ?? ''); const box = boxes.get(`Template:${boxOf(t)}`); return box && own.length < 8 ? squad(t.id, box.text) : own; });
+/** Con `format=table` la plantilla está siempre ahí: lo que sigue en la ficha son los fichajes del invierno. */
+const tableOf = (t: { page: string }) => /\{\{\s*([^|{}\n]+ squad)\s*\|\s*format=table/i.exec(teamPages.get(t.page)?.text ?? '')?.[1];
+const boxes = await pages(teams.filter((t) => tableOf(t) || squad(t.id, teamPages.get(t.page)?.text ?? '').length < 8).flatMap((t) => (tableOf(t) ?? boxOf(t) ? [`Template:${tableOf(t) ?? boxOf(t)}`] : [])));
+const raw = teams.flatMap((t) => { const own = squad(t.id, teamPages.get(t.page)?.text ?? ''); const box = boxes.get(`Template:${tableOf(t) ?? boxOf(t)}`); return box && (tableOf(t) || own.length < 8) ? squad(t.id, box.text) : own; });
 const people = await pages([...new Set(raw.map((r) => r.link).filter(Boolean))], true);
 interface Man extends Raw { year: number; week: number; at: string; score: number }
 /** El del Palmeiras se llama igual que el portero argentino, pero no es él. */
@@ -181,5 +184,10 @@ for (const t of teams) {
   if (list.length < 20 || !coach || !list.some((m) => m.at === 'POR')) report.push(`${t.id}: ${list.length} jugadores, DT «${coach}»`);
   rows.push(`  '${t.id}': [${JSON.stringify(coach)}, ${JSON.stringify(text.join(';'))}],`);
 }
-writeFileSync(new URL('../src/data/rosters.ts', import.meta.url), `/** Generado por scripts/fetch-rosters.ts con datos de Wikipedia (${new Date().toISOString().slice(0, 10)}). No editar a mano. Formato: nombre/posición/OVR/año/semana/dorsal */\nexport const ROSTERS: Record<string, readonly [coach: string, players: string]> = {\n${rows.join('\n')}\n};\n`);
+const NOTE = `/** Generado por scripts/fetch-rosters.ts con datos de Wikipedia (${new Date().toISOString().slice(0, 10)}). No editar a mano. Formato: nombre/posición/OVR/año/semana/dorsal */\n`;
+const TYPE = 'Record<string, readonly [coach: string, players: string]>';
+// Los clubes de las ligas de cada país van aparte: juntos no caben en un archivo razonable.
+const abroad = (row: string): boolean => /^ {2}'(?!nat-)[a-z0-9]{2,3}-/.test(row);
+writeFileSync(new URL('../src/data/rosters.ts', import.meta.url), `import { WORLD_ROSTERS } from './rosters-world.ts';\n\n${NOTE}export const ROSTERS: ${TYPE} = {\n${rows.filter((r) => !abroad(r)).join('\n')}\n  ...WORLD_ROSTERS,\n};\n`);
+writeFileSync(new URL('../src/data/rosters-world.ts', import.meta.url), `${NOTE}export const WORLD_ROSTERS: ${TYPE} = {\n${rows.filter(abroad).join('\n')}\n};\n`);
 console.log(`${raw.length} fichas, ${people.size} páginas. Incompletos:\n${report.join('\n')}\nFiguras sin encontrar: ${Object.keys(STARS).filter((s) => !usedStars.has(s)).join(', ')}`);

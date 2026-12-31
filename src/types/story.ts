@@ -16,6 +16,8 @@ export interface Nemesis {
   /** Tus partidos contra él. */
   versus: { won: number; drawn: number; lost: number };
   retired: boolean;
+  /** Los que ya son veteranos cuando los conoces se retiran más tarde que los demás. */
+  until?: number;
 }
 
 export type PressId = 'exhibicion' | 'hat-trick' | 'doblete' | 'decisivo' | 'gol' | 'asistente' | 'muro' | 'parador' | 'ladron' | 'derbi-ganado' | 'derbi-perdido' | 'duelo-ganado' | 'duelo-perdido'

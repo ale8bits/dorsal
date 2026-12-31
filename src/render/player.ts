@@ -1,13 +1,9 @@
 import { shapeOf } from './pose.ts';
+import { BUILDS, HAIRS, SKINS } from '../config/looks.ts';
 import type { KitColors, MatchPlayer } from '../types/index.ts';
+import { head, INK, LIGHT, SHADE } from './head.ts';
 
 type Ctx = CanvasRenderingContext2D;
-export const SKINS = ['#f6d3b3', '#e8b48a', '#c98a5b', '#a5683d', '#7c4a2a', '#54311f'] as const;
-export const HAIRS = ['#1d1512', '#3b2417', '#6d4526', '#a8752f', '#dcb75e', '#b8402a'] as const;
-const INK = '#14161b';
-/** Luz de arriba a la izquierda: sombra y brillo encima de cualquier color. */
-const SHADE = 'rgba(10,12,30,.2)';
-const LIGHT = 'rgba(255,255,255,.2)';
 /** Botas de quien no lleva las suyas. */
 const BOOTS = ['#23272f', '#f2f2ee', '#ff5a3c', '#3cb8ff', '#23272f', '#b7e03a', '#e83e8c'] as const;
 /** Por debajo de este tamaño, los detalles finos no se ven: no se dibujan. */
@@ -56,12 +52,13 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
   const swing = Math.sin(pose.stride) * run;
   const bob = Math.abs(Math.cos(pose.stride)) * run * 0.9 + Math.sin(pose.time * 2.4 + p.jersey) * 0.18 * (1 - run) + (shape?.rise ?? 0);
   const tired = shape?.headDown || (p.energy < 25 && run < 0.4) ? 1 : 0;
-  const skin = SKINS[p.look.skin % 6]!;
-  const hair = HAIRS[p.look.hairColor % 6]!;
+  const skin = SKINS[p.look.skin % SKINS.length]!;
+  const hair = HAIRS[p.look.hairColor % HAIRS.length]!;
   const fine = u * Math.abs(ctx.getTransform().a) > FINE;
   const keeper = p.position === 'POR';
   /** De traje: pantalón y manga largos. */
   const suit = p.id === 'civil';
+  const extra = p.look.extra ?? 0;
   const cloth = suit ? kit.secondary : skin;
   const boots = p.look.bootColor ?? (p.id === 'user' ? '#ffd23f' : p.referee || !p.jersey ? '#23272f' : BOOTS[(p.jersey * 5 + p.look.hair) % BOOTS.length]!);
 
@@ -72,7 +69,8 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
   ctx.ellipse(0, 0, u * (lying ? 9 : pose.lean ? 5.4 + Math.abs(Math.sin(pose.lean.angle)) * 5 : 5.4), u * 1.9, 0, 0, Math.PI * 2);
   ctx.fill();
   if (pose.lean) { ctx.translate(0, -pose.lean.up * u); ctx.rotate(pose.lean.angle); ctx.scale(1, pose.lean.long); }
-  ctx.scale(flip, 1);
+  const [wide, tall] = BUILDS[p.look.build ?? 0] ?? BUILDS[0];
+  ctx.scale(flip * wide, tall);
   if (lying) {
     ctx.translate(-u * 6, -u * (p.action === 'estirada' ? p.save === 'alto' ? 11 : 4 : 1.5));
     ctx.rotate(1.25);
@@ -130,7 +128,7 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
     const a = set !== undefined ? set : up ? Math.PI + (front ? 0.35 : -0.35) + Math.sin(pose.time * 9) * 0.2 : p.action === 'protege' ? (front ? -0.9 : 0.9) : ready ? (front ? -0.75 : 0.75) : kicking ? (front ? 0.9 : -0.9) : -k * 0.95;
     limb(x + 0.9, -14.2, a, set !== undefined ? shape!.elbows?.[front ? 1 : 0] ?? 0 : up || ready ? 0 : -0.55 * run - 0.1,
       () => { box(-0.9, 0, 1.8, 2.9, kit.primary); if (!suit) r(-0.9, 2.2, 1.8, 0.7, kit.secondary); r(-0.9, 0, 0.6, 2.9, SHADE); },
-      () => { if (front && p.prop?.kind === 'trofeo') cup(); if (front && p.prop && (p.prop.kind === 'amarilla' || p.prop.kind === 'roja')) box(-1.3, 2.2, 2.6, 3.8, p.prop.kind === 'roja' ? '#ff3b30' : '#ffd400'); if (keeper) { box(-0.8, 0, 1.6, 1.4, skin); box(-1, 1.2, 2, 1.7, '#f4f4ee'); r(-1, 1.2, 2, 0.5, kit.secondary); } else { box(-0.8, 0, 1.6, 2.7, skin); if (suit) r(-0.8, 0, 1.6, 1.7, kit.primary); r(-0.8, 0, 0.5, 2.7, SHADE); } }, 2.7);
+      () => { if (front && p.prop?.kind === 'trofeo') cup(); if (front && p.prop && (p.prop.kind === 'amarilla' || p.prop.kind === 'roja')) box(-1.3, 2.2, 2.6, 3.8, p.prop.kind === 'roja' ? '#ff3b30' : '#ffd400'); if (keeper) { box(-0.8, 0, 1.6, 1.4, skin); box(-1, 1.2, 2, 1.7, '#ff8a1f'); r(-1, 1.2, 2, 0.5, kit.secondary); } else { box(-0.8, 0, 1.6, 2.7, skin); if (suit || extra === 1) r(-0.8, 0, 1.6, 1.7, kit.primary); if (extra === 3) r(-0.8, 1.2, 1.6, 0.7, '#f4f4ee'); if (extra === 4 && front) r(-0.8, 1, 1.6, 1, '#f1c8a0'); if (extra === 5) r(-0.8, 1.6, 1.6, 1.1, '#23272f'); r(-0.8, 0, 0.5, 2.7, SHADE); } }, 2.7);
   };
   arm(-4.9, swing, false);
   box(-3, -9.2, 6, 2.6, kit.secondary); // pantalón
@@ -153,12 +151,14 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
     ctx.restore();
   }
 
-  if (shape?.grip) football(ctx, shape.grip[0] * u, shape.grip[1] * u, u * 2.15);
+  // El portero solo enseña el balón si de verdad lo tiene.
+  if (shape?.grip && (!keeper || p.hands || p.mood?.kind === 'banda')) football(ctx, shape.grip[0] * u, shape.grip[1] * u, u * 2.15);
   arm(3.2, -swing, true);
   if (captain) r(3.2 - swing * 0.6, -13.6, 1.8, 1, '#ffd23f');
 
   const mood = p.action === 'celebra' ? 'alegre' : p.mood?.kind === 'protesta' || p.mood?.kind === 'cesped' || p.gesture === 'anima' || p.gesture === 'encara' || p.gesture === 'empuja' ? 'grita' : tired ? 'cansado' : 'normal';
-  head(r, box, p.look.hair, skin, hair, away, tired, Math.sin(pose.time * 1.1 + p.jersey * 2) > 0.992, fine, mood, p.id !== 'user' && !p.shaved && !p.referee && (p.jersey * 7 + p.look.skin * 3 + p.look.hairColor) % 4 === 0, swing);
+  const natural = p.id !== 'user' && !p.shaved && !p.referee && (p.jersey * 7 + p.look.skin * 3 + p.look.hairColor) % 4 === 0;
+  head(r, box, p.look, { skin, hair, away, tired, blink: Math.sin(pose.time * 1.1 + p.jersey * 2) > 0.992, fine, mood, beard: natural, swing });
   if (p.prop?.kind === 'tabla') board(ctx, u, flip, p.prop.out, p.prop.in);
   if (shape?.heart) for (const [x, y, w, h] of [[-2, -29, 1.7, 2], [0.3, -29, 1.7, 2], [-2, -28, 4, 1.6], [-1.2, -26.6, 2.4, 1], [-0.5, -25.8, 1, 0.8]] as const) r(x, y, w, h, '#ff4d6d');
   ctx.restore();
@@ -183,33 +183,3 @@ function board(ctx: Ctx, u: number, flip: number, out: number, enter: number): v
   ctx.restore();
 }
 
-type Block = (x: number, y: number, w: number, h: number, c: string) => void;
-function head(r: Block, box: Block, style: number, skin: string, hair: string, away: boolean, tired: number, blink: boolean, fine: boolean, mood: 'alegre' | 'grita' | 'cansado' | 'normal', beard: boolean, swing: number): void {
-  const y = -22.4 + tired;
-  box(-3.2, y, 6.4, 6.8, skin);
-  r(-3.2, y, 1, 6.8, SHADE); r(-3.2, y + 6.1, 6.4, 0.7, SHADE);
-  if (!away) {
-    r(-2.1, y + 3.1, 1, 1.6, SHADE); // oreja
-    if (beard) { r(-1.6, y + 4.7, 4.8, 2.1, hair); r(-2.2, y + 3.8, 0.9, 3, hair); }
-    if (blink) { r(0, y + 4, 1, 0.5, INK); r(2.1, y + 4, 1, 0.5, INK); }
-    else {
-      if (fine) { r(-0.5, y + 2.9, 1.7, 1.8, '#fbfbf5'); r(1.7, y + 2.9, 1.5, 1.8, '#fbfbf5'); }
-      r(0.2, y + 3, 0.9, 1.6, INK); r(2.3, y + 3, 0.9, 1.6, INK);
-    }
-    if (fine) { const cross = mood === 'grita' ? 0.4 : 0; r(-0.6, y + 2 + cross, 1.8, 0.55, hair); r(1.8, y + 2 + cross, 1.4, 0.55, hair); r(1.3, y + 4.3, 0.7, 0.6, SHADE); }
-    if (mood === 'alegre') { r(0.2, y + 5, 2.5, 1.2, INK); r(0.4, y + 5.05, 2.1, 0.55, '#fbfbf5'); }
-    else if (mood === 'grita') { r(0.6, y + 4.9, 1.8, 1.4, INK); r(0.9, y + 5.7, 1.2, 0.5, '#c0392b'); }
-    else r(0.6, y + 5.4, 1.9, 0.6, mood === 'cansado' ? '#8c2f2f' : 'rgba(60,20,15,.6)');
-  } else r(-1.4, y + 5.6, 2.8, 1.2, SHADE);
-  if (style === 0) { r(-3.2, y, 6.4, 1.3, 'rgba(20,22,27,.28)'); if (fine) r(-0.6, y + 0.3, 2.6, 0.5, LIGHT); return; } // rapado
-  const shine = (x: number, at: number, w: number) => r(x, at, w, 0.6, LIGHT);
-  const top = (h: number) => { r(-3.7, y - 1.2, 7.4, h, INK); r(-3.2, y - 0.8, 6.4, h - 0.5, hair); shine(-1.2, y - 0.6, 3.6); };
-  if (away) { r(-3.2, y, 6.4, 4.4, hair); r(-3.2, y + 3.6, 6.4, 0.8, SHADE); }
-  else if (style !== 3) r(-3.2, y, 1.1, 2.6, hair); // sien
-  if (style === 1) { top(2.4); if (!away) { r(0.4, y + 1.2, 1.1, 0.7, hair); r(2.1, y + 1.2, 1.1, 0.5, hair); } }
-  else if (style === 2) { top(2.6); r(-3.2, y + 1, 1.6, 2.8, hair); }
-  else if (style === 3) { r(-3.2, y, 6.4, 1.4, 'rgba(20,22,27,.3)'); r(-1.5, y - 3, 3, 3.4, INK); r(-1.1, y - 2.6, 2.2, 3.8, hair); shine(-0.8, y - 2.3, 1.2); }
-  else if (style === 4) { r(-4.3, y - 2.6, 8.6, 5, INK); r(-3.9, y - 2.2, 7.8, 4.2, hair); r(-3.9, y - 2.2, 1.4, 4.2, SHADE); shine(-1, y - 1.8, 3.4); if (fine) { r(0.6, y - 0.8, 0.9, 0.8, LIGHT); r(-1.8, y - 0.2, 0.9, 0.8, SHADE); } if (!away) r(-2.4, y + 1.6, 5.6, 1, skin); }
-  else if (style === 5) { const wave = Math.abs(swing) * 0.8; top(2.4); r(-4.2 - wave, y + 0.6, 1.9 + wave, 6.2 - wave, hair); r(-4.2 - wave, y + 0.6, 0.7, 6.2 - wave, SHADE); }
-  else { top(3); r(-3.7, y + 1.4, 7.4, 1, '#f4f4ee'); r(-4.6 - Math.abs(swing), y + 1.6, 1.2 + Math.abs(swing), 0.7, '#f4f4ee'); }
-}

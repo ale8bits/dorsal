@@ -8,11 +8,13 @@ export const isClubWorldYear = (year: number): boolean => (year + 1) % 4 === 1;
 
 /** Ocho cuartofinalistas de la Champions y ocho clubes de fuera de Europa. */
 export function clubWorldTeams(st: CareerState): { europe: string[]; rest: string[] } {
-  const reached = (round: number) => st.season.fixtures.filter((f) => f.competitionId === 'europa' && f.round === round).flatMap((f) => [f.home, f.away]);
+  // Contando desde la final: las partidas empezadas antes de la fase de liga tienen menos fechas.
+  const last = st.season.slots.filter((s) => s.kind === 'E').length;
+  const reached = (round: number) => st.season.fixtures.filter((f) => f.competitionId === 'europa' && !f.group && f.round === round).flatMap((f) => [f.home, f.away]);
   // Los semifinalistas de la Libertadores tienen sitio; el resto, los de siempre.
-  const south = st.season.fixtures.filter((f) => f.competitionId === 'libertadores' && f.round === 3).flatMap((f) => [f.home, f.away]);
+  const south = st.season.fixtures.filter((f) => f.competitionId === 'libertadores' && !f.group && f.round === last - 1).flatMap((f) => [f.home, f.away]);
   const others = st.clubs.filter((c) => c.competitionId === 'mundo' || c.world).map((c) => c.id);
-  return { europe: [...new Set([...reached(2), ...reached(1)])].slice(0, 8), rest: [...new Set([...south, ...others.reverse()])].slice(0, 8) };
+  return { europe: [...new Set([...reached(last - 2), ...reached(last - 3)])].slice(0, 8), rest: [...new Set([...south, ...others.reverse()])].slice(0, 8) };
 }
 
 /** Cuatro grupos de cuatro, con dos europeos en cada uno. false si no toca o ya está abierto. */

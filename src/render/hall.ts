@@ -1,3 +1,4 @@
+import { HAIRS, SKINS } from '../config/looks.ts';
 import type { Hall, KitColors, Piece } from '../types/index.ts';
 import { Backdrop, GOLD, INK, seat } from './backdrop.ts';
 import { drawTrophy, PALE, SILVER, STEEL } from './trophy.ts';
@@ -98,11 +99,9 @@ function paint(c: CanvasRenderingContext2D, p: Piece, x: number, y: number, k: n
     bust(c, p, x, y - k * 1.45, k * 0.1);
   }
 }
-const SKIN = ['#f6d3b3', '#e8b48a', '#c98a5b', '#a5683d', '#7c4a2a', '#54311f'];
-const HAIR = ['#1d1512', '#3b2417', '#6d4526', '#a8752f', '#dcb75e', '#b8402a'];
 function bust(c: CanvasRenderingContext2D, p: { kit: KitColors; look: { skin: number; hair: number; hairColor: number } }, x: number, y: number, u: number): void {
   const r = (dx: number, dy: number, w: number, h: number, color: string) => { c.fillStyle = color; c.fillRect(x + dx * u, y + dy * u, w * u, h * u); };
-  r(-7, -6, 14, 6, INK); r(-6, -5, 12, 5, p.kit.primary); r(-5, -17, 10, 12, INK); r(-4, -16, 8, 10, SKIN[p.look.skin % 6]!); r(-5, -18, 10, 4, p.look.hair ? HAIR[p.look.hairColor % 6]! : SKIN[p.look.skin % 6]!); r(-2.6, -12, 1.4, 2, INK); r(1.2, -12, 1.4, 2, INK);
+  r(-7, -6, 14, 6, INK); r(-6, -5, 12, 5, p.kit.primary); r(-5, -17, 10, 12, INK); r(-4, -16, 8, 10, SKINS[p.look.skin % SKINS.length]!); r(-5, -18, 10, 4, p.look.hair ? HAIRS[p.look.hairColor % HAIRS.length]! : SKINS[p.look.skin % SKINS.length]!); r(-2.6, -12, 1.4, 2, INK); r(1.2, -12, 1.4, 2, INK);
 }
 /** Bronce: la pose de los brazos en alto. */
 function figure(c: CanvasRenderingContext2D, p: { number: number }, x: number, y: number, u: number): void {

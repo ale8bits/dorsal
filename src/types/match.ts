@@ -60,7 +60,7 @@ export type Celebration = 'brazos' | 'rodillas' | 'avion' | 'salto' | 'baile' | 
 export type Mood = 'lamento' | 'protesta' | 'aplauso' | 'abatido' | 'pide' | 'pecho' | 'pisa' | 'baja' | 'banda' | 'lanza' | /** Rabia al fallar una clara. */ 'cesped' | 'rodillas' | /** Le hacen falta y sigue en pie. */ 'tropieza';
 export type SaveKind = 'raso' | 'alto' | 'bloca' | 'punos' | 'pie' | 'mano';
 /** Gestos de las escenas: solo se ven. */
-export type Gesture = 'tarjeta' | 'tabla' | 'firme' | 'saludo' | 'aplaude' | 'palma' | 'cabizbajo' | 'lamenta' | 'agradece' | 'saltos' | 'cielo' | 'anima' | 'estira' | 'cojea' | 'encara' | 'empuja' | 'sujeta' | /** En el banco del vestuario. */ 'sentado' | 'hundido';
+export type Gesture = /** En una mesa. */ 'cruzado' | 'reloj' | 'golpe' | 'piensa' | 'mano' | 'tarjeta' | 'tabla' | 'firme' | 'saludo' | 'aplaude' | 'palma' | 'cabizbajo' | 'lamenta' | 'agradece' | 'saltos' | 'cielo' | 'anima' | 'estira' | 'cojea' | 'encara' | 'empuja' | 'sujeta' | /** En el banco del vestuario. */ 'sentado' | 'hundido';
 
 /** Penalti: `aim` y `dive`, de −1 a 1 a lo ancho de la portería; `wait`, lo que se lo piensa la máquina. */
 export interface Penalty { stage: 'apunta' | 'carrera' | 'tirado'; timer: number; wait: number; takerId: PlayerId; keeperId: PlayerId; spot: Vec2; aim: number; dive: number; power: number; /** Botón con que se tira: tiro, pase a colocar o toque picado. */ style: 'fuerte' | 'raso' | 'picado' }
@@ -122,7 +122,8 @@ export interface MatchPlayer {
   rating: number;
 }
 
-export interface Look { skin: number; hair: number; hairColor: number; bootColor?: string }
+/** Lo que no se ha elegido se queda como estaba: barba al azar, complexión normal y sin adornos. */
+export interface Look { skin: number; hair: number; hairColor: number; bootColor?: string; beard?: number; build?: number; extra?: number }
 
 /** Lo que la carrera entrega al motor para montar un equipo. */
 export interface SheetPlayer {

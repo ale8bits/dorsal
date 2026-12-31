@@ -1,3 +1,4 @@
+import { surname } from '../config/names.ts';
 import { BALANCE_CONFIG } from '../config/balance.ts';
 import type { KitColors, MatchPlayer, MatchState, MatchVisuals } from '../types/index.ts';
 import { Camera } from './camera.ts';
@@ -43,6 +44,7 @@ export class Scene {
   private flash = 0;
   private lastGoals = 0;
   private rings: Ring[] = [];
+  private netHit: number | null = null;
   private ghosts: { x: number; y: number; life: number; player: MatchPlayer }[] = [];
   /** Ánimo de la grada al que se tiende, 0–1. */
   cheer = 0;
@@ -129,9 +131,11 @@ export class Scene {
     let call = this.offsideCall;
     if (call) { const c = this.onEdge(s, v, call); call = c.call; s = { ...s, players: s.players.map((p) => (p.id === c.call.last ? { ...p, pos: { x: p.pos.x + c.shift, y: p.pos.y } } : p)) }; }
 
-    const bulge = s.phase === 'gol' ? netWave(BALANCE_CONFIG.match.goalSeconds - s.phaseTimer) : 0;
+    // Un balón que pega por fuera también la hace temblar.
+    if (s.phase !== 'gol' && Math.abs(s.ball.x) > s.pitch.length / 2 && Math.abs(s.ball.y) < s.pitch.goalWidth / 2 + 1.4 && s.ball.z < s.pitch.goalHeight + 0.4 && Math.hypot(s.ball.vx, s.ball.vy) > 4) this.netHit = this.time;
+    const bulge = s.phase === 'gol' ? netWave(BALANCE_CONFIG.match.goalSeconds - s.phaseTimer) : this.netHit !== null && this.time - this.netHit < 2 ? netWave(this.time - this.netHit) * 0.45 : 0;
     const side = s.ball.x > 0 ? 1 : -1;
-    for (const g of [-1, 1] as const) drawGoal(ctx, cam, s, g, 'red', g === side ? bulge : 0);
+    for (const g of [-1, 1] as const) drawGoal(ctx, cam, s, g, 'red', g === side ? bulge : 0, this.time);
     this.shadows(s, v);
     this.juice.watch(s, dt);
     this.juice.ground(ctx, cam, s.players.find((p) => p.id === s.controlledPlayerId), this.time, s.cornerAim || (s.penalty && s.secondPlayerId) ? null : this.pointing, dt);
@@ -217,7 +221,7 @@ export class Scene {
       return q;
     };
     const second = s.players.find((p) => p.id === s.secondPlayerId);
-    if (second) ring(second, '#ff9d3c', 0.95, 3.5);
+    if (second) { ring(second, '#ff9d3c', 0.95, 3.5); this.tag(second, '#ff9d3c'); }
     if (!user) return;
     const next = s.players.find((p) => p.id === this.nextId);
     if (next && next !== user) {
@@ -248,7 +252,22 @@ export class Scene {
     ctx.fillStyle = '#c8f04b';
     const y = q.y - u * (27 + Math.sin(this.time * 5));
     ctx.beginPath(); ctx.moveTo(q.x - u * 2, y - u * 2.4); ctx.lineTo(q.x + u * 2, y - u * 2.4); ctx.lineTo(q.x, y); ctx.fill();
+    this.tag(user, '#ffffff');
     if (this.charge) drawCharge(ctx, cam, user, this.charge, this.charge.kind === 'tiro' ? [...SHOT_SWEET] as [number, number] : s.passTarget?.sweet ?? null);
+  }
+
+  /** El apellido de quien llevas, encima de la flecha. */
+  private tag(p: MatchPlayer, color: string): void {
+    const { ctx, camera: cam } = this;
+    const at = cam.project(p.pos.x, p.pos.y);
+    const u = cam.scaleAt(p.pos.y) * 0.118;
+    const name = surname(p.name);
+    ctx.save();
+    ctx.font = `800 ${Math.max(12, Math.min(20, u * 5))}px Bahnschrift, Arial, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,14,20,.85)'; ctx.fillStyle = color;
+    ctx.strokeText(name, at.x, at.y - u * 30.6); ctx.fillText(name, at.x, at.y - u * 30.6);
+    ctx.restore();
   }
 
   private effects(s: MatchState, v: MatchVisuals, dt: number): void {
@@ -337,7 +356,7 @@ export class Scene {
     if (!c) return;
     const { width: w, height: h } = canvas;
     c.clearRect(0, 0, w, h);
-    c.fillStyle = 'rgba(16,32,28,.72)';
+    c.fillStyle = 'rgba(10,12,23,.78)';
     c.fillRect(0, 0, w, h);
     c.strokeStyle = 'rgba(255,255,255,.35)';
     c.strokeRect(3, 3, w - 6, h - 6);
@@ -346,8 +365,8 @@ export class Scene {
     for (const p of s.players) {
       const [x, y] = at(p.pos.x, p.pos.y);
       const mine = p.id === s.controlledPlayerId;
-      c.fillStyle = mine ? '#c8f04b' : v.kits[p.side].primary;
-      c.strokeStyle = mine ? '#10201c' : 'rgba(0,0,0,.6)';
+      c.fillStyle = mine ? '#3be8c0' : v.kits[p.side].primary;
+      c.strokeStyle = mine ? '#0a0c17' : 'rgba(0,0,0,.6)';
       c.beginPath(); c.arc(x, y, mine ? 5 : 3.4, 0, 7); c.fill(); c.stroke();
     }
     if (this.zone) { const [zx, zy] = at(this.zone.x, this.zone.y); c.strokeStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.arc(zx, zy, 6, 0, 7); c.stroke(); }

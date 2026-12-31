@@ -1,8 +1,9 @@
+import { GROUP_END } from '../app/daily.ts';
 import { createView, managerSetup, splitPreview, type DtDraft } from '../app/dt.ts';
 import type { Game } from '../app/game.ts';
 import { benchView } from '../app/dt-team.ts';
 import { hudView } from '../app/live.ts';
-import type { CareerState, ChatTone, Dial, DialId, DtStyle, FameId, Formation, Mentality, PlayStyle, TakerId, WorkId } from '../types/index.ts';
+import type { CareerState, ChatTone, Dial, GroupPlanId, DialId, DtStyle, FameId, Formation, Mentality, PlayStyle, TakerId, WorkId } from '../types/index.ts';
 import { createDt, mode } from '../ui/dt-create.ts';
 import { benchPanel, openSlot, pickSlot } from '../ui/dt-team.ts';
 import { TradeDesk } from './dt-trade.ts';
@@ -90,6 +91,8 @@ export class DtDesk {
     'dt-work': (w) => { this.host.game.dt.plan({ work: w as WorkId }); },
     'dt-dial': (a) => { const [id, v] = a.split(':'); this.host.game.dt.plan({ dial: [id as DialId, Number(v) as Dial] }); },
     'dt-hire': (id) => { if (confirm('¿Contratarle? Quien ocupa ese puesto se va.')) this.host.game.dt.hire(id); },
+    // Con las escenas quitadas, el plan se hace igual y se cuenta en una línea.
+    'dt-group': (id) => { const { game } = this.host; const luck = game.dt.group(id as GroupPlanId); if (luck) game.message = GROUP_END[luck]; },
     'dt-chat': (a) => { const at = a.indexOf(':'); this.host.game.dt.chat(a.slice(at + 1), a.slice(0, at) as ChatTone); },
     'lb-out': (id) => { this.out = id || null; this.order({}); },
     'lb-in': (id) => { const out = this.out; this.out = null; if (out) this.order({ sub: [out, id] }); },

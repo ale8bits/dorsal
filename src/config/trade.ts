@@ -3,8 +3,18 @@ export const TRADE = {
   /** Fechas que dura cada ventana desde que se abre. */
   open: { summer: 5, winter: 4 }, maxSquad: 30, maxBids: 4, tries: 3, sulk: 8,
   price: {
-    base: 1.05, star: [1.65, 1.4], starter: 1.2, spare: 0.92, rival: 1.15, noise: 0.08,
+    base: 1.05, star: [1.4, 1.25], starter: 1.12, spare: 0.92, rival: 1.15, noise: 0.08,
     /** Lo que pide al abrir, sobre lo que aceptaría; y por debajo de qué parte se ofenden. */ open: 1.18, insult: 0.62,
+  },
+  /** El mercado se mueve: el ánimo del curso, el momento de cada jugador (cambia cada pocas fechas) y lo que se paga por puesto y por club vendedor. */
+  heat: { year: 0.08, player: 0.13, every: 5, club: [0.88, 1.16], line: { POR: 0.8, DEF: 0.93, MED: 1, ATA: 1.1 } },
+  /** Mesa de negociación. */
+  table: {
+    patience: [62, 88], shut: 0, /** Lo que cuesta cada oferta según lo lejos que quede, de muy cerca a un insulto. */ steps: [[0.93, 6], [0.82, 14], [0.68, 26], [0.5, 42], [0, 70]],
+    /** Lo que baja el que pide en cada ronda. */ give: 0.38, /** Parte del presupuesto de un curso normal que se puede dejar comprometida en cuotas. */ credit: 0.25, /** Aplazar resta valor por plazo; el porcentaje de una venta futura lo suma; llevárselo ya lo encarece. */ parts: 0.03, resale: 0.35, now: 0.12,
+    loan: { fee: 0.05, buy: 0.02, option: 1.08, weeks: 40, rank: 8, optionRank: 4 },
+    push: { chance: 0.45, give: 0.35, cost: 24 }, rest: 22, ask: 3, bluff: { chance: 0.4, give: 0.5 },
+    wage: { bonus: [0, 6, 14], perBonus: 0.05 }, /** Cuánto puede llegar a pagar quien viene a por uno de los tuyos, sobre su primera oferta. */ ceiling: [1.04, 1.42],
   },
   wage: { floor: 1, prestige: 0.012, maxPrestige: 0.5, open: 1.15, insult: 0.6, /** Por cada año de menos o de más respecto a lo que quiere. */ year: 0.05, bonus: 6 },
   /** Cuánto le apetece venir: por debajo de esto, ni se sienta. */

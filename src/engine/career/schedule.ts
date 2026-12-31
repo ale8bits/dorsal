@@ -1,11 +1,7 @@
-import { hasCup } from '../../config/academy.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { CareerState, Fixture, Slot, SlotKind, StandingRow } from '../../types/index.ts';
+import type { CareerState, Fixture, Slot, StandingRow } from '../../types/index.ts';
 import type { Rng } from '../core/rng.ts';
-import { libertadoresSpots } from './libertadores.ts';
-import { clubOf, draw, inLeague, nationClubId } from './world.ts';
-
-const S = BALANCE_CONFIG.season;
+import { nationClubId } from './world.ts';
 
 /** Torneos continentales de clubes: comparten fechas. */
 export const CONTINENTAL: readonly string[] = ['europa', 'libertadores', 'uel', 'uecl'];
@@ -30,7 +26,8 @@ export function roundRobin(competitionId: string, ids: readonly string[]): Fixtu
   for (let r = 0; r < n - 1; r++) {
     for (let i = 0; i < n / 2; i++) {
       const [a, b] = [ring[i]!, ring[n - 1 - i]!];
-      const [home, away] = (r + (i === 0 ? r : i)) % 2 === 0 ? [a, b] : [b, a];
+      // Cada club avanza un sitio por ronda, así que alterna casa y fuera.
+      const [home, away] = (i === 0 ? r : i) % 2 === 0 ? [a, b] : [b, a];
       out.push(fixture(competitionId, r + 1, home, away), fixture(competitionId, r + n, away, home));
     }
     ring.splice(1, 0, ring.pop()!);
@@ -42,25 +39,14 @@ export function knockout(competitionId: string, round: number, ids: readonly str
   return Array.from({ length: ids.length / 2 }, (_, i) => fixture(competitionId, round, ids[2 * i]!, ids[2 * i + 1]!));
 }
 
-export function openSeason(st: CareerState): void {
-  const rng = draw(st, 'career');
-  const own = clubOf(st, st.player.clubId).competitionId;
-  const leagues = [...new Set(st.clubs.filter(inLeague).map((c) => c.competitionId))];
-  const fixtures = leagues.flatMap((id) => roundRobin(id, shuffled(rng, st.clubs.filter((c) => c.competitionId === id).map((c) => c.id))));
-  const cup = !hasCup(own) ? [] : st.clubs.filter((c) => c.competitionId === own).sort((a, b) => b.ovr - a.ovr || a.id.localeCompare(b.id)).map((c) => c.id).slice(0, 8);
-  if (cup.length && !cup.includes(st.player.clubId)) cup[7] = st.player.clubId;
-  fixtures.push(...knockout('copa', 1, shuffled(rng, cup)), ...knockout('europa', 1, shuffled(rng, st.european)));
-  // La primera vez, y en partidas antiguas, los puestos salen del nivel.
-  st.libertadores ??= libertadoresSpots(st, (id) => st.clubs.filter((c) => c.competitionId === id).sort((a, b) => b.ovr - a.ovr).map((c) => c.id));
-  fixtures.push(...knockout('libertadores', 1, shuffled(rng, st.libertadores)));
-  // Entran en cuartos, así que su primera ronda es la segunda fecha europea.
-  for (const id of ['uel', 'uecl'] as const) if (st.europeMinor?.[id].length === 8) fixtures.push(...knockout(id, 2, shuffled(rng, st.europeMinor[id])));
-  const count: Record<string, number> = {};
-  // Los años de torneo hay fechas de clasificación entre medias.
-  const calendar: SlotKind[] = S.calendar.flatMap((kind, i): SlotKind[] => ((st.date.year + 1) % 2 === 0 && BALANCE_CONFIG.national.qualifyingAfter.includes(i) ? [kind as SlotKind, 'Q'] : [kind as SlotKind]));
-  const slots = calendar.map((kind): Slot => ({ kind, round: (count[kind] = (count[kind] ?? 0) + 1) }));
-  st.season = { year: st.date.year, slots, cursor: 0, fixtures, actionsLeft: BALANCE_CONFIG.energy.actionsPerWeek, renegotiated: false, teamMatches: 0 };
+/** Orden del cuadro: el primero y el segundo solo se cruzan en la final. */
+export function bracket(seeds: readonly string[]): string[] {
+  let order = [0];
+  while (order.length < seeds.length) order = order.flatMap((k) => [k, order.length * 2 - 1 - k]);
+  return order.map((k) => seeds[k]!);
 }
+/** Semanas que ocupa una fecha: las de liga, dos, salvo que haya otra cosa entre semana. */
+export const weeksOf = (st: CareerState, slot: Slot): number => (slot.kind === 'L' && (st.season.slots[st.season.cursor + 1]?.kind ?? 'L') === 'L' ? 2 : 1);
 
 export function fixturesOf(st: CareerState, slot: Slot): Fixture[] {
   const own = (f: Fixture): boolean => {
@@ -102,7 +88,9 @@ export function advanceKnockout(st: CareerState, slot: Slot): string[] {
   const champions: string[] = [];
   for (const id of new Set(played.map((f) => f.competitionId))) {
     const winners = played.filter((f) => f.competitionId === id).map(winnerOf);
+    const seeds = slot.kind === 'E' && slot.round === BALANCE_CONFIG.continental.rounds + 1 ? st.season.seeds?.[id] : undefined;
     if (winners.length === 1) champions.push(winners[0]!);
+    else if (seeds) st.season.fixtures.push(...knockout(id, slot.round + 1, bracket([...seeds, ...winners])));
     else st.season.fixtures.push(...knockout(id, slot.round + 1, winners));
   }
   return champions;

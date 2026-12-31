@@ -1,3 +1,4 @@
+import type { GroupPlanId } from './scene.ts';
 import type { ClubId, Euros, Formation, GameDate, Mentality, Percent, PlayerId } from './common.ts';
 import type { PlayStyle } from './match.ts';
 import type { Plan, Shape, StaffMember } from './team.ts';
@@ -37,7 +38,7 @@ export interface DtGoal {
   state: 'abierto' | 'cumplido' | 'fallido';
 }
 
-export type FlowId = 'taquilla' | 'patrocinio' | 'television' | 'premios' | 'sueldos' | 'cuerpo-tecnico' | 'instalaciones' | 'ventas' | 'cantera' | 'imprevistos';
+export type FlowId = 'taquilla' | 'patrocinio' | 'television' | 'premios' | 'sueldos' | 'cuerpo-tecnico' | 'instalaciones' | 'ventas' | 'cantera' | 'imprevistos' | 'fichajes';
 export type Flows = Partial<Record<FlowId, Euros>>;
 export interface Money {
   /** Saldo del club: con él se pagan los sueldos y los gastos. */
@@ -53,14 +54,14 @@ export interface Money {
   sheets: { date: GameDate; flows: Flows; total: Euros }[];
 }
 /** Contrato de un jugador de tu plantilla: sueldo semanal y verano en el que acaba. */
-export interface Deal { wage: Euros; until: number; /** Cedido por otro club; `option`: lo que cuesta quedárselo. */ loan?: { from: ClubId; option: Euros } }
+export interface Deal { wage: Euros; until: number; /** Cedido por otro club; `option`: lo que cuesta quedárselo. */ loan?: { from: ClubId; option: Euros }; /** Parte de una venta futura prometida a su club anterior, en %. */ resale?: { to: ClubId; pct: number } }
 
 export type NoteId =
   | 'fichado' | 'despedido' | 'dimites' | 'ultimatum' | 'ultimatum-ok' | 'dt-fuera' | 'dt-nuevo' | 'dt-robado' | 'dt-interino' | 'dt-se-va'
   | 'oferta' | 'solicitud' | 'solicitud-no' | 'caja-roja' | 'meta-ok' | 'baja' | 'renovado' | 'se-van' | 'titulo'
   | 'ayudante' | 'lesion' | 'alta' | 'sancion' | 'molesto' | 'promesa-rota' | 'charla' | 'charla-mal' | 'crece'
   | 'llega' | 'llega-cedido' | 'se-queda' | 'vendido' | 'sale-cedido' | 'interes' | 'comprador-fuera' | 'trato-roto' | 'trato-no' | 'mercado-abre' | 'mercado-cierra'
-  | 'hornada' | 'sube' | 'obras' | 'informe' | 'informe-vacio' | 'vuelven';
+  | 'hornada' | 'sube' | 'obras' | 'informe' | 'informe-vacio' | 'vuelven' | 'firmado' | 'llegan' | 'sale-verano' | 'reventa' | 'opcion-si' | 'europa' | 'pasa' | 'vestuario';
 /** Noticia: el texto vive en /data; aquí van los nombres y números. */
 export interface DtNote { id: NoteId; date: GameDate; vars: Record<string, string> }
 
@@ -103,6 +104,8 @@ export interface ManagerState {
   hire: StaffMember[];
   /** Charlas a solas de esta semana. */
   talks: number;
+  /** Último plan con el grupo y cuándo hicisteis cada uno. */
+  group?: { at: number; seen: Partial<Record<GroupPlanId, number>> };
   trade: TradeState;
   academy: Academy;
   press: PressState;

@@ -4,7 +4,7 @@ import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { CONTINENTAL, standings } from '../career/schedule.ts';
 import { TRADE } from '../../config/trade.ts';
-import { tidy } from './bids.ts';
+import { tidy } from './papers.ts';
 import { benches, dice, dt, myClub, note, rankOf } from './core.ts';
 import { interestOf, priceOf } from './trade.ts';
 import { billOf, moneyFor, valueOf } from './finance.ts';

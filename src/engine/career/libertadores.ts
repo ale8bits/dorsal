@@ -31,16 +31,19 @@ export function joinGuests(clubs: Club[], catalog: Catalog, aliases: boolean, ma
   return guests.length ? [...clubs, ...guests] : clubs;
 }
 
-/** Los 16: los mejores de cada liga que se juega aquí y, del resto, uno por país y los más fuertes de los que queden. */
+/** Puestos de una liga en la Libertadores. */
+export const placesOf = (league: string): number => L.places[league] ?? L.other;
+
+/** Los 32: los mejores de cada liga que se juega aquí y, del resto, uno por país y los más fuertes de los que queden. */
 export function libertadoresSpots(st: CareerState, order: (league: string) => string[]): string[] {
   const leagues = southLeagues(st.clubs);
   if (!leagues.length) return [];
-  const direct = leagues.flatMap((id) => order(id).slice(0, L.places));
+  const direct = leagues.flatMap((id) => order(id).slice(0, placesOf(id)));
   const rng = draw(st, 'career');
   // Cada año llega un campeón distinto de cada país, aunque el fuerte suele repetir.
   const guests = st.clubs.filter((c) => (c.competitionId === GUESTS || c.competitionId === 'mundo') && L.countries.includes(c.identity.country))
     .map((c) => ({ c, luck: c.ovr + rng() * L.surprise })).sort((a, b) => b.luck - a.luck).map((x) => x.c);
   const champions = guests.filter((c, i) => guests.findIndex((x) => x.identity.country === c.identity.country) === i);
   const all = [...direct, ...[...champions, ...guests.filter((c) => !champions.includes(c))].map((c) => c.id)];
-  return all.length >= L.size ? all.slice(0, L.size) : [];
+  return all.length >= L.size ? all.slice(0, L.size) : all.length >= 16 ? all.slice(0, 16) : [];
 }

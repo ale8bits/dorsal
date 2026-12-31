@@ -1,4 +1,5 @@
-import type { Celebration } from '../types/index.ts';
+import { HAIR_NAMES, HAIRS, SKINS } from '../app/looks.ts';
+import type { Celebration, Look } from '../types/index.ts';
 import { kitOf, type ClubView } from '../app/views.ts';
 
 /** Todo texto que venga de una partida importada pasa por aquí. */
@@ -17,31 +18,33 @@ export function crest(c: ClubView, size = 40): string {
   return `<svg class="crest" width="${size}" height="${size * 1.16}" viewBox="0 0 50 58" role="img" aria-label="${esc(c.name)}"><defs><clipPath id="${id}"><path d="M3 4H47V31C47 44 36 52 25 56C14 52 3 44 3 31Z"/></clipPath></defs><g clip-path="url(#${id})"><rect width="50" height="60" fill="${a}"/>${art}<rect y="22" width="50" height="17" fill="#11201cdd"/></g><path d="M3 4H47V31C47 44 36 52 25 56C14 52 3 44 3 31Z" fill="none" stroke="#0b1512" stroke-width="3.5"/><text x="25" y="35.5" text-anchor="middle" font-size="${c.short.length > 3 ? 12 : 14.5}" font-weight="800" fill="#fff" font-family="Bahnschrift,Arial Narrow,Arial">${esc(c.short)}</text></svg>`;
 }
 
-export const SKINS = ['#f6d3b3', '#e8b48a', '#c98a5b', '#a5683d', '#7c4a2a', '#54311f'];
-export const HAIRS = ['#1d1512', '#3b2417', '#6d4526', '#a8752f', '#dcb75e', '#b8402a'];
-export const HAIR_NAMES = ['Rapado', 'Corto', 'Patillas', 'Cresta', 'Afro', 'Melena', 'Cinta'];
 
-export interface PortraitLook { skin: number; hair: number; hairColor: number }
+export type PortraitLook = Look;
 /** Retrato de bloques, con el mismo trazo que el jugador en el campo. */
 export function portrait(look: PortraitLook, shirt: string, trim: string, jersey: number, size = 150, age = 20): string {
-  const s = SKINS[look.skin % 6]!;
-  const h = age >= 36 ? '#8c8a86' : HAIRS[look.hairColor % 6]!;
+  const s = SKINS[look.skin % SKINS.length]!;
+  const h = age >= 36 ? '#8c8a86' : HAIRS[look.hairColor % HAIRS.length]!;
   const r = (x: number, y: number, w: number, hh: number, f: string) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}" fill="${f}"/>`;
   const K = '#14161b';
   const hair = [
     '', r(8, 3, 16, 5, K) + r(9, 4, 14, 4, h), r(8, 3, 16, 5, K) + r(9, 4, 14, 4, h) + r(9, 8, 2, 6, h) + r(21, 8, 2, 6, h),
     r(12, 0, 8, 7, K) + r(13, 1, 6, 7, h), r(5, 0, 22, 11, K) + r(6, 1, 20, 9, h) + r(10, 8, 12, 3, s),
     r(7, 3, 18, 17, K) + r(8, 4, 16, 15, h) + r(10, 8, 12, 11, s), r(8, 3, 16, 6, K) + r(9, 4, 14, 4, h) + r(9, 8, 14, 2, '#f4f4ee'),
-  ][look.hair % 7]!;
+    r(9, 1, 14, 6, K) + r(10, 2, 12, 5, h), r(7, 3, 18, 6, K) + r(8, 4, 16, 4, h) + [7, 10, 21, 24].map((x) => r(x, 8, 2, 11, h)).join(''), r(8, 3, 16, 5, K) + r(9, 4, 14, 4, h) + [11, 14, 17, 20].map((x) => r(x, 4, 1, 4, K)).join(''),
+    r(12, 0, 8, 5, K) + r(13, 1, 6, 4, h) + r(8, 3, 16, 5, K) + r(9, 4, 14, 4, h), r(8, 3, 16, 5, K) + r(9, 4, 14, 4, h) + r(24, 6, 3, 9, h), r(6, 1, 20, 9, K) + r(7, 2, 18, 6, h) + [7, 12, 17, 22].map((x) => r(x, 7, 3, 2, h)).join(''),
+    r(8, 3, 16, 6, K) + r(9, 4, 14, 4, h) + r(10, 8, 9, 2, h), '', r(9, 2, 14, 5, K) + r(10, 3, 12, 4, h) + r(15, 0, 9, 6, K) + r(16, 1, 7, 5, h), r(12, 4, 8, 5, K) + r(13, 5, 6, 3, h),
+    r(8, 3, 16, 6, K) + r(9, 4, 14, 4, h) + r(8, 8, 2, 9, h) + r(22, 8, 2, 9, h),
+  ][look.hair % HAIR_NAMES.length]!;
+  const beard = ['', r(10, 15, 12, 4, h), r(14, 18, 4, 2, h), r(13, 15, 6, 1, h), r(10, 15, 12, 4, 'rgba(30,22,18,.3)'), r(10, 15, 12, 4, h) + r(12, 19, 8, 3, h)][look.beard ?? 0] ?? '';
   const face = r(9, 5, 14, 15, K) + r(10, 6, 12, 13, s);
   const eyes = r(12, 12, 2, 3, K) + r(18, 12, 2, 3, K) + r(14, 17, 4, 1, 'rgba(60,20,15,.6)') + (age >= 33 ? r(10, 16, 12, 3, 'rgba(40,30,25,.28)') : '');
-  return `<svg class="portrait" width="${size}" height="${size}" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${r(3, 21, 26, 12, K)}${r(4, 22, 24, 11, color(shirt))}${r(4, 22, 3, 11, color(trim))}${r(25, 22, 3, 11, color(trim))}${r(13, 19, 6, 4, s)}${look.hair % 7 === 5 ? hair : face + hair}${eyes}<text x="16" y="31" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" stroke="#14161b" stroke-width=".9" paint-order="stroke" font-family="Bahnschrift,Arial">${esc(jersey || '')}</text></svg>`;
+  return `<svg class="portrait" width="${size}" height="${size}" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${r(3, 21, 26, 12, K)}${r(4, 22, 24, 11, color(shirt))}${r(4, 22, 3, 11, color(trim))}${r(25, 22, 3, 11, color(trim))}${r(13, 19, 6, 4, s)}${look.hair === 5 ? hair : face + hair}${beard}${eyes}<text x="16" y="31" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" stroke="#14161b" stroke-width=".9" paint-order="stroke" font-family="Bahnschrift,Arial">${esc(jersey || '')}</text></svg>`;
 }
 
 const faces = new Map<string, string>();
 /** Solo la cara, para un círculo pequeño. Cada combinación se dibuja una vez. */
 export function headshot(look: PortraitLook): string {
-  const key = `${look.skin}-${look.hair}-${look.hairColor}`;
+  const key = `${look.skin}-${look.hair}-${look.hairColor}-${look.beard ?? 0}`;
   let art = faces.get(key);
   if (!art) { art = portrait(look, '#000000', '#000000', 0, 40).replace('viewBox="0 0 32 32"', 'viewBox="6 2 20 20"').replace('class="portrait"', 'class="headshot"').replace(/<text.*?<\/text>/, ''); faces.set(key, art); }
   return art;
@@ -50,7 +53,7 @@ export function headshot(look: PortraitLook): string {
 /** Jugador de cuerpo entero, animado por `main/menu.ts`. */
 export function hero(look: PortraitLook, club: ClubView, jersey: number, o: { energy?: number; mood?: 'normal' | 'fiesta' | 'corre'; keeper?: boolean; size?: number; left?: boolean; boots?: string | undefined; dance?: Celebration } = {}): string {
   const size = o.size ?? 150;
-  const data = { look: { skin: look.skin, hair: look.hair, hairColor: look.hairColor, ...(o.boots ? { bootColor: o.boots } : {}) }, kit: kitOf(club), jersey, energy: o.energy ?? 100, mood: o.mood ?? 'normal', keeper: o.keeper ?? false, left: o.left ?? false, ...(o.dance ? { dance: o.dance } : {}) };
+  const data = { look: { ...look, ...(o.boots ? { bootColor: o.boots } : {}) }, kit: kitOf(club), jersey, energy: o.energy ?? 100, mood: o.mood ?? 'normal', keeper: o.keeper ?? false, left: o.left ?? false, ...(o.dance ? { dance: o.dance } : {}) };
   return `<canvas class="hero" width="${size * 2}" height="${size * 2}" style="width:${size}px;height:${size}px" data-hero="${esc(JSON.stringify(data))}" aria-hidden="true"></canvas>`;
 }
 

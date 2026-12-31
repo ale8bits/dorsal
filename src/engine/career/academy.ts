@@ -27,7 +27,8 @@ const PATTERNS: Record<string, Club['identity']['pattern']> = { l: 'liso', r: 'r
 
 /** Los clubes con filial en tu liga: el tuyo y, según el país, tres más o los diez. */
 function parentsIn(st: CareerState, parent: Club, style: Reserve): Club[] {
-  if (!style.clubs) return st.clubs.filter((c) => c.competitionId === parent.competitionId);
+  // En una liga de veinte, los diez filiales de clubes más parecidos al tuyo.
+  if (!style.clubs) return [parent, ...st.clubs.filter((c) => c !== parent && c.competitionId === parent.competitionId).sort((a, b) => Math.abs(a.ovr - parent.ovr) - Math.abs(b.ovr - parent.ovr) || a.id.localeCompare(b.id)).slice(0, A.size - 1)];
   const order = (c: Club) => { const i = style.with!.indexOf(c.id); return i < 0 ? 99 : i; };
   const others = st.clubs.filter((c) => c !== parent && c.tier !== 5 && inLeague(c) && !isMinor(c) && c.identity.country === parent.identity.country)
     .sort((a, b) => order(a) - order(b) || b.ovr - a.ovr);
@@ -99,7 +100,7 @@ export function academyClubs(st: CareerState, near: Club[], age: number, rng: Rn
   for (const c of st.clubs) size.set(c.competitionId, (size.get(c.competitionId) ?? 0) + 1);
   const star = st.player.potential >= A.star;
   // Solo en países con cantera de verdad: a nadie le apetece el filial de un club de una liga menor.
-  const list = near.filter((c) => A.countries.includes(c.identity.country) && size.get(c.competitionId) === 10 && c.ovr >= ovr + A.above[0] && (star || c.ovr <= ovr + A.above[1]));
+  const list = near.filter((c) => A.countries.includes(c.identity.country) && size.get(c.competitionId)! >= A.size && c.ovr >= ovr + A.above[0] && (star || c.ovr <= ovr + A.above[1]));
   const out = new Set<Club>();
   for (let n = rng() < A.second ? 2 : 1; list.length && n > 0; n--) out.add(pick(rng, list));
   return [...out];

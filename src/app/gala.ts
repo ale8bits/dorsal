@@ -1,3 +1,4 @@
+import { plainLook } from '../engine/core/look.ts';
 import { AWARDS, CARPET, HOME, HOME_END, HOST, LOST, RIVAL, SPEECH, type Reply } from '../data/gala.ts';
 import { clubOf } from '../engine/career/world.ts';
 import type { Award, AwardId, CareerState, Look, Nominee } from '../types/index.ts';
@@ -30,8 +31,7 @@ export function galaScript(st: CareerState): Beat[] | null {
   const p = st.player;
   const club = (id: string) => clubOf(st, id).identity.name;
   const base = { me: p.name, club: club(p.clubId), year: String(m.year), rival: st.story!.nemesis.name };
-  const { skin, hair, hairColor } = p.appearance;
-  const mine: Cast = { look: { skin, hair, hairColor }, suit: SUITS[0]!, me: true };
+  const mine: Cast = { look: plainLook(p.appearance), suit: SUITS[0]!, me: true };
   const cast = (n: Nominee): Cast => (n.me ? mine : { look: n.look, suit: SUITS[(n.name.length + n.jersey) % SUITS.length]!, me: false });
   const note = (a: Award, n: Nominee): string => (a.id === 'club' || a.id === 'entrenador' ? '' : a.id === 'yashin' ? `${n.sheets} a cero` : a.id === 'bota-de-oro' ? `${n.goals} goles` : `${n.goals} G · ${n.assists} A`);
   const nominated = awards.some((a) => a.nominees.some((n) => n.me));

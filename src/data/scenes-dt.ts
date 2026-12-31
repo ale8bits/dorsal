@@ -137,6 +137,11 @@ export const SIGNED: readonly Script[] = [[
   { at: 'vestuario', with: ['yo', 'él', 'capi'], by: 'capi', shot: 'medio', title: '{who}', say: 'Esa taquilla es la tuya. Y hoy invita a desayunar el nuevo: es la norma.' },
   { by: 'él', say: 'Me lo habían avisado. He traído la cartera.' },
 ]];
+/** Firma hoy y llega en verano. */
+export const SIGNED_AHEAD: Script = [
+  { at: 'despacho', with: ['director', 'él', 'yo'], shot: 'general', sound: 'flash', title: 'Firmado: {who}', say: 'Foto, firma y apretón de manos. Pero el curso lo termina en el {from}.' },
+  { by: 'él', say: 'Guárdeme sitio para el verano, míster.' },
+];
 export const SOLD: readonly Script[] = [[
   { at: 'vestuario', with: ['él', 'yo', 'capi'], by: 'él', holds: { él: 'caja' }, say: 'Bueno… Creo que ya está todo. Mi taquilla se queda limpia.' },
   { by: 'yo', say: 'Gracias por todo, {who}. En el {to} tienen suerte.' },

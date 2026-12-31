@@ -1,7 +1,7 @@
 import { givePoints } from './skills.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import { ROLES } from '../../config/roles.ts';
-import type { CareerState, Deeds, Fixture, GoalId, Moment, Nemesis, Position, PressId, PressItem, RoleId, Story } from '../../types/index.ts';
+import type { CareerState, Deeds, Fixture, GoalId, Moment, Nemesis, Position, PressId, PressItem, Rival, RoleId, Story } from '../../types/index.ts';
 import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
@@ -60,6 +60,23 @@ function settleNemesis(st: CareerState, rng: Rng): void {
   const same = next.squad.filter((q) => q.position === n.position);
   const out = at >= 0 ? next.squad[at]! : (same.length ? same : next.squad.filter((q) => q.position !== 'POR')).reduce((a, b) => (b.ovr < a.ovr ? b : a));
   next.squad[next.squad.indexOf(out)] = { id: NEMESIS_ID, name: n.name, birth: { ...n.birth }, position: n.position, jersey: out.jersey, ovr: n.ovr, potential: 97, look: { ...n.look } };
+}
+/** Cambia al rival inventado por uno con nombre propio: el de verdad, en su club, o el de otra época, con tu edad. */
+export function adoptRival(st: CareerState, r: Rival, young: boolean): void {
+  const n = storyOf(st).nemesis;
+  const rng = dice(st, 3);
+  const at = young ? undefined : st.clubs.find((c) => inLeague(c) && !isMinor(c) && c.tier !== 5 && c.id !== st.player.clubId && c.squad.some((q) => q.name === r.name));
+  releaseNemesis(st, rng);
+  Object.assign(n, { name: r.name, look: r.look, position: ['DC', 'EI', 'ED', 'MCO', 'MC'].includes(r.position) ? r.position : 'MC', titles: r.titles, golden: r.golden, career: { goals: r.goals, assists: r.assists }, clubId: '' });
+  if (young) {
+    // El de hoy, si sigue jugando, no puede compartir campo con el de veinte años.
+    for (const c of st.clubs) c.squad = c.squad.map((q, i) => (q.name === r.name ? { ...q, id: `${c.id}-${q.jersey}-j${i}`, name: `${pick(rng, c.squad).name.split(' ')[0]} ${pick(rng, c.squad).name.split(' ').at(-1)}`, ovr: Math.min(q.ovr, c.ovr) } : q));
+  }
+  if (!at) { settleNemesis(st, rng); return; }
+  const i = at.squad.findIndex((q) => q.name === r.name);
+  const real = at.squad[i]!;
+  Object.assign(n, { birth: { ...real.birth }, ovr: real.ovr, clubId: at.id, until: Math.max(S.nemesis.retireAge, ageAt(real.birth, st.date) + 2) });
+  at.squad[i] = { ...real, id: NEMESIS_ID };
 }
 /** Su hueco lo ocupa un canterano. */
 export function releaseNemesis(st: CareerState, rng: Rng): void {
@@ -213,7 +230,7 @@ export function closeStorySeason(st: CareerState, rivalGolden: boolean, champion
   }
   if (n.retired) return;
   const age = ageAt(n.birth, st.date);
-  if (age >= S.nemesis.retireAge) {
+  if (age >= (n.until ?? S.nemesis.retireAge)) {
     releaseNemesis(st, rng);
     n.retired = true;
     write(st, 'rival-retiro', rivalFacts(n));

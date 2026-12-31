@@ -1,5 +1,7 @@
+import { plainLook } from '../core/look.ts';
 import { ACADEMY } from '../../config/academy.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
+import { COMMON_HAIRS } from '../../config/looks.ts';
 import type { Archetype, CareerState, Club, Mentality, PlayStyle, Position, SheetPlayer, SquadStatus, TeamSheet } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { managerSheet } from '../manager/lineup.ts';
@@ -30,7 +32,7 @@ export function misfit(player: Position, slot: Position): number {
 export function lookOf(id: string): SheetPlayer['look'] {
   let h = 17;
   for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
-  return { skin: h % 6, hair: (h >>> 4) % 7, hairColor: (h >>> 8) % 6 };
+  return { skin: h % 6, hair: (h >>> 4) % COMMON_HAIRS, hairColor: (h >>> 8) % 6 };
 }
 
 /** Qué papel te da el DT hoy: nivel frente al equipo, confianza y forma. */
@@ -56,11 +58,10 @@ export type UserRole = 'titular' | 'banquillo' | 'fuera';
 export function userSheetPlayer(st: CareerState): SheetPlayer {
   const p = st.player;
   const penalty = p.injury?.pacePenalty ?? 0;
-  const { skin, hair, hairColor } = p.appearance;
   const skill = { ...p.attributes, pace: Math.max(1, p.attributes.pace - penalty) };
   for (const [key, by] of Object.entries(bootBoost(st)) as [keyof typeof skill, number][]) skill[key] = Math.min(99, skill[key] + by);
   return {
-    id: p.id, name: p.name, jersey: p.jersey, position: p.position, energy: Math.round(p.energy), look: { skin, hair, hairColor },
+    id: p.id, name: p.name, jersey: p.jersey, position: p.position, energy: Math.round(p.energy), look: plainLook(p.appearance),
     skill, ...(p.celebration ? { celebration: p.celebration } : {}),
   };
 }

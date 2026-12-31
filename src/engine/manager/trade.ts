@@ -5,8 +5,9 @@ import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import type { Rng } from '../core/rng.ts';
 import { clubOf, makeSquadPlayer, pick } from '../career/world.ts';
-import { benches, dt, myClub } from './core.ts';
-import { fairWage, valueOf } from './finance.ts';
+import { lineOf } from '../match/formations.ts';
+import { benches, dt, myClub, note } from './core.ts';
+import { fairWage, ledger, valueOf } from './finance.ts';
 
 const P = TRADE.price;
 export const newTrade = (): TradeState => ({ bids: [], buyers: [], listed: {}, shut: {}, free: [], loans: [], watch: [], seen: [], missions: [], reports: [], sold: 0, spent: 0, rest: 0 });
@@ -27,13 +28,30 @@ export function steady(st: CareerState, id: string, salt: string): number {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 export const untilOf = (st: CareerState, q: SquadPlayer): number => dt(st).deals[q.id]?.until ?? st.season.year + 1 + Math.floor(steady(st, q.id, 'fin') * 4);
+/** Cómo está el mercado para un jugador hoy: el curso, su momento (sube y baja cada pocas fechas) y su puesto. */
+export function heatOf(st: CareerState, q: SquadPlayer): number {
+  const H = TRADE.heat;
+  const at = dt(st).clock / H.every;
+  const [a, b] = [steady(st, `${Math.floor(at)}·${q.id}`, 'm'), steady(st, `${Math.floor(at) + 1}·${q.id}`, 'm')];
+  const k = at - Math.floor(at);
+  return (1 + (steady(st, 'mercado', 'curso') - 0.5) * 2 * H.year) * (1 + (a + (b - a) * k - 0.5) * 2 * H.player) * H.line[lineOf(q.position)];
+}
+/** Hacia dónde va su precio. */
+export function trendOf(st: CareerState, q: SquadPlayer): -1 | 0 | 1 {
+  const at = Math.floor(dt(st).clock / TRADE.heat.every);
+  const d = steady(st, `${at + 1}·${q.id}`, 'm') - steady(st, `${at}·${q.id}`, 'm');
+  return d > 0.22 ? 1 : d < -0.22 ? -1 : 0;
+}
+/** Lo que se paga hoy por él. */
+export const quoteOf = (st: CareerState, q: SquadPlayer): Euros => Math.round(valueOf(st, q, untilOf(st, q)) * heatOf(st, q));
 export const rankIn = (club: Club, q: SquadPlayer): number => club.squad.filter((x) => x.ovr > q.ovr).length;
 /** Lo mínimo por lo que su club lo deja salir. */
 export function priceOf(st: CareerState, club: Club, q: SquadPlayer): Euros {
   const rank = rankIn(club, q);
   const role = rank < 2 ? P.star[0] : rank < 5 ? P.star[1] : rank < 11 ? P.starter : rank < 15 ? 1 : P.spare;
   const near = myClub(st)?.competitionId === club.competitionId ? P.rival : 1;
-  return Math.round(valueOf(st, q, untilOf(st, q)) * P.base * role * near * (1 + (steady(st, q.id, 'precio') - 0.5) * 2 * P.noise));
+  const [poor, rich] = TRADE.heat.club;
+  return Math.round(quoteOf(st, q) * (poor + (rich - poor) * clamp(club.reputation, 0, 100) / 100) * P.base * role * near * (1 + (steady(st, q.id, 'precio') - 0.5) * 2 * P.noise));
 }
 export interface Lead { q: SquadPlayer; club: Club | null }
 /** Encuentra a cualquiera que juegue en otro club o esté libre. */
@@ -129,6 +147,7 @@ export function stuck(st: CareerState, id: string): string | null {
   const q = club?.squad.find((x) => x.id === id);
   if (!club || !q) return 'Ese jugador no está en tu plantilla.';
   if (dt(st).deals[id]?.loan) return 'Está cedido: no es tuyo.';
+  if (dt(st).trade.going?.some((g) => g.playerId === id)) return 'Ya está vendido: se va al acabar el curso.';
   if (club.squad.length <= MANAGER.squad.min) return `La plantilla no puede bajar de ${MANAGER.squad.min} jugadores.`;
   return q.position === 'POR' && club.squad.filter((x) => x.position === 'POR').length <= MANAGER.squad.keepers ? 'Necesitas dos porteros.' : null;
 }
@@ -143,6 +162,9 @@ export function endLoans(st: CareerState, rng: Rng): string[] {
   for (const l of m.trade.loans) {
     const young = ageAt(l.player.birth, st.date) <= TRADE.loan.until;
     const q = { ...l.player, ovr: young ? Math.min(l.player.potential, l.player.ovr + lo + Math.floor(rng() * (hi - lo + 1))) : l.player.ovr };
+    const host = clubOf(st, l.clubId);
+    // Con opción de compra, se lo quedan si les ha servido y el precio no se les ha ido.
+    if (l.option && q.ovr >= host.ovr - 5 && quoteOf(st, q) > l.option * 0.85 && rng() < 0.75) { m.money.transfers += l.option; ledger(st, { ventas: l.option }); m.trade.sold += l.option; plant(st, host, q); note(st, 'opcion-si', { who: q.name, club: host.identity.name, fee: String(l.option) }); continue; }
     join(st, q, { wage: l.wage, until: l.until });
   }
   m.trade.loans = [];

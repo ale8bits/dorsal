@@ -11,7 +11,7 @@ export const storage = {
 };
 
 /** Lo que ofrece la app de Android; en un navegador no existe. */
-export const nativeApp = (globalThis as { BallSZNApp?: { save(name: string, text: string): void; wide(on: boolean): void; netHost?(name: string): void; netSearch?(): void; netJoin?(address: string): void; netSend?(text: string): void; netClose?(): void } }).BallSZNApp;
+export const nativeApp = (globalThis as { BallSZNApp?: { save(name: string, text: string): void; wide(on: boolean): void; netHost?(name: string): void; netSearch?(): void; netJoin?(address: string): void; netSend?(text: string): void; netClose?(): void; say?(text: string, rate: number, pitch: number): void; hush?(): void; canSay?(): boolean } }).BallSZNApp;
 
 export function downloadText(name: string, text: string): void {
   if (nativeApp) { nativeApp.save(name, text); return; }

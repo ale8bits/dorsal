@@ -1,5 +1,6 @@
 import type { BenchView, TacticsView } from '../app/dt-team.ts';
 import * as T from '../app/dt-team.ts';
+import { groupView } from '../app/daily.ts';
 import type { CareerState } from '../types/index.ts';
 import { statsTable, type Hud } from './hud.ts';
 import { btn, crest, esc, headshot } from './kit.ts';
@@ -12,6 +13,10 @@ const chips = (cmd: string, list: readonly { id: string; name: string; on: boole
 export const energyBar = (v: number): string => `<i class="en ${v < 50 ? 'red' : v < 70 ? 'mid' : ''}" title="Energía ${v} %"><u style="width:${v}%"></u></i>`;
 
 const board = (v: TacticsView): string => `<div class="chalk">${v.spots.map((s) => `<button class="seat ${s.on ? 'on' : ''} ${s.man.off > 4 ? 'odd' : ''}" data-cmd="dt-slot" data-arg="${s.i}" style="left:${50 + s.y * 42}%;top:${48 - s.x * 40}%" aria-label="${s.at}: ${esc(s.man.name)}"><span>${headshot(s.man.look)}<em>${s.man.ovr}</em></span><b>${esc(s.man.short)}</b>${energyBar(s.man.energy)}</button>`).join('')}</div>`;
+const groupPanel = (st: CareerState): string => {
+  const v = groupView(st);
+  return `<section class="panel plans-group"><h3>Planes con el grupo <span>${v.done ? 'Hecho por esta fecha' : 'Uno por fecha'}</span></h3><div class="gplans">${v.list.map((p) => btn('dt-group', `${p.icon} ${p.name}`, { arg: p.id, sub: p.text, off: p.off })).join('')}</div></section>`;
+};
 export function tactics(st: CareerState): string {
   const v = T.tacticsView(st, slot);
   if (!v) return '';
@@ -22,6 +27,7 @@ export function tactics(st: CareerState): string {
     ${v.missing.length ? `<p class="fine dn">${v.missing.map((x) => `${esc(x.name)}: ${esc(x.why.toLowerCase())}`).join('. ')}.</p>` : ''}</section></div>
   <div class="col">${pick}${v.rival ? `<section class="panel" data-open><h3>Próximo rival</h3><p class="tie bench">${crest(v.rival.club, 26)}<span>${esc(v.rival.club.name)}<small>${esc(v.rival.style)}</small></span></p>${v.advice.map((a) => `<p class="news"><i>📋</i><span>${esc(a)}</span></p>`).join('')}
     <div class="edge">${v.edge.map((e) => `<span>${e.name}<b class="${e.up ? 'up' : e.down ? 'dn' : ''}">${e.text}</b></span>`).join('')}</div><p class="fine">Puntos de nivel que suma o resta tu pizarra en este partido.</p></section>` : ''}
+    ${groupPanel(st)}
     <section class="panel"><h3>Dibujo y estilo</h3>${chips('dt-form', v.formations.map((f) => ({ ...f, name: f.id, sub: `${f.known} %` })))}${chips('dt-play', v.plays)}${chips('dt-ment', v.mentalities)}</section>
     <section class="panel"><h3>Ajustes</h3>${v.dials.map((d) => `<div class="dialrow"><span>${d.name}</span>${chips(`dt-dial`, d.steps.map((s) => ({ id: `${d.id}:${s.v}`, name: s.name, on: s.on })))}</div>`).join('')}</section>
     <section class="panel"><h3>Capitán y lanzadores</h3>${v.takers.map((t) => `<label class="taker"><span>${t.name}</span><select data-taker="${t.id}"><option value="">Automático (${esc(t.now)})</option>${t.list.map((p) => `<option value="${p.id}" ${p.id === t.chosen ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`).join('')}</section>

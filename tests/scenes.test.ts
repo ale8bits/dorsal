@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { HAIR_NAMES, HAIRS, SKINS } from '../src/config/looks.ts';
 import { test } from 'node:test';
 import { Director } from '../src/app/director.ts';
 import { Game } from '../src/app/game.ts';
@@ -181,6 +182,6 @@ test('nadie sale dos veces en el mismo plano, y todos tienen un color de piel qu
     const v = clubVoices(club, kid?.id);
     const team = [v.capi, v.joven, v.j1, v.j2].filter((x) => x);
     assert.equal(new Set(team.map((x) => x!.name + x!.jersey)).size, team.length, club.id);
-    for (const [id, x] of Object.entries(v)) if (x.look) for (const [part, n, most] of [['piel', x.look.skin, 6], ['pelo', x.look.hair, 7], ['color', x.look.hairColor, 6]] as const) assert.ok(n >= 0 && n < most, `${club.id} ${id}: ${part} ${n}`);
+    for (const [id, x] of Object.entries(v)) if (x.look) for (const [part, n, most] of [['piel', x.look.skin, SKINS.length], ['pelo', x.look.hair, HAIR_NAMES.length], ['color', x.look.hairColor, HAIRS.length]] as const) assert.ok(n >= 0 && n < most, `${club.id} ${id}: ${part} ${n}`);
   }
 });

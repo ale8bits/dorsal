@@ -14,6 +14,8 @@ La tanda anterior (gala, defensas, regate y el toque largo al deslizar) está he
 
 6. **Escenas (v25):** falta la opinión de jugarlas: si son muchas, si alguna se repite demasiado y si el Despacho nuevo se entiende. La frecuencia de las charlas tras simular está en `config/scenes.ts` (`REMARK_EVERY`).
 
+7. **v26:** oír al comentarista en un celular de verdad (depende de la voz en español que tenga instalada) y la opinión de los precios y la negociación. Siguen sin jugadores reales: Jarabacoa, San Cristóbal, Atlético Vega Real, Anzoátegui, O'Higgins y Recoleta.
+
 ## Cómo funciona «Dos celulares»
 
 - Uno crea la partida y el otro la busca; si no aparece, se escribe la dirección. Mismo wifi, o uno conectado a la zona wifi del otro.

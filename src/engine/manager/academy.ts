@@ -8,7 +8,7 @@ import type { Rng } from '../core/rng.ts';
 import { pick } from '../career/world.ts';
 import { dice, dt, myClub, note } from './core.ts';
 import { post } from './social.ts';
-import { fairWage } from './finance.ts';
+import { fairWage, ledger } from './finance.ts';
 import { levelOfStaff } from './lineup.ts';
 import { syncShape } from './shape.ts';
 import { join, newFace } from './trade.ts';
@@ -95,7 +95,7 @@ export function buildAcademy(st: CareerState): OfferResult {
   if (m.academy.built === st.season.year) return no('Las obras de este curso ya están hechas.');
   const cost = buildCost(st);
   if (cost > m.money.transfers) return no('No te alcanza el presupuesto de fichajes.');
-  m.money.transfers -= cost;
+  m.money.transfers -= cost; ledger(st, { cantera: -cost });
   m.academy.level++;
   m.academy.built = st.season.year;
   note(st, 'obras', { n: String(m.academy.level) });

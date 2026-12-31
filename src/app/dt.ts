@@ -10,7 +10,7 @@ import { styleOf, teamSheet } from '../engine/career/squads.ts';
 import { clubOf, FIRST_YEAR } from '../engine/career/world.ts';
 import { benches, dt, expected, myClub } from '../engine/manager/core.ts';
 import { managerWorld, type ManagerOptions } from '../engine/manager/create.ts';
-import { billOf, crowdOf, fairWage, renewalOf, severanceOf, shareOf, splitOf, potOf, valueOf } from '../engine/manager/finance.ts';
+import { billOf, crowdOf, fairWage, renewalOf, severanceOf, shareOf, splitOf, potOf, valueOf, wealthOf } from '../engine/manager/finance.ts';
 import { outlook, reached } from '../engine/manager/goals.ts';
 import { fitOf } from '../engine/manager/jobs.ts';
 import { coachOf, schoolOf } from '../engine/manager/market.ts';
@@ -108,7 +108,7 @@ export function headView(st: CareerState) {
   const club = myClub(st);
   return {
     name: m.name, club: club ? clubView(club) : null, colors: clubView(club ?? clubOf(st, st.player.clubId)), style: DT_STYLES[m.style].name, fame: Math.round(m.fame), jobless: !club, look: st.player.appearance,
-    season: `${st.season.year}/${String((st.season.year + 1) % 100).padStart(2, '0')}`, cash: euros(m.money.balance), offers: m.offers.length, buyers: m.trade.buyers.length, mail: unread(st),
+    season: `${st.season.year}/${String((st.season.year + 1) % 100).padStart(2, '0')}`, cash: euros(wealthOf(m.money)), offers: m.offers.length, buyers: m.trade.buyers.length, mail: unread(st),
   };
 }
 export function deskView(st: CareerState) {
@@ -165,7 +165,7 @@ export function moneyView(st: CareerState) {
   const bill = billOf(st);
   const total = Object.values(money.season).reduce((n, v) => n + v, 0);
   return {
-    balance: euros(money.balance), red: money.balance < 0, transfers: euros(money.transfers), room: euros(money.room), bill: euros(bill), wageBudget: euros(bill + money.room), used: Math.round(bill / Math.max(1, bill + money.room) * 100),
+    wealth: euros(wealthOf(money)), balance: euros(money.balance), red: money.balance < 0, transfers: euros(money.transfers), room: euros(money.room), bill: euros(bill), wageBudget: euros(bill + money.room), used: Math.round(bill / Math.max(1, bill + money.room) * 100),
     split: { min, max, step, share: Math.max(min, Math.min(max, shareOf(money))) }, pot, crowd: Math.round(crowdOf(st) * 100),
     season: sheetOf(money.season), total: `${total >= 0 ? '+' : '−'}${euros(Math.abs(total))}`, good: total >= 0,
     last: money.sheets.slice(0, 6).map((s) => ({ when: `Semana ${s.date.week}`, total: `${s.total >= 0 ? '+' : '−'}${euros(Math.abs(s.total))}`, good: s.total >= 0, home: (s.flows.taquilla ?? 0) > 0 })),

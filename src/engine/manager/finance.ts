@@ -75,10 +75,18 @@ export function book(st: CareerState, flows: Flows): Euros {
   }
   const before = money.balance;
   money.balance += total;
+  if (!total && !Object.keys(clean).length) return 0;
   money.sheets = [{ date: { ...st.date }, flows: clean, total }, ...money.sheets].slice(0, F.sheets);
   if (before >= 0 && money.balance < 0) note(st, 'caja-roja');
   return total;
 }
+/** Apunta en las cuentas del curso algo que ya se ha movido en el presupuesto de fichajes. */
+export function ledger(st: CareerState, flows: Flows): void {
+  const { money } = dt(st);
+  for (const [id, v] of Object.entries(flows) as [FlowId, Euros][]) if (Math.round(v)) money.season[id] = (money.season[id] ?? 0) + Math.round(v);
+}
+/** Todo el dinero del club: la caja y lo apartado para fichar. */
+export const wealthOf = (money: Pick<Money, 'balance' | 'transfers'>): Euros => money.balance + money.transfers;
 /** Lo de todas las semanas: patrocinio y televisión contra sueldos, cuerpo técnico e instalaciones. */
 export function weeklyFlows(st: CareerState, weeks: number): Flows {
   const { money, fans } = dt(st);
@@ -105,7 +113,7 @@ export function release(st: CareerState, id: string): OfferResult {
   const cost = severanceOf(st, id);
   if (cost > m.money.transfers) return { ok: false, reason: 'No te alcanza el presupuesto de traspasos para pagarle la salida.' };
   const star = [...club.squad].sort((a, b) => b.ovr - a.ovr).findIndex((x) => x.id === id) < 4;
-  m.money.transfers -= cost;
+  m.money.transfers -= cost; ledger(st, { sueldos: -cost });
   m.money.room += m.deals[id]!.wage;
   toFree(st, part(st, id));
   if (star) m.fans = pct(m.fans + Q.starFans);

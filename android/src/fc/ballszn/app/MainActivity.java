@@ -9,6 +9,10 @@ import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
+import android.media.AudioAttributes;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -22,6 +26,7 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Locale;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
@@ -36,6 +41,8 @@ public class MainActivity extends Activity {
   private ValueCallback<Uri[]> picked;
   private long lastBack;
   private WifiManager.MulticastLock hears;
+  private TextToSpeech narrator;
+  private volatile boolean speaks;
   private final Link link = new Link((kind, text) -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.ballsznNet&&ballsznNet(" + JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null); }));
 
   @Override protected void onCreate(Bundle saved) {
@@ -55,6 +62,7 @@ public class MainActivity extends Activity {
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(true);
     web.addJavascriptInterface(new Bridge(), "BallSZNApp");
+    hireNarrator();
     web.setWebViewClient(new WebViewClient() {
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
         if (HOME.equals(r.getUrl().toString())) {
@@ -89,9 +97,40 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void netJoin(String address) { link.join(address); }
     @JavascriptInterface public void netSend(String text) { link.send(text); }
     @JavascriptInterface public void netClose() { link.close(); listen(false); }
+    @JavascriptInterface public boolean canSay() { return speaks; }
+    @JavascriptInterface public void say(String text, float rate, float pitch) {
+      if (!speaks) return;
+      narrator.setSpeechRate(rate); narrator.setPitch(pitch);
+      narrator.speak(text, TextToSpeech.QUEUE_ADD, null, "f" + System.nanoTime());
+    }
+    @JavascriptInterface public void hush() { if (narrator != null) narrator.stop(); }
     @JavascriptInterface public void wide(boolean on) {
       runOnUiThread(() -> setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE));
     }
+  }
+
+  /** Quien narra es la voz del propio teléfono, en el español que tenga; prefiere las que no necesitan internet y suenan mejor. */
+  private void hireNarrator() {
+    narrator = new TextToSpeech(this, state -> {
+      if (state != TextToSpeech.SUCCESS || narrator == null) return;
+      try {
+        for (Locale l : new Locale[] { new Locale("es", "ES"), new Locale("es", "US"), new Locale("es", "MX"), new Locale("es") }) if (narrator.setLanguage(l) >= TextToSpeech.LANG_AVAILABLE) { speaks = true; break; }
+        Voice best = null;
+        if (speaks && narrator.getVoices() != null) for (Voice v : narrator.getVoices()) {
+          if (!"es".equals(v.getLocale().getLanguage()) || v.isNetworkConnectionRequired() || v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+          if (best == null || v.getQuality() > best.getQuality()) best = v;
+        }
+        Voice now = speaks ? narrator.getVoice() : null;
+        if (best != null && (now == null || best.getQuality() > now.getQuality())) narrator.setVoice(best);
+        narrator.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+      } catch (RuntimeException e) { speaks = false; }
+      narrator.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+        private void over() { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.ballsznVoice&&ballsznVoice()", null); }); }
+        @Override public void onStart(String id) { }
+        @Override public void onDone(String id) { over(); }
+        @Override public void onError(String id) { over(); }
+      });
+    });
   }
 
   /** Muchos teléfonos ignoran lo que se pregunta a toda la red si no se pide esto. */
@@ -101,7 +140,7 @@ public class MainActivity extends Activity {
       if (on) hears.acquire(); else if (hears.isHeld()) hears.release();
     } catch (RuntimeException e) { /* sin wifi: queda la dirección a mano */ }
   }
-  @Override protected void onDestroy() { link.close(); listen(false); super.onDestroy(); }
+  @Override protected void onDestroy() { link.close(); listen(false); if (narrator != null) { narrator.shutdown(); narrator = null; } super.onDestroy(); }
 
   @Override protected void onActivityResult(int request, int result, Intent data) {
     Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
@@ -125,7 +164,7 @@ public class MainActivity extends Activity {
     Toast.makeText(this, "Atrás otra vez para salir", Toast.LENGTH_SHORT).show();
     return true;
   }
-  @Override protected void onPause() { super.onPause(); web.onPause(); }
+  @Override protected void onPause() { super.onPause(); if (narrator != null) narrator.stop(); web.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); }
   @Override public void onWindowFocusChanged(boolean focus) {
     super.onWindowFocusChanged(focus);

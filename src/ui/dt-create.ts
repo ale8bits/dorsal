@@ -1,5 +1,6 @@
 import type { CreateView, DtDraft } from '../app/dt.ts';
-import { btn, crest, esc, HAIR_NAMES, HAIRS, hero, SKINS } from './kit.ts';
+import { btn, crest, esc, hero } from './kit.ts';
+import { wardrobe } from './looks.ts';
 
 /** Media estrella con recorte: se lee de un vistazo y ocupa poco. */
 export const stars = (n: number): string => `<span class="stars" role="img" aria-label="${String(n).replace('.', ',')} de 5 estrellas" style="--n:${n}">★★★★★</span>`;
@@ -19,15 +20,13 @@ const pickers = (cmd: string, list: { id: string; name: string; text: string; on
   list.map((x) => `<button class="type ${x.on ? 'on' : ''}" data-cmd="${cmd}" data-arg="${x.id}" aria-pressed="${x.on}"><b>${esc(x.name)}</b><small>${esc(x.text)}</small></button>`).join('');
 
 export function createDt(d: DtDraft, nations: { id: string; name: string }[], v: CreateView): string {
-  const dots = (cmd: string, list: string[], on: number) => list.map((c, i) => `<button class="dot ${i === on ? 'on' : ''}" style="background:${c}" data-cmd="${cmd}" data-arg="${i}" aria-label="Opción ${i + 1}"></button>`).join('');
   const c = v.chosen;
   return `<main class="create dt-create">
   <section class="stage">${hero(d.look, c?.club ?? v.fallback, 0, { size: 340 })}<h2>${esc(d.name || 'Sin nombre')}</h2><p>${c ? `DT del ${esc(c.club.name)}` : 'DT sin equipo'}</p></section>
   <section class="panel form"><h1>Tu entrenador</h1>
     <div class="row"><label>Nombre<input id="dt-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
     <label>País<select id="dt-nation">${nations.map((n) => option(n.id, n.name, n.id === d.nationId)).join('')}</select></label></div>
-    <div class="look"><span>Piel</span>${dots('skin', SKINS, d.look.skin)}</div>
-    <div class="look"><span>Pelo</span><button class="chip" data-cmd="hair" data-arg="1">${HAIR_NAMES[d.look.hair]} ›</button>${dots('haircolor', HAIRS, d.look.hairColor)}</div>
+    ${wardrobe(d.look)}
     <h3>¿A qué juegan tus equipos?</h3><div class="origins five">${pickers('dt-style', v.styles)}</div>
     <h3>¿Quién eres en el fútbol?</h3><div class="origins">${pickers('dt-fame', v.fames)}</div>
     <h3>¿Dónde empiezas?</h3>

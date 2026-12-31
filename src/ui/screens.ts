@@ -41,10 +41,17 @@ export function shell(st: CareerState, tab: string, body: string): string {
   <nav>${TABS.map(([id, name], i) => `<button data-cmd="tab" data-arg="${id}" class="${id === tab ? 'on' : ''} ${i >= MAIN_TABS ? 'extra' : ''}">${name}</button>`).join('')}<button data-cmd="more" class="more ${more ? 'on' : ''}" aria-haspopup="true">Más</button></nav>
   <div class="cash"><small>Caja</small><b>${p.bank}</b></div>${headerExit(tab)}</header><main class="hub" style="--club:${esc(p.club.primary)};--trim:${esc(p.club.secondary)}">${body}</main>${m ? `<div class="playbar">${playButtons(m.canPlay)}</div>` : ''}`;
 }
-const groupRows = (rows: NonNullable<ReturnType<typeof V.clubWorldView>>['rows']): string => `<table><tbody>${rows.map((r) => `<tr class="${r.mine ? 'mine' : ''} ${r.through ? 'euro' : ''}"><td>${r.position}</td><td>${crest(r.club, 22)} ${esc(r.club.name)}</td><td>${r.played}</td><td>${r.goalsFor - r.goalsAgainst}</td><td><b>${r.points}</b></td></tr>`).join('')}</tbody></table>`;
+const groupRows = (rows: NonNullable<ReturnType<typeof V.clubWorldView>>['rows']): string => `<table><tbody>${rows.map((r) => `<tr class="${r.mine ? 'mine' : ''} ${r.through ? 'euro' : 'playoff' in r && r.playoff ? 'uel' : ''}"><td>${r.position}</td><td>${crest(r.club, 22)} ${esc(r.club.name)}</td><td>${r.played}</td><td>${r.goalsFor - r.goalsAgainst}</td><td><b>${r.points}</b></td></tr>`).join('')}</tbody></table>`;
 function clubWorld(st: CareerState): string {
   const g = V.clubWorldView(st);
   return g ? `<section class="panel"><h3>${esc(g.name)}</h3>${groupRows(g.rows)}</section>` : '';
+}
+/** Fase de liga europea o grupo de la Libertadores. */
+export function phase(st: CareerState): string {
+  const g = V.phaseView(st);
+  if (!g) return '';
+  const { through, playoff } = g.cut;
+  return `<section class="panel phase"><h3>${esc(g.name)}</h3>${groupRows(g.rows).replace('<table>', '<table class="tight">')}<p class="fine">Verde: pasan los ${through} primeros.${playoff > through ? ` Naranja: del ${through + 1} al ${playoff}, play-off.` : ''}</p></section>`;
 }
 function national(st: CareerState): string {
   const n = V.nationalView(st);
@@ -58,7 +65,7 @@ export function table(st: CareerState): string {
   return `<section class="panel wide"><h3>${esc(t.name)}</h3><table><thead><tr><th></th><th>Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr></thead><tbody>
   ${t.rows.map((r) => `<tr class="${r.mine ? 'mine' : ''} ${r.position <= t.up ? 'euro' : r.zone} ${r.position > t.rows.length - t.down ? 'down' : ''}"><td>${r.position}</td><td>${crest(r.club, 22)} ${esc(r.club.name)}</td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${r.goalsFor - r.goalsAgainst}</td><td><b>${r.points}</b></td></tr>`).join('')}</tbody></table>
   <p class="fine">${t.up ? 'Borde verde: ascenso.' : t.south ? 'Borde verde: Copa Libertadores.' : t.europe ? 'Borde verde: Champions League. Naranja: Europa League. Azul: Conference League.' : ''}${t.down ? ' Borde rojo: descenso.' : ''}</p></section>
-  <div class="col">${clubWorld(st)}${national(st)}${V.cupsView(st).map((c) => `<section class="panel"><h3>${esc(c.name)}</h3>${c.ties.map((x) => `<p class="tie ${x.mine ? 'mine' : ''}"><small>${x.round}</small><span>${esc(x.home.name)}</span><b>${x.score}</b><span>${esc(x.away.name)}</span></p>`).join('')}</section>`).join('')}</div>`;
+  <div class="col">${phase(st)}${clubWorld(st)}${national(st)}${V.cupsView(st).map((c) => `<section class="panel"><h3>${esc(c.name)}</h3>${c.ties.map((x) => `<p class="tie ${x.mine ? 'mine' : ''}"><small>${x.round}</small><span>${esc(x.home.name)}</span><b>${x.score}</b><span>${esc(x.away.name)}</span></p>`).join('')}</section>`).join('')}</div>`;
 }
 
 export function squad(st: CareerState): string {
@@ -88,9 +95,9 @@ export const trophies = (h: ReturnType<typeof V.honoursView>): string =>
   h.map((x) => `<p class="trophy ${x.individual ? 'solo' : ''}"><b>${esc(x.name)}</b><small>${x.year}${x.club ? ` · ${esc(x.club)}` : ''}</small></p>`).join('') || '<p>La vitrina espera.</p>';
 
 const LEVELS: [Difficulty, string][] = [['auto', 'Se adapta'], ['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil'], ['leyenda', 'Leyenda']];
-export const settings = (half: number, muted: boolean, offside: boolean, difficulty: Difficulty, music: boolean, scenes: SceneLevel): string => `<section class="panel"><h3>Partido</h3><p>Duración de cada parte</p><div class="chips">${[60, 90, 120, 180].map((s) => `<button class="chip ${s === half ? 'on' : ''}" data-cmd="half" data-arg="${s}">${s / 60} min</button>`).join('')}</div>
+export const settings = (half: number, muted: boolean, offside: boolean, difficulty: Difficulty, music: boolean, scenes: SceneLevel, speaker: { on: boolean; name: string; choices: number }): string => `<section class="panel"><h3>Partido</h3><p>Duración de cada parte</p><div class="chips">${[60, 90, 120, 180].map((s) => `<button class="chip ${s === half ? 'on' : ''}" data-cmd="half" data-arg="${s}">${s / 60} min</button>`).join('')}</div>
   <p>Dificultad</p><div class="chips">${LEVELS.map(([id, name]) => `<button class="chip ${id === difficulty ? 'on' : ''}" data-cmd="difficulty" data-arg="${id}">${name}</button>`).join('')}</div><p class="fine">«Se adapta» mide cómo te va en los partidos que juegas y ajusta al rival.</p>
-  ${levelPicker(scenes)}<p>Encender o apagar</p><div class="chips">${([['mute', 'Sonido', !muted], ['music', 'Música', music], ['offside', 'Fuera de juego', offside]] as const).map(([cmd, name, on]) => `<button class="chip ${on ? 'on' : ''}" data-cmd="${cmd}" aria-pressed="${on}">${name}: ${on ? 'sí' : 'no'}</button>`).join('')}</div></section>
+  ${levelPicker(scenes)}<p>Encender o apagar</p><div class="chips">${([['mute', 'Sonido', !muted], ['music', 'Música', music], ['offside', 'Fuera de juego', offside], ['voice', 'Comentarista', speaker.on]] as const).map(([cmd, name, on]) => `<button class="chip ${on ? 'on' : ''}" data-cmd="${cmd}" aria-pressed="${on}">${name}: ${on ? 'sí' : 'no'}</button>`).join('')}</div><p class="fine">${speaker.name ? `Narra ${esc(speaker.name)}. ${speaker.choices > 1 ? '<button class="chip" data-cmd="narrator">Otra voz ›</button>' : ''}` : 'Este navegador no tiene voces en español, así que no hay comentarista. En Microsoft Edge hay más de cuarenta, muy naturales y sin instalar nada: abre allí el juego (tu partida se pasa con Exportar e Importar).'}</p></section>
   <section class="panel"><h3>Partida</h3><p>Se guarda sola en su espacio, hasta cinco carreras. Exporta una copia para no perderla o pasarla a otro.</p><div class="stack">${btn('careers', 'Mis carreras')}${btn('export', 'Exportar partida')}${btn('import', 'Importar partida')}${btn('title', 'Volver a la portada')}</div></section>
   <section class="panel wide"><h3>Controles</h3>${isCoarse() ? '' : keyChoice()}${controls()}<div class="actions">${btn('tutorial', 'Repetir el tutorial')}</div></section>`;
 

@@ -297,7 +297,7 @@ function aiTackles(s: MatchState, owner: MatchPlayer): void {
   if (s.ownerImmune > 0) return;
   for (const p of s.players) {
     if (p.side === owner.side || isControlled(s, p.id) || p.actionLock > 0 || p.touchLock > 0 || isKeeper(p)) continue;
-    if (dist(p.pos, owner.pos) < M.tackle.range && rnd(s) < M.tackle.aiRate * (s.bite?.side === p.side ? s.bite.rate : 1) * DT) {
+    if (dist(p.pos, owner.pos) < M.tackle.range && rnd(s) < M.tackle.aiRate * (Math.hypot(owner.vel.x, owner.vel.y) < M.tackle.still.speed ? M.tackle.still.rate : 1) * (s.bite?.side === p.side ? s.bite.rate : 1) * DT) {
       tryTackle(s, p, false);
       p.touchLock = Math.max(p.touchLock, M.tackle.retry);
       if (s.ballOwnerId !== owner.id) return;

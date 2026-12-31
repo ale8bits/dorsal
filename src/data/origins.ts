@@ -1,3 +1,4 @@
+import { lookCode } from './looks.ts';
 import type { Look, OriginId, Position, StartWhen } from '../types/index.ts';
 
 export const ORIGIN_TEXT: Record<OriginId, { name: string; text: string; /** Bienvenida. */ kicker: string; title: string; welcome: string }> = {
@@ -19,12 +20,18 @@ export const WHEN_TEXT: Record<StartWhen, { name: string; text: string }> = {
 export interface Legend { id: string; name: string; nationId: string; position: Position; jersey: number; ovr: number; look: Look }
 /** "nombre|país|puesto|dorsal|nivel|piel pelo color". Llegan jóvenes: aún les queda por crecer. */
 const LIST = `
+Ronaldo Nazário|br|DC|9|91|3 0 0 0 3
+Lionel Messi|ar|ED|19|91|1 17 1 0 1
+Cristiano Ronaldo|pt|EI|7|90|2 12 3 0 4
+Antoine Griezmann|fr|EI|11|87|1 13 4 0 4 1
+Neymar|br|EI|11|89|3 3 0 0 4
+Kylian Mbappé|fr|DC|10|91|4 0 0 0 0
+Erling Haaland|no|DC|9|90|0 1 4 0 2
 Pelé|br|DC|10|89|4 1 0
 Diego Maradona|ar|MCO|10|89|2 4 0
 Johan Cruyff|nl|DC|14|88|0 5 2
 Zinedine Zidane|fr|MCO|10|87|1 0 1
-Ronaldo Nazário|br|DC|9|89|3 0 0
-Ronaldinho|br|EI|10|88|3 6 0
+Ronaldinho|br|EI|10|88|3 11 0 0 0 2
 Alfredo Di Stéfano|ar|DC|9|87|1 1 3
 Ferenc Puskás|hu|DC|10|87|1 1 0
 Franz Beckenbauer|de|DFC|5|87|0 1 1
@@ -43,16 +50,40 @@ Luís Figo|pt|ED|7|86|1 1 0
 Eusébio|pt|DC|10|87|4 1 0
 George Best|en|ED|7|86|0 5 0
 Raúl González|es|DC|7|85|1 1 0
-Samuel Eto'o|cm|DC|9|86|5 1 0
+Samuel Eto'o|cm|DC|9|86|5 0 0
 Didier Drogba|ci|DC|11|85|5 5 0
 Carlos Valderrama|co|MCO|10|84|2 4 4
 René Higuita|co|POR|1|82|2 4 0
 Hugo Sánchez|mx|DC|9|85|2 4 0
 Iker Casillas|es|POR|1|86|1 1 0
-Gianluigi Buffon|it|POR|1|87|1 5 0`;
+Gianluigi Buffon|it|POR|1|87|1 5 0
+Romário|br|DC|11|87|2 1 0 0 1
+Rivaldo|br|MCO|10|87|3 1 0 0 2
+Zico|br|MCO|10|87|1 17 1
+Kaká|br|MCO|8|87|1 1 1 0 2
+Garrincha|br|ED|7|88|3 1 0 0 1
+Gabriel Batistuta|ar|DC|9|86|1 5 3 4 3
+Dennis Bergkamp|nl|DC|10|86|0 1 4
+Zlatan Ibrahimović|se|DC|10|87|1 10 0 2 2
+David Beckham|en|ED|7|85|0 13 4
+Eric Cantona|fr|DC|7|85|1 1 0 4 3 1
+Alan Shearer|en|DC|9|86|0 1 3 0 3
+Wayne Rooney|en|DC|8|87|0 0 2 4 3
+Steven Gerrard|en|MC|8|86|0 1 2
+Luis Suárez|uy|DC|9|87|1 1 0
+Sergio Agüero|ar|DC|10|87|2 7 0 0 1
+Sergio Ramos|es|DFC|4|87|1 5 3
+Luka Modrić|hr|MC|10|86|0 17 4
+Manuel Neuer|de|POR|1|86|0 1 4 0 2
+Teófilo Cubillas|pe|MCO|10|86|4 4 0 0 1
+Claudio Pizarro|pe|DC|9|84|1 1 0
+Jefferson Farfán|pe|ED|10|84|4 0 0
+Nolberto Solano|pe|ED|7|83|3 1 0
+Paolo Guerrero|pe|DC|9|84|3 9 0`;
 export const LEGENDS: Legend[] = LIST.trim().split('\n').map((row) => {
   const [name, nationId, position, jersey, ovr, look] = row.split('|') as [string, string, Position, string, string, string];
-  const [skin, hair, hairColor] = look.split(' ').map(Number) as [number, number, number];
-  return { id: name, name, nationId, position, jersey: Number(jersey), ovr: Number(ovr), look: { skin, hair, hairColor } };
+  return { id: name, name, nationId, position, jersey: Number(jersey), ovr: Number(ovr), look: lookCode(look) };
 });
+/** Como lo busca todo el mundo. */
+export const NICKS: Record<string, string> = { 'Ronaldo Nazário': 'R9', 'Cristiano Ronaldo': 'CR7', 'Lionel Messi': 'Leo', Pelé: 'O Rei', 'Diego Maradona': 'El Diez', Eusébio: 'La Pantera', 'Franz Beckenbauer': 'El Káiser', 'Teófilo Cubillas': 'El Nene', 'Jefferson Farfán': 'La Foquita', 'Nolberto Solano': 'El Ñol' };
 export const LEGEND_START = { age: 20, under: 4, potential: 98 } as const;

@@ -23,6 +23,7 @@ export const MANAGER = {
     /** Recién llegado hay margen: partidos sin despido, y los que hacen que un curso sea del todo tuyo. */ grace: 6, whole: 16,
     /** Cumplir o fallar cada objetivo, al cerrar el curso. */
     goals: { critica: [16, -34], alta: [9, -15], media: [6, -7], baja: [3, -3] } satisfies Record<GoalPriority, readonly [number, number]> as Record<GoalPriority, readonly [number, number]>,
+    /** Quedarse a un puesto duele menos que hundirse: parte fija y parte por cada tramo de tabla. */ close: { least: 0.35, share: 0.15 },
     /** De un curso a otro, los dos medidores vuelven en parte a su sitio. */ settle: 0.25,
   },
 
@@ -32,7 +33,7 @@ export const MANAGER = {
     /** Asistencia con la grada en contra y a favor, y lo que añade cada victoria seguida. */
     crowd: [0.5, 1], streak: 0.05, streakMax: 4, cupGate: 1.25,
     /** Premio por acabar primero la liga (baja hasta 0 en el último) y por ronda de copa o de Europa ganada. */
-    leaguePrize: 11, cupRound: 2, europeRound: 4, title: 5,
+    leaguePrize: 11, cupRound: 2, europeRound: 4, europeWin: 1.2, title: 5,
     /** Reparto entre traspasos y sueldos: el deslizador va de uno a otro. */
     split: { min: 50, max: 80, step: 5, start: 65 },
     /** Al cerrar el curso: parte del saldo que pasa al presupuesto y ajuste según la confianza. */

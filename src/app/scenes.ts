@@ -1,3 +1,4 @@
+import { plainLook } from '../engine/core/look.ts';
 import { REMARK_EVERY, SCENE_EFFECTS } from '../config/scenes.ts';
 import { AWARDED } from '../data/scene-lines.ts';
 import * as T from '../data/scenes.ts';
@@ -6,14 +7,16 @@ import { ORIGIN_TEXT } from '../data/origins.ts';
 import { INJURY_NAMES } from '../engine/career/health.ts';
 import { isDerby } from '../engine/career/story.ts';
 import { clubOf } from '../engine/career/world.ts';
-import type { CareerState, Club, Look, Script, Tag, Tone, TransferOffer } from '../types/index.ts';
+import type { CareerState, Club, Fixture, Look, Script, Tag, Tone, TransferOffer } from '../types/index.ts';
+import { drawScene, tiesOf, tieScene } from './draw.ts';
 import type { Game } from './game.ts';
 import { effectList, momentView, talkView } from './story.ts';
 import { clubVoices, lower, marginOf, moodOf, pickBy, seedOf, squadVoice, Stage, tickerOf, type Scene, type Voices } from './stage.ts';
 import { decisionView } from './views.ts';
 
-export interface Before { phase: string; clubId: string; hurt: string | null; year: number; offers: TransferOffer[]; physio: boolean; early: boolean }
+export interface Before { ties: Set<Fixture>; phase: string; clubId: string; hurt: string | null; year: number; offers: TransferOffer[]; physio: boolean; early: boolean }
 export const before = (st: CareerState): Before => ({
+  ties: tiesOf(st, st.player.clubId),
   phase: st.phase, clubId: st.player.clubId, hurt: st.player.injury?.type ?? null, year: st.season.year, offers: [...st.offers], physio: st.player.injury?.privatePhysio === true, early: st.player.injury?.returnedEarly === true,
 });
 const roleKey = (st: CareerState) => (st.player.position === 'POR' ? 'portero' as const : ['DFC', 'LI', 'LD', 'MCD'].includes(st.player.position) ? 'defensa' as const : 'resto' as const);
@@ -21,7 +24,7 @@ const turn = (st: CareerState): number => st.season.year * 60 + st.season.cursor
 
 function voicesOf(st: CareerState, club: Club, more: Voices = {}): Voices {
   const p = st.player;
-  const { skin, hair, hairColor } = p.appearance;
+  const { skin, hairColor } = p.appearance;
   const kin = (h: number, c = hairColor): Look => ({ skin, hair: h, hairColor: c });
   const n = seedOf(club.id) + turn(st);
   const parent = st.lineage?.ancestors.at(-1);
@@ -30,7 +33,7 @@ function voicesOf(st: CareerState, club: Club, more: Voices = {}): Voices {
   const all = clubVoices(club);
   // El capitán eres tú: habla otro veterano.
   return {
-    ...all, yo: { name: p.name, look: { skin, hair, hairColor }, jersey: p.jersey, keeper: p.position === 'POR', color: '#2f6fd6' },
+    ...all, yo: { name: p.name, look: plainLook(p.appearance), jersey: p.jersey, keeper: p.position === 'POR', color: '#2f6fd6' },
     madre: { name: 'Tu madre', look: kin(5), wear: 'calle', color: '#b8604a' }, padre: { name: parent?.name ?? 'Tu padre', look: parent ? { skin: parent.look.skin, hair: parent.look.hair, hairColor: parent.look.hairColor } : kin(1, 4), wear: 'calle', color: '#3f5c4b' },
     dani: { name: 'Dani', look: { skin: (skin + 2) % 6, hair: 4, hairColor: 0 }, wear: 'calle', color: '#3f9a52' }, entre: { name: club.coachName, look: { skin: seedOf(club.coachName) % 5, hair: seedOf(club.coachName) % 3, hairColor: 4 }, wear: 'chandal' },
     peque: { name: 'Una niña del barrio', look: { skin: 3, hair: 5, hairColor: 1 }, wear: 'calle', color: '#ffd23f' }, ojeador: { name: 'El de la gorra', look: { skin: 1, hair: 6, hairColor: 2 }, wear: 'traje', color: '#5b4a2e' },
@@ -38,7 +41,7 @@ function voicesOf(st: CareerState, club: Club, more: Voices = {}): Voices {
     ...(mate ? { mate: squadVoice(mate) } : {}), ...(rival ? { rival: { name: rival.name, look: rival.look, wear: 'calle' as const, color: '#7a3b3b' } } : {}), ...more,
   };
 }
-function stageOf(st: CareerState, clubId = st.player.clubId, vars: Record<string, string> = {}, more: Voices = {}, oldId = clubId): Stage {
+export function stageOf(st: CareerState, clubId = st.player.clubId, vars: Record<string, string> = {}, more: Voices = {}, oldId = clubId): Stage {
   const club = clubOf(st, clubId);
   const role = T.ROLE_LINE[roleKey(st)];
   return new Stage(club, voicesOf(st, club, more), { ...role, me: st.player.name, club: club.identity.name, n: String(st.player.jersey), coach_name: club.coachName, year: `${st.season.year}/${String((st.season.year + 1) % 100).padStart(2, '0')}`, ...vars }, clubOf(st, oldId));
@@ -155,6 +158,13 @@ function journey(st: CareerState, was: Before): Scene | null {
   return { big: false, beats };
 }
 
+const LEGEND = { name: 'Una leyenda del torneo', look: { skin: 1, hair: 0, hairColor: 4 }, wear: 'traje' as const, color: '#5b4a2e' };
+/** La gala del sorteo, vista desde tu butaca. */
+export function myDraw(game: Game): Scene | null {
+  const st = game.state!;
+  return drawScene(st, st.player.clubId, stageOf(st, undefined, {}, { leyenda: LEGEND }), (tone) => { const e = SCENE_EFFECTS.signing[tone]; game.react(e); return tagsOf(effectList(e)); });
+}
+
 /** Lo que merece verse tras una orden de tu carrera. */
 export function afterMove(game: Game, was: Before, cmd: string, arg: string): { now: Scene[]; later: Scene[] } {
   const st = game.state!;
@@ -178,6 +188,8 @@ export function afterMove(game: Game, was: Before, cmd: string, arg: string): { 
     now.push(show(stageOf(st), T.YEAR_END[rating >= 7.1 || r?.honours.length ? 'bien' : rating >= 6.4 ? 'normal' : 'mal'], true));
   }
   if (st.season.year > was.year && st.phase === 'semana') now.push(show(stageOf(st), T.NEW_YEAR, true));
+  if (st.season.year > was.year && st.phase === 'semana') now.push(myDraw(game));
+  else if (st.phase !== 'retirado') now.push(tieScene(st, st.player.clubId, was.ties, stageOf(st, undefined, {}, { leyenda: LEGEND })));
   if (st.phase === 'despedida' && was.phase !== 'despedida') now.push(show(stageOf(st), T.LAST_DAY, true));
   if (st.phase === 'retirado' && was.phase !== 'retirado') now.push(show(stageOf(st), T.RETIRED, true));
   return { now: now.filter((s) => s !== null), later: [] };

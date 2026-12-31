@@ -1,3 +1,4 @@
+import { plainLook } from '../core/look.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { Award, AwardId, CareerState, Club, Gala, Nominee, Position, SquadPlayer, StatLine } from '../../types/index.ts';
 import { ageAt } from '../core/calendar.ts';
@@ -41,8 +42,7 @@ export function holdGala(st: CareerState, input: GalaInput): Gala {
   const field = elite.flatMap((c) => [...c.squad].sort((x, y) => y.ovr - x.ovr).slice(0, 14).map((q) => (q.id === NEMESIS_ID && nemesis ? { ...row(q, c), goals: nemesis.season.goals, assists: nemesis.season.assists, look: nemesis.look } : row(q, c))));
   const own = st.clubs.find((c) => c.id === p.clubId)!;
   const eligible = own.tier <= 2 && input.stats.minutes >= G.minutes;
-  const { skin, hair, hairColor } = p.appearance;
-  const me: Row = { name: p.name, clubId: p.clubId, me: true, goals: input.stats.goals, assists: input.stats.assists, sheets: p.position === 'POR' ? input.stats.cleanSheets : 0, look: { skin, hair, hairColor }, jersey: p.jersey, position: p.position, age: ageAt(p.birth, { year: year + 1, week: 26 }), score: input.score };
+  const me: Row = { name: p.name, clubId: p.clubId, me: true, goals: input.stats.goals, assists: input.stats.assists, sheets: p.position === 'POR' ? input.stats.cleanSheets : 0, look: plainLook(p.appearance), jersey: p.jersey, position: p.position, age: ageAt(p.birth, { year: year + 1, week: 26 }), score: input.score };
   const all = eligible ? [me, ...field] : field;
   const best = (list: Row[], by: (r: Row) => number): Row[] => [...list].sort((x, y) => by(y) - by(x));
   /** Tres nombres, con quien gana primero. `forced`: ya está decidido. `mine`: si puedes ganarlo tú por aquí. */

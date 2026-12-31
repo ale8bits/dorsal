@@ -1,5 +1,5 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { Archetype, Catalog, CareerState, Club, ClubSeed, Contract, LeagueSeed, Player, Position, RngStream, RosterSeed, SquadPlayer, StartPlan, StatLine } from '../../types/index.ts';
+import type { Appearance, Archetype, Catalog, CareerState, Club, ClubSeed, Contract, LeagueSeed, Player, Position, RngStream, RosterSeed, SquadPlayer, StartPlan, StatLine } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
 import { joinHome, type MakeClub } from './homeland.ts';
@@ -76,7 +76,7 @@ export function makeClub(seed: ClubSeed, league: Pick<LeagueSeed, 'id' | 'tier'>
 
 export interface CareerOptions {
   name: string; nationId: string; archetype: Archetype; position: Position; jersey: number; seed: number;
-  look: { skin: number; hair: number; hairColor: number; boots: number };
+  look: Appearance;
   clubId: string; aliases: boolean;
   /** Sin esto, la de siempre: quince años y el barrio. */
   start?: StartPlan;
@@ -88,10 +88,22 @@ export const isMinor = (c: Club): boolean => c.parentId !== undefined || c.lower
 export const inLeague = (c: Club): boolean => c.competitionId !== 'seleccion' && c.competitionId !== 'mundo' && c.competitionId !== 'archivo' && c.competitionId !== 'sudamerica';
 /** Reparte los puestos europeos a partir del orden de cada liga. */
 export function europeanSpots(order: (league: string) => string[]) {
-  const take = (places: Record<string, number>, skip: Record<string, number>[]) => Object.entries(places).flatMap(([id, n]) => { const from = skip.reduce((sum, s) => sum + (s[id] ?? 0), 0); return order(id).slice(from, from + n); });
-  const { europeanPlaces: ucl, uelPlaces: uel, ueclPlaces: uecl } = B.season;
-  return { european: take(ucl, []), europeMinor: { uel: take(uel, [ucl]), uecl: take(uecl, [ucl, uel]) } };
+  const G = B.season.guestPlaces;
+  const guest = G.leagues.find((id) => order(id).length > 0);
+  // Una liga invitada ocupa los sitios de las dos últimas.
+  const places = (key: 'europeanPlaces' | 'uelPlaces' | 'ueclPlaces'): Record<string, number> => {
+    const all = B.season[key];
+    if (!guest) return all;
+    let left = G[key];
+    const cut = Object.fromEntries(Object.entries(all).reverse().map(([id, n]) => { const less = Math.min(left, n - 1); left -= less; return [id, n - less]; }).reverse());
+    return { ...cut, [guest]: G[key] - left };
+  };
+  const [ucl, uel, uecl] = [places('europeanPlaces'), places('uelPlaces'), places('ueclPlaces')];
+  const take = (now: Record<string, number>, skip: Record<string, number>[]) => Object.entries(now).flatMap(([id, n]) => { const from = skip.reduce((sum, s) => sum + (s[id] ?? 0), 0); return order(id).slice(from, from + n); });
+  return { european: take(ucl, []), europeMinor: { uel: take(uel, [ucl]), uecl: take(uecl, [ucl, uel]) }, places: { ucl, uel, uecl } };
 }
+/** Lo mismo, sin el reparto: lo que se guarda en la partida. */
+export const seats = (order: (league: string) => string[]) => { const { european, europeMinor } = europeanSpots(order); return { european, europeMinor }; };
 export const extraNames = (catalog: Catalog): string[] => Object.values(catalog.extras ?? {}).flat().map((p) => p.name);
 export const nationClubId = (id: string): string => `nat-${id}`;
 
@@ -140,7 +152,7 @@ export function createCareer(catalog: Catalog, o: CareerOptions, world?: { year:
     schemaVersion: 6, seed: o.seed, rngSteps: { career: 1, match: 0, market: 0, medical: 0, drama: 0 },
     date: start, phase: 'semana', player, contract, clubs,
     season: { year, slots: [], cursor: 0, fixtures: [], actionsLeft: 0, renegotiated: false, teamMatches: 0 },
-    ...europeanSpots((id) => clubs.filter((c) => c.competitionId === id).sort((a, b) => b.ovr - a.ovr).map((c) => c.id)),
+    ...seats((id) => clubs.filter((c) => c.competitionId === id).sort((a, b) => b.ovr - a.ovr).map((c) => c.id)),
     offers: [], mustSign: false, pendingDecision: null, lastReport: null, lastReview: null, dramaCooldown: 2,
     history: [], honours: [], highestClausePaid: 0, careerEarnings: 0, retirement: null, log: [], needsHydration: false, met: extraNames(catalog),
   };

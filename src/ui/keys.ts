@@ -2,8 +2,8 @@ import type { KeyLayout } from '../types/index.ts';
 
 /** Los textos del juego nombran las teclas clásicas; aquí se traducen a las que estén puestas. */
 export const LABELS: Record<KeyLayout, Record<string, string>> = {
-  wasd: { Espacio: 'K', K: 'L', L: 'I', I: 'J', J: 'U', C: 'O', E: 'H', Mayús: 'Espacio' },
-  flechas: { Espacio: 'S', K: 'D', L: 'W', I: 'A', J: 'E', C: 'C', E: 'F', Mayús: 'Espacio' },
+  wasd: { Espacio: 'K', K: 'L', L: 'I', I: 'J', J: 'U', C: 'O', E: 'H', Mayús: 'Mayús o Espacio' },
+  flechas: { Espacio: 'S', K: 'D', L: 'W', I: 'A', J: 'E', C: 'C', E: 'F', Mayús: 'Mayús o Espacio' },
   clasico: {},
 };
 export const LAYOUT_NAMES: [KeyLayout, string, string][] = [
@@ -25,7 +25,8 @@ const ROWS = ['QWERTYUIO', 'ASDFGHJKL', 'ZXCVBNM'];
 /** Dibujo del teclado: qué hace cada tecla y con qué mano. */
 export function keyboard(): string {
   const act: Record<string, string> = { Q: 'Ayuda' };
-  for (const [key, name] of [['Espacio', 'Pase'], ['K', 'Tiro'], ['L', 'Filtrado'], ['I', 'Elevado'], ['J', 'Regate'], ['C', 'Cubrir'], ['E', 'Efecto'], ['Mayús', 'Correr']] as const) act[keyText(key)] = name;
+  for (const [key, name] of [['Espacio', 'Pase'], ['K', 'Tiro'], ['L', 'Filtrado'], ['I', 'Elevado'], ['J', 'Regate'], ['C', 'Cubrir'], ['E', 'Efecto'], ['Mayús', 'Correr']] as const) act[key === 'Mayús' && current !== 'clasico' ? 'Espacio' : keyText(key)] = name;
+  act['Mayús'] = 'Correr';
   const arrows = current === 'flechas';
   const cap = (k: string) => {
     const move = !arrows && 'WASD'.includes(k);

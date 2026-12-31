@@ -6,13 +6,14 @@ import { ageAt } from '../engine/core/calendar.ts';
 import { clubOf } from '../engine/career/world.ts';
 import { lookOf } from '../engine/career/squads.ts';
 import { buildCost } from '../engine/manager/academy.ts';
-import { mood, tidy } from '../engine/manager/bids.ts';
+import { mood } from '../engine/manager/bids.ts';
+import { tidy } from '../engine/manager/papers.ts';
 import { benches, dt, myClub } from '../engine/manager/core.ts';
-import { fairWage, valueOf } from '../engine/manager/finance.ts';
+import { fairWage, valueOf, wealthOf } from '../engine/manager/finance.ts';
 import { levelOfStaff } from '../engine/manager/lineup.ts';
 import { regionsOf, slotsOf, tripCost } from '../engine/manager/scouts.ts';
 import { blocked } from '../engine/manager/bids.ts';
-import { findPlayer, interestOf, priceOf, untilOf, windowOf, type Lead } from '../engine/manager/trade.ts';
+import { findPlayer, interestOf, priceOf, quoteOf, trendOf, untilOf, windowOf, type Lead } from '../engine/manager/trade.ts';
 import { lineOf } from '../engine/match/formations.ts';
 import type { CareerState, Kid, ScoutLine, ScoutProfile, SquadPlayer } from '../types/index.ts';
 import { notesOf } from './dt.ts';
@@ -35,7 +36,7 @@ export function leadView(st: CareerState, lead: Lead) {
   const bid = m.trade.bids.some((b) => b.playerId === q.id);
   return {
     id: q.id, name: q.name, position: q.position, age: ageAt(q.birth, st.date), ovr: q.ovr, look: q.look ?? lookOf(q.id), club: club ? clubView(club) : null, league: club ? leagueName(club.competitionId) : '', until: club ? untilOf(st, q) : 0,
-    value: euros(valueOf(st, q, club ? untilOf(st, q) : st.date.year + 1)), wage: euros(fairWage(st, q)), potential: seen ? q.potential : null, price: seen && club ? euros(priceOf(st, club, q)) : null, watched: m.trade.watch.includes(q.id), bid,
+    value: euros(club ? quoteOf(st, q) : valueOf(st, q, st.date.year + 1)), trend: trendOf(st, q), wage: euros(fairWage(st, q)), potential: seen ? q.potential : null, price: seen && club ? euros(priceOf(st, club, q)) : null, watched: m.trade.watch.includes(q.id), bid,
     mood: MOODS[mood(st, lead)], keen: mood(st, lead), buy: blocked(st, lead, club ? 'compra' : 'libre'), loan: club ? blocked(st, lead, 'cesion') : 'libre',
   };
 }
@@ -51,7 +52,7 @@ export function searchView(st: CareerState, f: TradeFilter) {
     if (f.line !== 'todas' && lineOf(q.position) !== f.line) return;
     const age = ageAt(q.birth, st.date);
     if (age > max || (words && !plain(q.name).includes(words) && !(club && plain(club.identity.name).includes(words)))) return;
-    const value = club ? valueOf(st, q, untilOf(st, q)) : fairWage(st, q) * TRADE.wage.bonus;
+    const value = club ? quoteOf(st, q) : fairWage(st, q) * TRADE.wage.bonus;
     if (f.afford && (value > cash || interestOf(st, { q, club }) < TRADE.interest.refuse)) return;
     list.push({ q, club, value, age });
   };
@@ -72,7 +73,7 @@ export function tradeHead(st: CareerState) {
   const fechas = `${w.left} ${w.left === 1 ? 'fecha' : 'fechas'}`;
   return {
     open: w.open, text: w.open ? `Mercado de ${w.which} abierto: ${w.left === 1 ? 'queda' : 'quedan'} ${fechas}` : `Mercado cerrado. Abre en ${w.which}${w.which === 'invierno' ? `, dentro de ${fechas}` : ''}. Los libres pueden firmar siempre.`,
-    transfers: euros(m.money.transfers), room: euros(m.money.room), spent: euros(m.trade.spent), sold: euros(m.trade.sold), size: `${myClub(st)!.squad.length}/${TRADE.maxSquad}`, bids: m.trade.bids.length, buyers: m.trade.buyers.length,
+    wealth: euros(wealthOf(m.money)), transfers: euros(m.money.transfers), room: euros(m.money.room), spent: euros(m.trade.spent), sold: euros(m.trade.sold), size: `${myClub(st)!.squad.length}/${TRADE.maxSquad}`, bids: m.trade.bids.length, buyers: m.trade.buyers.length,
   };
 }
 export function dealsView(st: CareerState, years: Readonly<Record<string, number>>) {
@@ -92,9 +93,12 @@ export function dealsView(st: CareerState, years: Readonly<Record<string, number
   });
   const man = (id: string) => club.squad.find((q) => q.id === id)!;
   return {
-    bids, buyers: m.trade.buyers.map((b) => { const q = man(b.playerId); return { id: q.id, name: q.name, position: q.position, ovr: q.ovr, club: clubView(clubOf(st, b.clubId)), kind: b.kind, fee: euros(b.fee), value: euros(valueOf(st, q, untilOf(st, q))), left: b.left, pushed: b.pushed === true }; }),
+    bids, buyers: m.trade.buyers.map((b) => { const q = man(b.playerId); return { id: q.id, name: q.name, position: q.position, ovr: q.ovr, club: clubView(clubOf(st, b.clubId)), kind: b.kind, fee: euros(b.fee), value: euros(quoteOf(st, q)), left: b.left, pushed: b.pushed === true }; }),
     listed: club.squad.filter((q) => m.trade.listed[q.id]).map((q) => ({ id: q.id, name: q.name, how: m.trade.listed[q.id]! })), out: m.trade.loans.map((l) => ({ name: l.player.name, ovr: l.player.ovr, club: clubView(clubOf(st, l.clubId)) })),
-    watch: m.trade.watch.flatMap((id) => { const lead = findPlayer(st, id); return lead ? [leadView(st, lead)] : []; }), news: worldView(st, ['fichaje']).slice(0, 6), mine: notesOf(st, ['llega', 'llega-cedido', 'vendido', 'sale-cedido', 'se-queda']).slice(0, 8),
+    coming: (m.trade.coming ?? []).map((c) => { const at = clubOf(st, c.clubId); return { name: c.name, ovr: at.squad.find((q) => q.id === c.playerId)?.ovr ?? 0, club: clubView(at), paid: c.fee ? euros(c.fee) : 'Libre' }; }),
+    going: (m.trade.going ?? []).map((g) => ({ name: man(g.playerId)?.name ?? '', club: clubView(clubOf(st, g.clubId)) })),
+    dues: (m.trade.dues ?? []).map((d) => ({ name: d.name, good: d.amount > 0, amount: `${d.amount > 0 ? '+' : '−'}${euros(Math.abs(d.amount))}`, text: `${d.amount > 0 ? 'Te pagan' : 'Pagas'} cada verano · ${d.left === 1 ? 'queda uno' : `quedan ${d.left}`}` })),
+    watch: m.trade.watch.flatMap((id) => { const lead = findPlayer(st, id); return lead ? [leadView(st, lead)] : []; }), news: worldView(st, ['fichaje']).slice(0, 6), mine: notesOf(st, ['firmado', 'llegan', 'sale-verano', 'reventa', 'opcion-si', 'llega', 'llega-cedido', 'vendido', 'sale-cedido', 'se-queda']).slice(0, 8),
   };
 }
 export function scoutsView(st: CareerState, pick: { region: string; line: ScoutLine; profile: ScoutProfile }) {

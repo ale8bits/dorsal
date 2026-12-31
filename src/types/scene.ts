@@ -1,7 +1,7 @@
 import type { Gesture, KitColors, Look } from './match.ts';
 
 /** Decorados de las escenas. */
-export type SetId = 'fuera' | 'pasillo' | 'despacho' | 'prensa' | 'vestuario' | 'campo' | 'estadio' | 'casa' | 'calle' | 'barrio' | 'clinica' | 'bus' | 'aeropuerto' | 'cena';
+export type SetId = 'mesa' | 'sorteo' | 'fuera' | 'pasillo' | 'despacho' | 'prensa' | 'vestuario' | 'campo' | 'estadio' | 'casa' | 'calle' | 'barrio' | 'clinica' | 'bus' | 'aeropuerto' | 'cena';
 /** Dónde se pone la cámara: todo el sitio, los que hablan, o la cara de quien habla. */
 export type ShotId = 'general' | 'medio' | 'cerca';
 export type Wear = 'traje' | 'chandal' | 'calle' | 'corto' | 'bata';
@@ -18,6 +18,9 @@ export interface SceneReply { id: string; label: string; hint?: string }
 export interface Tag { text: string; good: boolean }
 /** Marcador que corre solo: lo que pasó en un partido simulado. */
 export interface Ticker { home: string; away: string; end: number; goals: { minute: number; side: 0 | 1; who: string; mine: boolean }[]; other: { minute: number; text: string }[] }
+export interface DealRow { id: string; name: string; /** Cifra que sube y baja. */ value?: string; asked?: string; options?: { id: string; label: string; on: boolean }[] }
+export interface DealBoard { title: string; rows: DealRow[]; cash: string; /** 0 a 100. */ patience: number; temper: string; warn?: string }
+export interface DrawBoard { title: string; groups: { name: string; teams: { name: string; mine: boolean }[] }[] }
 export interface SceneBeat {
   set: SetId; shot: ShotId;
   /** Quién habla, como se lee, y su muñeco. Sin `speaker` es la voz que cuenta la historia. */
@@ -33,6 +36,10 @@ export interface SceneBeat {
   tags?: Tag[];
   replies?: SceneReply[];
   ticker?: Ticker;
+  /** Papel de una negociación, con sus casillas. */
+  deal?: DealBoard;
+  /** Bolas de un sorteo: van saliendo una a una. */
+  draw?: DrawBoard;
   /** Resultados que pasan uno tras otro. */
   results?: { home: string; away: string; score: string; mark: 'V' | 'E' | 'D' }[];
 }
@@ -58,3 +65,7 @@ export interface Cue {
   before?: true;
 }
 export type Script = readonly Cue[];
+/** Una estampa del día a día: la última línea pregunta, y cada respuesta tiene su final y sus efectos. */
+export interface Daily<E> { id: string; when?: 'bien' | 'mal'; role?: 'POR' | 'DEF' | 'ATA'; cues: Script; ends: readonly string[]; fx: readonly E[] }
+/** Planes de un entrenador con toda la plantilla. */
+export type GroupPlanId = 'asado' | 'video' | 'libre' | 'montana' | 'reto' | 'hinchada' | 'verdades' | 'cantera';

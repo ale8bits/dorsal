@@ -16,10 +16,11 @@ import { ECHO_EVENTS } from '../data/echoes.ts';
 import { fillEvent } from '../engine/career/drama.ts';
 import { STYLES } from '../data/styles.ts';
 import { styleOf } from '../engine/career/squads.ts';
-import { southLeagues } from '../engine/career/libertadores.ts';
+import { placesOf, southLeagues } from '../engine/career/libertadores.ts';
+import { phaseCuts, phaseTable } from '../engine/career/continental.ts';
 import { CONTINENTAL, currentSlot, nextUserFixture, standings, userTeamId } from '../engine/career/schedule.ts';
 import { groupTable, nationalOf } from '../engine/career/national.ts';
-import { clubOf, nationClubId, userOvr } from '../engine/career/world.ts';
+import { clubOf, europeanSpots, nationClubId, userOvr } from '../engine/career/world.ts';
 import { ageAt, canRetire, stageFor } from '../engine/core/calendar.ts';
 import type { AttributeKey, CareerState, ClausePolicy, Club, KitColors, MatchState, MatchVisuals, Side } from '../types/index.ts';
 import { supportOf } from './support.ts';
@@ -87,9 +88,9 @@ export function nextMatchView(st: CareerState) {
 
 export function tableView(st: CareerState) {
   const league = clubOf(st, st.player.clubId).competitionId;
-  const { europeanPlaces, uelPlaces, ueclPlaces } = B.season;
   const south = southLeagues(st.clubs).includes(league);
-  const [ucl, uel, uecl] = (south ? [B.libertadores.places, 0, 0] : [europeanPlaces, uelPlaces, ueclPlaces].map((x) => x[league] ?? 0)) as [number, number, number];
+  const spots = europeanSpots((id) => st.clubs.filter((c) => c.competitionId === id).map((c) => c.id)).places;
+  const [ucl, uel, uecl] = south ? [placesOf(league), 0, 0] : [spots.ucl[league] ?? 0, spots.uel[league] ?? 0, spots.uecl[league] ?? 0];
   return {
     name: competitionName(st, league), up: league in B.season.promotions ? B.season.promoted : 0, down: st.clubs.some((c) => B.season.promotions[c.competitionId] === league) ? B.season.promoted : 0, europe: ucl > 0, south,
     rows: standings(st, league).map((r, i) => ({ ...r, club: clubView(clubOf(st, r.clubId)), mine: r.clubId === st.player.clubId, position: i + 1, zone: i < ucl ? 'euro' : i < ucl + uel ? 'uel' : i < ucl + uel + uecl ? 'uecl' : '' })),
@@ -115,6 +116,18 @@ export function clubWorldView(st: CareerState) {
   const id = st.player.clubId;
   const f = st.season.fixtures.find((x) => x.competitionId === 'clubes' && x.group && (x.home === id || x.away === id));
   return f ? { name: `Mundial de Clubes · Grupo ${f.group}`, rows: groupTable(st, 'clubes', f.group!).map((r, i) => ({ ...r, club: clubView(clubOf(st, r.clubId)), mine: r.clubId === id, position: i + 1, through: i < 2 })) } : null;
+}
+
+/** La fase de liga (o tu grupo) del torneo continental de tu club; si no juegas ninguno, la Champions o la Libertadores. */
+export function phaseView(st: CareerState) {
+  const id = st.player.clubId;
+  const own = CONTINENTAL.find((x) => phaseTable(st, x, id).length > 0);
+  const league = own ?? (southLeagues(st.clubs).includes(clubOf(st, id).competitionId) ? null : 'europa');
+  const rows = league ? phaseTable(st, league, own ? id : null) : [];
+  if (!league || !rows.length) return null;
+  const cut = phaseCuts(league, rows.length);
+  const group = own === 'libertadores' ? st.season.fixtures.find((f) => f.competitionId === league && f.group && (f.home === id || f.away === id))!.group : null;
+  return { name: `${competitionName(st, league)} · ${group ? `Grupo ${group}` : 'Fase de liga'}`, cut, rows: rows.map((r, i) => ({ ...r, club: clubView(clubOf(st, r.clubId)), mine: r.clubId === id, position: i + 1, through: i < cut.through, playoff: i >= cut.through && i < cut.playoff })) };
 }
 
 export function cupsView(st: CareerState) {

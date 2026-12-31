@@ -101,7 +101,7 @@ export function drawPitch(ctx: Ctx, cam: Camera, s: MatchState, v: MatchVisuals)
   }
 }
 
-export function drawGoal(ctx: Ctx, cam: Camera, s: MatchState, side: 1 | -1, part: 'red' | 'frente', bulge: number): void {
+export function drawGoal(ctx: Ctx, cam: Camera, s: MatchState, side: 1 | -1, part: 'red' | 'frente', bulge: number, time = 0): void {
   const x = side * s.pitch.length / 2;
   const w = s.pitch.goalWidth / 2;
   const h = s.pitch.goalHeight;
@@ -109,22 +109,24 @@ export function drawGoal(ctx: Ctx, cam: Camera, s: MatchState, side: 1 | -1, par
   const p = (dx: number, y: number, z: number) => cam.project(x + dx, y, z);
   const seg = (a: Vec2, b: Vec2) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
   if (part === 'red') {
+    // Cuelga suelta: el aire la mueve, y tras un balón tiembla entera. Arriba y en los postes está atada.
+    const sway = (y: number, z: number) => Math.sin(time * 1.7 + y * 1.3 + z) * Math.cos(time * 0.9 - y * 0.6) * (0.05 + Math.abs(bulge) * 0.16) * (1 - (y / w) ** 2) * (1 - (z / h) ** 3) * 1.6;
     ctx.strokeStyle = 'rgba(255,255,255,.42)';
     ctx.lineWidth = 1;
     for (let i = 0; i <= 12; i++) {
       const y = -w + i * 2 * w / 12;
       // La red cede donde pega el balón.
-      const give = bulge * Math.exp(-(((y - s.ball.y) / 1.3) ** 2)) * side;
-      const top = p(d * 0.45, y, h), low = p(d, y, 0), mid = p(d * 0.72 + give * 1.5, y, h * 0.5);
+      const give = (bulge * Math.exp(-(((y - s.ball.y) / 1.3) ** 2)) + sway(y, h / 2)) * side;
+      const top = p(d * 0.45, y, h), low = p(d, y, 0), mid = p(d * 0.72 + give * 2.1, y, h * 0.5);
       ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.quadraticCurveTo(2 * mid.x - (top.x + low.x) / 2, 2 * mid.y - (top.y + low.y) / 2, low.x, low.y); ctx.stroke();
       seg(p(0, y, h), p(d * 0.45, y, h));
     }
     for (let j = 0; j <= 6; j++) {
       const t = j / 6;
       const dx = d * (0.45 + 0.55 * (1 - t));
-      const hit = bulge * Math.exp(-(((h * t - s.ball.z) / 1.1) ** 2)) * side * 1.5;
+      const hit = bulge * Math.exp(-(((h * t - s.ball.z) / 1.1) ** 2)) * 2.1;
       ctx.beginPath();
-      for (let i = 0; i <= 12; i++) { const y = -w + i * w / 6; const q = p(dx + hit * Math.exp(-(((y - s.ball.y) / 1.3) ** 2)), y, h * t); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+      for (let i = 0; i <= 12; i++) { const y = -w + i * w / 6; const q = p(dx + (hit * Math.exp(-(((y - s.ball.y) / 1.3) ** 2)) + sway(y, h * t)) * side, y, h * t); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
       ctx.stroke();
       seg(p(0, -w, h * t), p(dx, -w, h * t));
       seg(p(0, w, h * t), p(dx, w, h * t));

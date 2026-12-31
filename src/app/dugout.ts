@@ -14,11 +14,13 @@ import { answerPress, skipPress } from '../engine/manager/press.ts';
 import { QUESTIONS } from '../data/press.ts';
 import { acceptBuyer, listPlayer, pushBuyer, rejectBuyer } from '../engine/manager/sales.ts';
 import { sendScout } from '../engine/manager/scouts.ts';
+import { sit } from '../engine/manager/table.ts';
 import { chat } from '../engine/manager/shape.ts';
+import { groupPlan } from '../engine/manager/group.ts';
 import { hireStaff } from '../engine/manager/staff.ts';
 import { placePlayer, setPlan, setTaker } from '../engine/manager/tactics.ts';
 import { orderSub, reshape, retune as setLive } from '../engine/match/touchline.ts';
-import type { CareerState, ChatTone, Difficulty, Formation, MatchState, Mentality, PlayStyle, ScoutLine, ScoutProfile, SwitchMode, TakerId, Tone, TradeKind } from '../types/index.ts';
+import type { GroupPlanId, CareerState, ChatTone, Difficulty, Formation, MatchState, Mentality, PlayStyle, ScoutLine, ScoutProfile, SwitchMode, TakerId, Tone, TradeKind } from '../types/index.ts';
 
 export type { ManagerOptions };
 type Result = { ok: true } | { ok: false; reason: string };
@@ -56,9 +58,13 @@ export class Dugout {
   taker(role: TakerId, id: string | null): boolean { return this.run((st) => setTaker(st, role, id)); }
   hire(id: string): boolean { return this.run((st) => hireStaff(st, id)); }
   chat(id: string, tone: ChatTone): boolean { return this.run((st) => chat(st, id, tone)); }
+  /** Un plan con toda la plantilla; dice cómo salió. */
+  group(id: GroupPlanId): 'bien' | 'mal' | 'repe' | undefined { let luck: ReturnType<typeof groupPlan>['luck']; this.run((st) => { const r = groupPlan(st, id, dice(st)); luck = r.luck; return r; }); return luck; }
   /** Todo lo del mercado, los ojeadores y la cantera. */
   readonly deal = {
     open: (id: string, kind: TradeKind): boolean => this.run((st) => openBid(st, id, kind)),
+    /** Sentarse a la mesa: lo demás se habla allí. */
+    sit: (id: string, kind: TradeKind): boolean => this.run((st) => sit(st, id, kind)),
     fee: (id: string, amount: number): boolean => this.run((st) => offerFee(st, id, amount)),
     wage: (id: string, amount: number, years: number): boolean => this.run((st) => offerWage(st, id, amount, years, dice(st))),
     drop: (id: string): boolean => this.done((st) => cancelBid(st, id)),

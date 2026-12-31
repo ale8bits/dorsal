@@ -52,7 +52,7 @@ test('cada país tiene su liga juvenil y su primera división', () => {
     assert.ok(competitionName(st, 'juvenil') !== 'juvenil' && !/^liga-/.test(competitionName(st, `liga-${id}`)) || ['es', 'nl'].includes(id));
     assert.ok(st.clubs.some((c) => c.tier !== 5 && c.identity.country === id.toUpperCase() && c.competitionId !== 'seleccion'), id);
     assert.equal(new Set(st.clubs.map((c) => c.id)).size, st.clubs.length);
-    for (const l of new Set(st.clubs.map((c) => c.competitionId))) if (l.startsWith('liga-')) assert.equal(st.clubs.filter((c) => c.competitionId === l).length, 10);
+    for (const l of new Set(st.clubs.map((c) => c.competitionId))) if (l.startsWith('liga-')) { const n = st.clubs.filter((c) => c.competitionId === l).length; assert.ok(n >= 10 && n <= 20 && n % 2 === 0, `${l}: ${n}`); }
   }
   for (const [id, y] of Object.entries(CATALOG.youth!)) assert.equal(y.clubs.length, 10, id);
   assert.notEqual(competitionName(career('pe', 1), 'juvenil'), competitionName(career('br', 1), 'juvenil'));

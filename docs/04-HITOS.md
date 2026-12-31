@@ -147,3 +147,9 @@ El juego es solo modo carrera: empieza a los 15 años y termina en el retiro, co
   - Ajuste «Escenas»: todas, solo las importantes o ninguna. Siempre se pueden saltar; si hay algo que decidir, «Saltar» lleva a la pregunta.
   - Modo Mánager: de diez pestañas a cuatro y los ajustes. El Despacho enseña el partido, lo que te espera antes y una sola ficha abierta.
   - Pruebas: `tests/scenes.test.ts` y `node scripts/e2e.ts <carpeta> vida pc|cel`. Los demás recorridos van sin escenas.
+- v26 · Mercado con precios de verdad, negociación en la mesa, ligas completas, comentarista y más vida de vestuario. La lista pedida está en `docs/07-TANDA-V26.md`.
+  - Mercado: `config/trade.ts`, `engine/manager/table.ts` y `papers.ts`. Los plazos cuentan enteros contra lo que el club puede pagar.
+  - Ligas de 20 (Bundesliga, Ligue 1 y Perú, 18) a una vuelta de 19 fechas; torneos europeos con fase de liga de 6 fechas. Las partidas viejas conservan sus ligas de 10.
+  - Comentarista: frases en `data/commentary.ts`, qué decir y cuándo en `app/booth.ts`, la voz en `platform/voice.ts` (navegador) y `MainActivity.java` (Android). Usa las voces en español que tenga el aparato: en PC las buenas son las de Microsoft Edge.
+  - Escenas nuevas: sorteos (`app/draw.ts`), día a día (`data/daily.ts`, `data/daily-dt.ts`) y planes con el grupo (`data/daily-dt.ts`, `engine/manager/group.ts`).
+  - Pruebas de navegador nuevas: `mesa`, `marcador` y `dia`, con `pc` o `cel`.

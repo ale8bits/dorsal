@@ -1,10 +1,11 @@
 import { POSITION } from '../app/labels.ts';
 import type { StartDraft, StartView } from '../app/origin.ts';
 import { ARCHETYPE_OF, POSITION_TEXT } from '../app/setup.ts';
-import type { Position } from '../types/index.ts';
-import { btn, crest, esc, HAIR_NAMES, HAIRS, hero, SKINS } from './kit.ts';
+import type { Appearance, Position } from '../types/index.ts';
+import { bar, btn, crest, esc, hero } from './kit.ts';
+import { wardrobe } from './looks.ts';
 
-export interface Draft { name: string; nationId: string; position: Position; roll: number; look: { skin: number; hair: number; hairColor: number; boots: number }; clubId: string; aliases: boolean; start: StartDraft; heir?: { child: 'hijo' | 'hija'; parent: string; legacy: number } | undefined }
+export interface Draft { name: string; nationId: string; position: Position; roll: number; look: Appearance; clubId: string; aliases: boolean; start: StartDraft; heir?: { child: 'hijo' | 'hija'; parent: string; legacy: number } | undefined }
 
 /** El campo visto desde arriba, atacando hacia arriba: se toca el puesto. */
 const board = (on: Position): string => `<div class="posboard" role="group" aria-label="Elige tu posición"><i class="mid"></i><i class="box"></i><i class="box own"></i>
@@ -26,23 +27,28 @@ function clubs(v: StartView): string {
     ${v.street ? '<p class="fine">El dorsal lo pone el club. Juega unos partidos y podrás pedir otro.</p>' : `<div class="row">${clubList(v)}<p class="fine">${esc(v.club.name)}: ${esc(v.say)}</p></div>`}`;
 }
 
+/** Quién es de verdad: cómo es, qué ha ganado y con quién le comparan. */
+const sheet = (p: NonNullable<StartView['profile']>): string => `<div class="figure"><p>${esc(p.text)}</p>
+    <p class="fine"><b>${esc(p.nature)}.</b> ${p.games ? `${p.games} partidos, ${p.goals} goles${p.caps ? ` y ${p.caps} veces con su país` : ''}.` : ''} Le comparan con <b>${esc(p.rival)}</b>. Le marcó <b>${esc(p.mentor)}</b>.</p>
+    <div class="chips">${p.cups.map((c) => `<span class="chip on">🏆 ${esc(c)}</span>`).join('') || '<span class="fine">La vitrina, por estrenar.</span>'}</div>
+    <div class="bars four">${p.bars.map(([k, n]) => bar(k, n)).join('')}</div></div>`;
+
 export function create(d: Draft, nations: { id: string; name: string }[], v: StartView): string {
-  const dots = (cmd: string, list: string[], on: number) => list.map((c, i) => `<button class="dot ${i === on ? 'on' : ''}" style="background:${c}" data-cmd="${cmd}" data-arg="${i}" aria-label="Opción ${i + 1}"></button>`).join('');
   const own = !v.players && !v.legends;
   return `<main class="create">
   <section class="stage">${hero(v.look, v.club, v.jersey, { size: 380, mood: 'corre', keeper: v.position === 'POR' })}<h2>${esc(v.name || 'Sin nombre')}</h2><p>${v.age} años · ${esc(POSITION[v.position])}${v.ovr ? ` · Nivel ${v.ovr}` : ''}</p></section>
   <section class="panel form">
     <h1>${d.heir ? 'La siguiente generación' : 'Nueva carrera'}</h1>${d.heir ? `<p class="note">${d.heir.child === 'hija' ? 'Hija' : 'Hijo'} de ${esc(d.heir.parent)}. Su legado de ${d.heir.legacy} sube tu techo y también lo que se espera de ti.</p>` : beginnings(v)}
     ${custom(d, v)}
-    ${v.legends ? `<h3>¿Quién vuelve?</h3><label>Leyenda<select id="f-legend">${v.legends.map((l) => option(l.id, `${l.name} · ${l.position}`, l.name === v.name)).join('')}</select></label>` : ''}
+    ${v.legends ? `<h3>¿Quién vuelve?</h3><label>Leyenda<select id="f-legend">${v.legends.map((l) => option(l.id, `${l.name} · ${l.position}`, l.id === v.name)).join('')}</select></label>` : ''}
     ${own ? `<div class="row"><label>Nombre<input id="f-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
     <label>País<select id="f-nation">${nations.map((n) => option(n.id, n.name, n.id === d.nationId)).join('')}</select></label></div>
     <h3>¿Dónde juegas?</h3>
     <div class="where">${board(d.position)}<div class="job"><b>${esc(POSITION[d.position])}</b><p>${esc(POSITION_TEXT[d.position]!.text)}</p><p class="fine">Toca otro puesto del campo para cambiar. Atacas hacia arriba.</p></div></div>` : ''}
+    ${v.profile ? sheet(v.profile) : ''}
     ${clubs(v)}
     ${own ? `<h3>Aspecto</h3>
-    <div class="look"><span>Piel</span>${dots('skin', SKINS, d.look.skin)}</div>
-    <div class="look"><span>Pelo</span><button class="chip" data-cmd="hair" data-arg="1">${HAIR_NAMES[d.look.hair]} ›</button>${dots('haircolor', HAIRS, d.look.hairColor)}</div>` : ''}
+    ${wardrobe(d.look)}` : ''}
     ${d.heir || v.players ? '' : `<label class="check"><input type="checkbox" id="f-alias" ${d.aliases ? 'checked' : ''}> Usar clubes y jugadores ficticios</label>`}
     <div class="actions">${btn(d.heir ? 'resume' : 'create', 'Volver')}${btn('start', v.street ? 'Empezar en el barrio' : `Empezar en ${v.club.name}`, { tone: 'go' })}</div>
   </section></main>`;

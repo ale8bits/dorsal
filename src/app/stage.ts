@@ -11,6 +11,8 @@ export interface Scene {
   beats: SceneBeat[]; big: boolean; must?: true;
   /** Qué pasa al contestar: más escena, o una orden del juego. */
   reply?(id: string): SceneBeat[] | { run: string };
+  /** Tocas una casilla del papel: el mismo plano, con los números cambiados. */
+  tune?(id: string): SceneBeat;
   done?(): void;
 }
 

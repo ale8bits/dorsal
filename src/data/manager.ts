@@ -23,7 +23,7 @@ export const GOALS: Record<DtGoalId, string> = {
   'racha-casa': 'Ganar {n} partidos seguidos en casa', grada: 'Terminar con la afición por encima del {n} %',
 };
 export const FLOWS: Record<FlowId, string> = {
-  taquilla: 'Taquilla', patrocinio: 'Patrocinadores', television: 'Televisión', premios: 'Premios', sueldos: 'Sueldos de la plantilla', 'cuerpo-tecnico': 'Cuerpo técnico', instalaciones: 'Instalaciones', ventas: 'Venta de jugadores', cantera: 'Cantera', imprevistos: 'Imprevistos',
+  fichajes: 'Fichajes', taquilla: 'Taquilla', patrocinio: 'Patrocinadores', television: 'Televisión', premios: 'Premios', sueldos: 'Sueldos de la plantilla', 'cuerpo-tecnico': 'Cuerpo técnico', instalaciones: 'Instalaciones', ventas: 'Venta de jugadores', cantera: 'Cantera', imprevistos: 'Imprevistos',
 };
 /** Titular y tono de cada noticia. */
 export const NOTES: Record<NoteId, { icon: string; text: string; tone?: 'bien' | 'mal' }> = {
@@ -70,6 +70,14 @@ export const NOTES: Record<NoteId, { icon: string; text: string; tone?: 'bien' |
   obras: { icon: '🏗️', text: 'La cantera estrena instalaciones: nivel {n}.', tone: 'bien' },
   informe: { icon: '🔭', text: 'Tus ojeadores vuelven de {region} con {n} nombre(s).', tone: 'bien' },
   'informe-vacio': { icon: '🔭', text: 'Tus ojeadores vuelven de {region} sin nadie que encaje.' },
+  firmado: { icon: '✍️', text: '{who} ({ovr}) firma contigo. Se incorpora al acabar el curso; hasta entonces sigue en el {from}.', tone: 'bien' },
+  llegan: { icon: '✈️', text: 'Ya están aquí los que firmaron: {list}.', tone: 'bien' },
+  'sale-verano': { icon: '💸', text: '{who}, vendido al {club} por {fee}. Se queda contigo hasta el final del curso.' },
+  reventa: { icon: '💰', text: 'Revenden a {who} al {club} y te toca tu parte: {fee}.', tone: 'bien' },
+  'opcion-si': { icon: '💸', text: 'El {club} ejecuta la opción y se queda con {who} por {fee}.' },
+  europa: { icon: '🌍', text: 'Sorteo: {list}.' },
+  pasa: { icon: '🌍', text: 'Pasas la fase de liga: seguís vivos en las eliminatorias.', tone: 'bien' },
+  vestuario: { icon: '🚿', text: '{text}' },
   vuelven: { icon: '↩️', text: 'Acaban las cesiones. Vuelven a sus clubes: {list}.' },
   titulo: { icon: '🏆', text: '¡El {club} gana el título: {competition}!', tone: 'bien' },
 };

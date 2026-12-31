@@ -1,3 +1,4 @@
+import { plainLook } from '../engine/core/look.ts';
 import { LIFT, PARTY, TITLES, type Place } from '../data/titles.ts';
 import type { Reply } from '../data/gala.ts';
 import { lookOf } from '../engine/career/squads.ts';
@@ -38,8 +39,7 @@ export function titleScript(st: CareerState): TitleBeat[] | null {
   const title = titleOf(st, m);
   const scene = TITLES[title];
   const street = title === 'juvenil' || title === 'copa-juvenil';
-  const { skin, hair, hairColor } = p.appearance;
-  const me: Mate = { look: { skin, hair, hairColor }, jersey: p.jersey, keeper: p.position === 'POR', me: true };
+  const me: Mate = { look: plainLook(p.appearance), jersey: p.jersey, keeper: p.position === 'POR', me: true };
   const best = [...club.squad].filter((q) => q.id !== p.id).sort((a, b) => b.ovr - a.ovr);
   const mine = p.squadStatus === 'capitan' && !m.clubId.startsWith('nat-');
   const captain = best.find((q) => q.position !== 'POR') ?? best[0]!;

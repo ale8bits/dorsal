@@ -4,7 +4,8 @@ import type { CareerState, Club, Honour, MatchState } from '../../types/index.ts
 import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { ageClubs, promoteAndRelegate, qualifyEurope } from '../career/season.ts';
-import { openSeason, standings } from '../career/schedule.ts';
+import { openSeason } from '../career/continental.ts';
+import { standings } from '../career/schedule.ts';
 import { clubOf, makeSquadPlayer, pick } from '../career/world.ts';
 import { dice, dt, myClub, note, pct } from './core.ts';
 import { book, moneyFor, signSquad, splitOf, shareOf, potOf, weeklyFlows } from './finance.ts';
@@ -15,6 +16,7 @@ import { resetShape, syncShape } from './shape.ts';
 import { freshCandidates } from './staff.ts';
 import { letter } from './events.ts';
 import { post, tell } from './social.ts';
+import { crossings, settleDues } from './papers.ts';
 import { summerAcademy } from './academy.ts';
 import { endLoans, part, stockFree, toFree } from './trade.ts';
 
@@ -71,8 +73,10 @@ export function finishDt(st: CareerState): void {
       const [won, lost] = MANAGER.board.goals[g.priority];
       const [up, down] = MANAGER.fameMoves.goals[g.priority];
       const ok = g.state === 'cumplido';
-      m.board = pct(m.board + (ok ? won : lost) * part);
-      m.fame = pct(m.fame + (ok ? up : down) * part);
+      const near = MANAGER.board.close;
+      const hit = ok || g.id !== 'liga' ? 1 : Math.min(1, near.least + (1 - near.least) * (position - g.target - 1) / (near.share * table.length));
+      m.board = pct(m.board + (ok ? won : lost) * part * hit);
+      m.fame = pct(m.fame + (ok ? up : down) * part * hit);
       if (g.kind === 'aficion' || g.id === 'liga') m.fans = pct(m.fans + (ok ? 5 : -5));
     }
     // El prestigio tira hacia el del club que diriges.
@@ -86,6 +90,7 @@ export function finishDt(st: CareerState): void {
   if (club) {
     const back = endLoans(st, rng);
     if (back.length) note(st, 'vuelven', { list: back.join(', ') });
+    crossings(st, rng);
     club.baseOvr = clamp(Math.round(club.baseOvr + (club.ovr - club.baseOvr) * 0.7), 50, 94);
   }
   const keep = new Map(club?.squad.map((q) => [q.id, q.name]) ?? []);
@@ -127,7 +132,10 @@ function newBudget(st: CareerState, club: Club): { transfers: number; room: numb
   const pot = potOf(fresh) * (lo + (hi - lo) * m.board / 100);
   const extra = Math.max(0, m.money.balance - fresh.balance) * F.grant.fromBalance;
   const next = splitOf(Math.round(pot + extra + potOf(m.money) * F.grant.carry), share);
-  Object.assign(m.money, next, { scale: Math.round((m.money.scale + fresh.scale) / 2), balance: Math.round(m.money.balance - extra), season: {} });
+  // Las cuotas se pagan siempre: lo que no cubra el presupuesto nuevo sale de la caja del club.
+  const left = next.transfers + settleDues(st);
+  next.transfers = Math.max(0, left);
+  Object.assign(m.money, next, { scale: Math.round((m.money.scale + fresh.scale) / 2), balance: Math.round(m.money.balance - extra + Math.min(0, left)), season: {} });
   return next;
 }
 export function lift(st: CareerState, type: Honour['type'], competitionId: string): void {

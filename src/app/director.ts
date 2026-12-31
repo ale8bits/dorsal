@@ -1,8 +1,14 @@
 import type { SceneLevel } from '../types/index.ts';
+import { dailyDt, dailyMe, groupScene } from './daily.ts';
 import type { Game } from './game.ts';
-import { afterMove, before, decisionScene, momentScene, talkScene } from './scenes.ts';
+import { afterMove, before, decisionScene, momentScene, myDraw, talkScene } from './scenes.ts';
 import { afterDt, beforeDt, pressRoom, urgentScene } from './scenes-dt.ts';
 import type { Scene } from './stage.ts';
+import { buyScene, interestScene, saleable, sellScene } from './table.ts';
+import type { GroupPlanId, TradeKind } from '../types/index.ts';
+
+/** Botones que te sientan a una mesa de negociación. */
+const SEATS: Record<string, TradeKind> = { 'tr-buy': 'compra', 'tr-loan': 'cesion', 'tr-free': 'libre' };
 
 /** Decide qué escena toca: mira la partida antes y después de cada orden. El juego no sabe que existe. */
 export class Director {
@@ -10,6 +16,8 @@ export class Director {
   private readonly game: Game;
   private queue: Scene[] = [];
   private later: Scene[] = [];
+  /** Carrera nueva: falta ver el sorteo, después de la bienvenida. */
+  private gala = false;
   constructor(game: Game) { this.game = game; }
 
   /** La que se está viendo. */
@@ -26,6 +34,10 @@ export class Director {
     const st = game.state;
     if (st?.manager) {
       if (cmd === 'pr-room') { this.add(pressRoom(game)); return; }
+      const kind = SEATS[cmd] ?? (cmd === 'tr-sit' ? st.manager.trade.bids.find((b) => b.playerId === arg)?.kind : undefined);
+      if (kind) { const s = buyScene(game, arg, kind); if (s) this.queue.push(s); return; }
+      if (cmd === 'tr-meet') { const cut = arg.lastIndexOf(':'); const s = sellScene(game, arg.slice(0, cut), arg.slice(cut + 1)); if (s) this.queue.push(s); return; }
+      if (cmd === 'dt-group' && this.full) { this.add(groupScene(game, arg as GroupPlanId)); return; }
       if (cmd === 'ml-scene') { this.add(urgentScene(game, arg)); return; }
     } else if (st && this.full && cmd === 'next' && st.phase === 'informe' && st.pendingDecision) {
       // Primero se decide; luego se sigue.
@@ -38,19 +50,28 @@ export class Director {
     const now = game.state;
     if (!now) return;
     // Otra partida: lo de antes ya no cuenta.
-    if (now !== st) this.clear();
+    if (now !== st) { this.clear(); this.gala = !now.manager && cmd === 'start'; }
     if (now.manager) {
       const r = afterDt(game, now === st ? wasDt : null, cmd, arg);
       const waited = cmd === 'dt-next' ? this.later.splice(0) : [];
       this.add(...r.now, ...waited);
       this.later.push(...r.later);
-    } else if (was && now === st) this.add(...afterMove(game, was, cmd, arg).now);
+      // Alguien pregunta por uno de los tuyos: te avisan cuando vuelves al despacho.
+      const caller = cmd === 'dt-next' && now.manager.phase === 'despacho' ? saleable(now) : undefined;
+      if (caller) this.add(interestScene(game, caller));
+      // Con nada mejor que contar, un rato del día a día.
+      else if (cmd === 'dt-next' && !this.now) this.add(dailyDt(game));
+    } else if (was && now === st) {
+      this.add(...afterMove(game, was, cmd, arg).now);
+      if (cmd === 'next' && !this.now && !now.pendingDecision && !momentPending(game)) this.add(dailyMe(game));
+    }
   }
   /** Lo que la partida pide enseñar por sí sola: un momento, una charla o una decisión. */
   wake(): void {
     const st = this.game.state;
     if (this.now || this.level === 'no' || !st || st.manager || st.phase === 'retirado' || st.phase === 'despedida') return;
     if (momentPending(this.game)) this.add(momentScene(this.game));
+    else if (this.gala) { this.gala = false; this.add(myDraw(this.game)); }
     else if (this.game.talk) this.add(talkScene(this.game));
     else if (st.pendingDecision && st.phase !== 'informe' && !st.run) this.add(decisionScene(this.game));
   }

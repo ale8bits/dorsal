@@ -1,6 +1,6 @@
 import type { KitColors, Look, MatchPlayer, TitleId } from '../types/index.ts';
 import { Backdrop, ease, GOLD, INK, seat } from './backdrop.ts';
-import { SKINS } from './player.ts';
+import { SKINS } from '../config/looks.ts';
 import { drawTrophy, PALE, SILVER, STEEL } from './trophy.ts';
 
 export interface TitleFrame {

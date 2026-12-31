@@ -1,7 +1,7 @@
 import type { Scene } from '../app/stage.ts';
 import { SceneStage } from '../render/stage.ts';
 import type { SceneBeat } from '../types/index.ts';
-import { answers, board, results, tags, who } from '../ui/scene.ts';
+import { answers, balls, ballsIn, board, paper, results, tags, who } from '../ui/scene.ts';
 import { Pace } from './pace.ts';
 
 const SPEED = 46;
@@ -33,6 +33,8 @@ export class LiveScene {
     this.stage = new SceneStage(at('cine-stage') as HTMLCanvasElement);
     this.root.onclick = (e) => {
       const el = e.target as Element;
+      const tune = el.closest<HTMLElement>('[data-tune]');
+      if (tune) { this.tune(tune.dataset.tune!); return; }
       const say = el.closest<HTMLElement>('[data-say]');
       if (say) this.answer(say.dataset.say!);
       else if (el.closest('#cine-skip')) this.skip();
@@ -51,7 +53,7 @@ export class LiveScene {
   private get beat(): SceneBeat { return this.beats[this.at]!; }
   private get seconds(): number { return (performance.now() - this.since) / 1000; }
   /** Lo que tarda el plano en estar contado del todo. */
-  private get length(): number { const b = this.beat; return Math.max(b.text.length / SPEED, b.ticker ? MATCH : 0, b.results ? b.results.length * 0.45 : 0); }
+  private get length(): number { const b = this.beat; return Math.max(b.text.length / SPEED, b.ticker ? MATCH : 0, b.results ? b.results.length * 0.45 : 0, b.draw ? ballsIn(b.draw) * 0.28 + 0.4 : 0); }
   private get talking(): boolean { return this.seconds < this.length; }
   private tap(): void {
     if (this.talking) { this.since = performance.now() - this.length * 1000 - 1; return; }
@@ -71,6 +73,20 @@ export class LiveScene {
     this.beats.splice(this.at + 1, 0, ...r);
     if (this.at + 1 >= this.beats.length) this.hooks.done(); else this.show(this.at + 1);
   }
+  /** El papel cambia en la mesa: se redibuja sin empezar la frase otra vez. */
+  private tune(id: string): void {
+    const next = this.scene.tune?.(id);
+    if (!next?.deal) return;
+    this.beats[this.at] = { ...this.beat, deal: next.deal };
+    this.paper();
+  }
+  private paper(): void {
+    const d = this.beat.deal;
+    const box = at('cine-extra');
+    const y = box.firstElementChild?.scrollTop ?? 0;
+    this.put(d ? paper(d) : '');
+    if (box.firstElementChild) box.firstElementChild.scrollTop = y;
+  }
   private show(i: number): void {
     const was = this.beat;
     this.at = i;
@@ -85,7 +101,9 @@ export class LiveScene {
     at('cine-tags').innerHTML = tags(b);
     at('cine-replies').innerHTML = answers(b);
     this.root.classList.toggle('told', !b.who);
-    this.root.classList.toggle('scored', Boolean(b.ticker ?? b.results));
+    this.root.classList.toggle('scored', Boolean(b.ticker ?? b.results ?? b.draw));
+    this.root.classList.toggle('dealing', b.deal !== undefined);
+    if (b.deal) this.paper();
     at('cine-skip').hidden = Boolean(this.scene.must && b.replies?.length);
     if (b.sound) this.hooks.sound(b.sound, true);
   }
@@ -99,6 +117,7 @@ export class LiveScene {
     if (box.textContent !== text) box.textContent = text;
     this.root.classList.toggle('ready', !talking);
     if (b.ticker) this.radio(b.ticker, t);
+    if (b.draw) this.put(balls(b.draw, talking ? Math.floor(t / 0.28) : 99));
     if (b.results) this.put(results(b.results, talking ? Math.floor(t / 0.45) + 1 : b.results.length));
     this.stage.draw({ ...b, talking: t * SPEED < b.text.length }, (now - this.planeAt) / 1000, (now - this.begin) / 1000, (now - this.setAt) / 1000);
   }

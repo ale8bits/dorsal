@@ -298,8 +298,8 @@ test('el toque largo al deslizar corriendo no se te escapa', () => {
   stepMatch(m, { ...run, command: { type: 'regate', long: true } });
   let gap = 0, steps = 0;
   for (; steps < 400 && m.ballOwnerId !== me.id; steps++) { stepMatch(m, run); gap = Math.max(gap, m.ball.x - me.pos.x); }
-  assert.ok(gap > 1.8 && gap < 3.5, `se separa ${gap}`);
-  assert.ok(steps < 200, `la alcanza en ${steps} pasos`);
+  assert.ok(gap > 1 && gap < 3, `se separa ${gap}`);
+  assert.ok(steps > 66 && steps < 114, `vuelve a tenerla entre 1,1 y 1,9 segundos: ${steps / 60}`);
 });
 
 test('el balón largo no se lo queda el compañero que tienes pegado', () => {

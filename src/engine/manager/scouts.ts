@@ -6,7 +6,7 @@ import type { Rng } from '../core/rng.ts';
 import { lineOf } from '../match/formations.ts';
 import { makeKid } from './academy.ts';
 import { benches, dt, myClub, note } from './core.ts';
-import { valueOf } from './finance.ts';
+import { valueOf, ledger } from './finance.ts';
 import { levelOfStaff } from './lineup.ts';
 import { interestOf, priceOf, untilOf } from './trade.ts';
 
@@ -25,7 +25,7 @@ export function sendScout(st: CareerState, region: string, line: ScoutLine, prof
   if (m.trade.missions.length >= slotsOf(st)) return no('Tus ojeadores ya están de viaje.');
   const cost = tripCost(st);
   if (cost > m.money.transfers) return no('No te alcanza para el viaje.');
-  m.money.transfers -= cost;
+  m.money.transfers -= cost; ledger(st, { 'cuerpo-tecnico': -cost });
   m.trade.missions.push({ id: `v${m.clock}-${m.trade.missions.length}-${region}`, region, line, profile, left: K.weeks + (region === club.identity.country.toUpperCase() ? 0 : K.abroad) });
   return { ok: true };
 }

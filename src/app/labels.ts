@@ -58,6 +58,10 @@ export function roundName(st: CareerState, competitionId: string, round: number)
   if (competitionId === 'mundial' || competitionId === 'continental') return ['Grupo · 1.ª fecha', 'Grupo · 2.ª fecha', 'Grupo · 3.ª fecha', ...(st.season.slots.some((s) => s.kind === 'N' && s.round === 6) ? ['Cuartos'] : []), 'Semifinal', 'Final'][round - 1] ?? '';
   if (competitionId === 'copa') return ['Cuartos', 'Semifinal', 'Final'][round - 1] ?? '';
   if (competitionId === 'clubes') return ['Grupo · 1.ª fecha', 'Grupo · 2.ª fecha', 'Grupo · 3.ª fecha', 'Cuartos', 'Semifinal', 'Final'][round - 1] ?? '';
-  if (CONTINENTAL.includes(competitionId)) return ['Octavos', 'Cuartos', 'Semifinal', 'Final'][round - 1] ?? '';
+  if (CONTINENTAL.includes(competitionId)) {
+    // Se cuenta desde la final: las partidas de antes empezaban en octavos.
+    const left = st.season.slots.filter((s) => s.kind === 'E').length - round;
+    return left > 4 ? `${competitionId === 'libertadores' ? 'Grupo' : 'Fase de liga'} · ${round}.ª fecha` : ['Final', 'Semifinal', 'Cuartos', 'Octavos', 'Play-off'][left] ?? '';
+  }
   return `Jornada ${round}`;
 }

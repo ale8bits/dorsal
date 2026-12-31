@@ -6,8 +6,10 @@ import { Game } from '../src/app/game.ts';
 import { MANAGER } from '../src/config/manager.ts';
 import { TRADE } from '../src/config/trade.ts';
 import { benches, dt, myClub } from '../src/engine/manager/core.ts';
-import { billOf } from '../src/engine/manager/finance.ts';
-import { findPlayer, interestOf, priceOf, windowOf } from '../src/engine/manager/trade.ts';
+import { billOf, wealthOf } from '../src/engine/manager/finance.ts';
+import * as T from '../src/engine/manager/table.ts';
+import { findPlayer, interestOf, priceOf, quoteOf, windowOf } from '../src/engine/manager/trade.ts';
+import type { Answer, Buyer, DealTerms } from '../src/types/index.ts';
 
 const memory = () => { const m = new Map<string, string>(); return { read: (k: string) => m.get(k) || null, write: (k: string, v: string) => { m.set(k, v); return true; } }; };
 const draft = (o: Partial<DtDraft> = {}): DtDraft => ({ name: 'Vera Montes', nationId: 'es', style: 'tiki', start: 'reconocido', seed: 11, aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 }, league: 'laliga', clubId: '', jobless: false, ...o });
@@ -54,11 +56,19 @@ test('fichar: el club pide, se regatea, el jugador firma y todo cuadra', () => {
   assert.equal(b.stage, 'jugador');
   clean(dealsView(st, {}));
   assert.ok(g.dt.deal.wage(id, b.wage * 1.2, 3));
-  assert.ok(myClub(st)!.squad.some((q) => q.id === id));
-  assert.equal(myClub(st)!.squad.length, size + 1);
-  assert.ok(!from.squad.some((q) => q.id === id));
-  assert.ok(m.money.transfers < cash && billOf(st) > bill);
-  assert.equal(m.deals[id]!.until, st.season.year + 3);
+  // Se paga hoy, pero termina el curso donde está.
+  assert.equal(m.trade.coming!.length, 1);
+  assert.ok(from.squad.some((q) => q.id === id) && myClub(st)!.squad.length === size);
+  assert.equal(cash - m.money.transfers, m.trade.spent);
+  assert.equal(m.money.season.fichajes, -m.trade.spent);
+  assert.equal(billOf(st), bill);
+  assert.ok(!g.dt.deal.open(id, 'compra'), 'ya es tuyo');
+  clean(dealsView(st, {}));
+  sound(g);
+  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = 100; if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
+  assert.ok(myClub(st)!.squad.some((q) => q.id === id), 'llega en verano');
+  assert.equal(m.deals[id]!.until, st.season.year + 1 + 3);
+  assert.ok(m.notes.some((n) => n.id === 'llegan'));
   sound(g);
 });
 test('si ofreces una miseria se levantan, y no vuelven a sentarse por un tiempo', () => {
@@ -83,7 +93,7 @@ test('cesiones: llega hasta el verano, se puede comprar, y si no, se vuelve a su
   m.money.transfers += 5e7; m.money.room += 5e5;
   assert.ok(g.dt.deal.keep(loan[1]!.q.id));
   sound(g);
-  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = Math.max(60, m.board); if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
+  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = 100; if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
   assert.ok(!myClub(st)!.squad.some((q) => q.id === loan[0]!.q.id), 'el cedido se fue');
   sound(g);
 });
@@ -96,7 +106,7 @@ test('vender: el escaparate trae ofertas, el dinero entra y los tuyos cedidos vu
   assert.ok(g.dt.deal.list(bench[1]!.id, 'cesion'));
   let sold = false; let lent = false;
   for (let i = 0; i < 160 && m.phase !== 'cierre'; i++) {
-    m.board = Math.max(60, m.board);
+    m.board = 100;
     for (const b of [...m.trade.buyers]) {
       clean(dealsView(st, {}));
       if (b.playerId === bench[0]!.id && !sold) { const cash = m.money.transfers; if (!b.pushed) g.dt.deal.push(b.playerId, b.clubId); if (m.trade.buyers.includes(b)) { assert.ok(g.dt.deal.accept(b.playerId, b.clubId)); assert.ok(m.money.transfers > cash); sold = true; sound(g); } }
@@ -115,7 +125,7 @@ test('ventanas: verano e invierno abiertas, el resto solo libres', () => {
   const states: string[] = [];
   let free = false;
   for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) {
-    m.board = Math.max(60, m.board);
+    m.board = 100;
     const w = windowOf(g.state!);
     const s = w.open ? w.which : 'cerrado';
     if (states.at(-1) !== s) states.push(s);
@@ -164,7 +174,7 @@ test('cantera: aprenden, suben, se amplía, y cada verano llega otra hornada', (
   assert.equal(m.academy.level, level + 1);
   assert.ok(!g.dt.deal.build(), 'una obra por curso');
   const first = new Set(m.academy.kids.map((k) => k.id));
-  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = Math.max(60, m.board); if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
+  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = 100; if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
   assert.ok(m.academy.kids.some((k) => (others.get(k.id) ?? 99) < k.ovr), 'mejoran');
   assert.ok(m.academy.kids.some((k) => !first.has(k.id)), 'llega gente');
   sound(g);
@@ -177,7 +187,7 @@ test('seis cursos seguidos con mercado: nadie se duplica, nadie se queda sin gen
   const start = mean();
   const goals = new Set<string>();
   for (let y = 0, i = 0; y < 6 && i < 1200; i++) {
-    m.board = Math.max(60, m.board);
+    m.board = 100;
     if (m.phase === 'cierre') { y++; sound(g); }
     for (const x of m.goals) { goals.add(x.id); clean(goalText(x)); }
     for (const n of m.notes.slice(0, 5)) clean(noteText(st, n));
@@ -196,4 +206,100 @@ test('una partida de la primera fase recibe mercado y cantera', () => {
   assert.ok(g.load(JSON.stringify(raw)));
   assert.ok(at(g).academy.kids.length > 0 && at(g).trade.free.length > 0);
   sound(g);
+});
+
+/** Negocia como lo haría una persona: sube poco a poco hasta que digan que sí o se levanten. */
+function haggle(g: Game, id: string, t: DealTerms): Answer {
+  const st = g.state!;
+  let how: Answer = 'sube';
+  for (let i = 0; i < 40 && !['trato', 'fuera'].includes(how); i++) {
+    const bid = T.bidAt(st, id)!;
+    const ask = T.askNow(st, bid, t)!;
+    t.fee = Math.round(ask.fee * 0.97); if (t.option) t.option = ask.option;
+    how = T.propose(st, id, { ...t }, Math.random).how;
+  }
+  return how;
+}
+test('la mesa: plazos, porcentajes, cesiones con y sin opción, y nadie cede a sus figuras', () => {
+  const g = begin({ seed: 5 });
+  const st = g.state!;
+  const m = at(g);
+  m.money.transfers = 9e8; m.money.room = 9e6;
+  const all = benches(st).filter((c) => c.id !== m.clubId).flatMap((c) => [...c.squad].sort((a, b) => b.ovr - a.ovr).map((q, rank) => ({ q, club: c, rank }))).filter((x) => interestOf(st, x) > 5 && x.q.position !== 'POR');
+  const [star, mid, low] = [all.find((x) => x.rank === 0)!, all.find((x) => x.rank === 6)!, all.find((x) => x.rank > 13)!];
+  for (const x of [star, mid, low]) assert.ok(g.dt.deal.sit(x.q.id, 'cesion'), g.message);
+  const loan = (option: number): DealTerms => ({ ...T.newTerms('cesion'), fee: 9e7, option });
+  assert.equal(T.propose(st, star.q.id, loan(9e8), Math.random).how, 'no-cede');
+  assert.equal(T.propose(st, mid.q.id, loan(0), Math.random).how, 'no-cede');
+  assert.equal(T.propose(st, mid.q.id, loan(1000), Math.random).how, 'opcion-baja');
+  assert.equal(T.propose(st, mid.q.id, loan(9e8), Math.random).how, 'trato');
+  assert.ok(m.deals[mid.q.id]!.loan!.option === 9e8 && myClub(st)!.squad.some((q) => q.id === mid.q.id), 'cedido, llega hoy');
+  assert.equal(T.propose(st, low.q.id, loan(0), Math.random).how, 'trato');
+  assert.ok(!g.dt.deal.keep(low.q.id), 'sin opción no se puede comprar');
+  // Traspaso en tres años y con parte de la reventa: hoy sale un tercio, y el resto queda apuntado.
+  const terms: DealTerms = { ...T.newTerms('compra'), parts: 3, resale: 20 };
+  const cash = m.money.transfers;
+  assert.equal(haggle(g, star.q.id, terms), 'trato');
+  const pay: T.Pay = { wage: 0, years: 4, bonus: 1 };
+  pay.wage = T.wageAsk(st, T.bidAt(st, star.q.id)!, pay);
+  assert.equal(T.proposePay(st, star.q.id, pay, Math.random).how, 'trato');
+  assert.ok(Math.abs(cash - m.money.transfers - terms.fee / 3 - T.bonusOf(pay)) < 5);
+  assert.deepEqual(m.trade.dues!.map((d) => d.left), [2]);
+  sound(g);
+  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = 100; if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
+  assert.equal(m.deals[star.q.id]!.resale!.pct, 20);
+  assert.equal(m.trade.dues![0]!.left, 1);
+  assert.ok(!myClub(st)!.squad.some((q) => q.id === low.q.id));
+  sound(g);
+});
+test('la mesa se cansa: malas ofertas les levantan, y un café ayuda una vez', () => {
+  const g = begin({ seed: 9 });
+  const st = g.state!;
+  const id = target(g);
+  assert.ok(g.dt.deal.sit(id, 'compra'));
+  const bid = T.bidAt(st, id)!;
+  const before = bid.mood!.patience;
+  at(g).money.transfers = 9e8;
+  assert.equal(T.propose(st, id, { ...T.newTerms('compra'), fee: T.askNow(st, bid, T.newTerms('compra'))!.fee * 0.65 }, Math.random).how, 'lejos');
+  assert.ok(bid.mood!.patience < before);
+  const tired = bid.mood!.patience;
+  assert.ok(T.gesture(st, bid, 'descanso', Math.random).ok && bid.mood!.patience > tired);
+  assert.ok(!T.gesture(st, bid, 'descanso', Math.random).ok);
+  let how: Answer = 'sube';
+  for (let i = 0; i < 9 && how !== 'fuera'; i++) how = T.propose(st, id, { ...T.newTerms('compra'), fee: 1000 }, Math.random).how;
+  assert.equal(how, 'fuera');
+  assert.ok(!T.bidAt(st, id) && !g.dt.deal.sit(id, 'compra'));
+});
+test('vender en la mesa: pueden pagar más de lo que dicen, el dinero entra y se va cuando se pacta', () => {
+  const g = begin({ seed: 8 });
+  const st = g.state!;
+  const m = at(g);
+  const q = [...myClub(st)!.squad].filter((x) => x.position !== 'POR').sort((a, b) => b.ovr - a.ovr)[4]!;
+  const to = benches(st).find((c) => c.id !== m.clubId)!;
+  const b: Buyer = { playerId: q.id, clubId: to.id, kind: 'compra', fee: Math.round(quoteOf(st, q)), left: 3 };
+  m.trade.buyers.push(b);
+  T.receive(st, b);
+  const t: DealTerms = { ...T.newTerms('compra'), now: false, resale: 10 };
+  const wealth = wealthOf(m.money);
+  let how: Answer = 'sube';
+  for (let i = 0; i < 40 && !['trato', 'fuera'].includes(how); i++) { t.fee = Math.round(T.theyGive(st, b, t).fee * 1.02); how = T.demand(st, b, { ...t }).how; }
+  assert.equal(how, 'trato');
+  assert.ok(Math.abs(wealthOf(m.money) - wealth - t.fee) < 5, 'todo el dinero entra en el club');
+  assert.ok(myClub(st)!.squad.some((x) => x.id === q.id) && !g.dt.deal.list(q.id, 'venta'), 'sigue hasta el verano');
+  for (let i = 0; i < 150 && m.phase !== 'cierre'; i++) { m.board = 100; if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next(); }
+  assert.ok(!myClub(st)!.squad.some((x) => x.id === q.id));
+  sound(g);
+});
+test('el mercado se mueve: los precios cambian con las fechas y los de arriba valen lo que en la calle', () => {
+  const g = begin({ seed: 2 });
+  const st = g.state!;
+  const m = at(g);
+  const all = benches(st).flatMap((c) => c.squad.map((q) => ({ q, club: c })));
+  const top = Math.max(...all.map((x) => quoteOf(st, x.q)));
+  assert.ok(top > 1.2e8 && top < 2.8e8, `el más caro ${top}`);
+  const some = all.filter((_, i) => i % 97 === 0);
+  const was = some.map((x) => quoteOf(st, x.q));
+  m.clock += 7;
+  const moved = some.map((x, i) => quoteOf(st, x.q) / was[i]!);
+  assert.ok(moved.some((r) => r > 1.05) && moved.some((r) => r < 0.95) && moved.every((r) => r > 0.7 && r < 1.4));
 });

@@ -8,7 +8,8 @@ import { ageOneSeason } from './aging.ts';
 import { closeSpell, moveTo, openMarket, userValue } from './contracts.ts';
 import { releaseClause } from './market.ts';
 import { overall } from './rating.ts';
-import { openSeason, standings } from './schedule.ts';
+import { openSeason } from './continental.ts';
+import { standings } from './schedule.ts';
 import { hasSummerCup, openQualifiers } from './national.ts';
 import { givePoints } from './skills.ts';
 import { moveMentor } from './memory.ts';
@@ -20,7 +21,7 @@ import { libertadoresSpots } from './libertadores.ts';
 import { checkPromise, offerOption, settleOption } from './bargain.ts';
 import { sumStats } from './stats.ts';
 import { closeAims, journeyOf, openAims } from './aims.ts';
-import { clubOf, draw, emptyStats, europeanSpots, makeSquadPlayer, pushLog } from './world.ts';
+import { clubOf, draw, emptyStats, seats, makeSquadPlayer, pushLog } from './world.ts';
 
 const B = BALANCE_CONFIG;
 const S = B.season;
@@ -128,7 +129,7 @@ export function startSeason(st: CareerState): void {
 }
 
 export function qualifyEurope(st: CareerState): void {
-  Object.assign(st, europeanSpots((id) => standings(st, id).map((r) => r.clubId)));
+  Object.assign(st, seats((id) => standings(st, id).map((r) => r.clubId)));
   st.libertadores = libertadoresSpots(st, (id) => standings(st, id).map((r) => r.clubId));
 }
 

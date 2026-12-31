@@ -274,9 +274,12 @@ export function tryTackle(s: MatchState, p: MatchPlayer, slide: boolean): void {
   const shielding = owner.action === 'protege';
   // Quien está parado enseña el balón: se le quita limpio y apenas hay motivo de falta.
   const still = Math.hypot(owner.vel.x, owner.vel.y) < t.still.speed;
+  // Por la espalda hay un cuerpo en medio.
+  const gap = Math.max(0.01, dist(p.pos, owner.pos));
+  const back = !still && (Math.cos(owner.facing) * (p.pos.x - owner.pos.x) + Math.sin(owner.facing) * (p.pos.y - owner.pos.y)) / gap < t.back.from;
   const chance = clamp(t.base + (p.skill.tackling - owner.skill.dribbling) / t.skillScale + (slide ? 0.15 : 0)
-    - (shielding ? t.shieldBonus * owner.skill.strength / 80 : 0) + (owner.action === 'sprint' ? 0.06 : 0) + (owner.energy < 30 ? 0.1 : 0) + (still && !shielding ? t.still.bonus : 0) + (has(s, p, 'robo') ? FX.robo : 0), 0.08, 0.9);
-  const foulChance = (slide ? t.slideFoul : t.foul) * (1.3 - p.skill.tackling / 200) * (isControlled(s, p.id) ? t.mine[slide ? 1 : 0]! : 1) * (has(s, p, 'robo') ? FX.roboFoul : 1) * (still ? t.still.foul : 1) + (shielding && !still ? 0.05 : 0);
+    - (shielding ? t.shieldBonus * owner.skill.strength / 80 * (still ? t.still.shield : 1) : 0) - (back ? t.back.chance : 0) + (owner.action === 'sprint' ? 0.06 : 0) + (owner.energy < 30 ? 0.1 : 0) + (still ? t.still.bonus : 0) + (has(s, p, 'robo') ? FX.robo : 0), 0.08, 0.9);
+  const foulChance = (slide ? t.slideFoul : t.foul) * (1.3 - p.skill.tackling / 200) * (isControlled(s, p.id) ? t.mine[slide ? 1 : 0]! : 1) * (has(s, p, 'robo') ? FX.roboFoul : 1) * (still ? t.still.foul : back ? t.back.foul : 1) + (shielding && !still ? 0.05 : 0);
   if (rnd(s) < foulChance * strictness(s, p.side)) { const card = cardFor(s, slide, p.side); if (!playOn(s, p, owner, slide, card)) awardFoul(s, p, owner, slide, card); return; }
   if (rnd(s) < chance) {
     const mine = trackOf(s, p);
@@ -292,10 +295,13 @@ export function tryTackle(s: MatchState, p: MatchPlayer, slide: boolean): void {
       p.touchLock = t.slideTime;
       if (rnd(s) < t.slideFall) { owner.action = 'suelo'; owner.actionLock = owner.touchLock = 0.95; if (rnd(s) < t.slideHurt) hurt(s, owner); }
     }
-    if (rnd(s) < (still ? 0.9 : 0.6) && !slide) { s.pass = null; gainBall(s, p); return; }
-    s.ballOwnerId = null;
-    const a = p.facing + bell(s) * 0.5;
-    Object.assign(s.ball, { vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, vz: 0 });
+    if (rnd(s) < (still ? t.keep.still : t.keep.move) && !slide) { s.pass = null; gainBall(s, p); return; }
+    // Sale rebotada hacia un lado: es de quien antes llegue.
+    s.ballOwnerId = null; s.pass = null;
+    if (!slide) p.touchLock = 0.3;
+    const a = p.facing + bell(s) * 0.8;
+    const v = slide ? 6 : 3.5 + rnd(s) * 3;
+    Object.assign(s.ball, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: 0 });
   } else {
     p.actionLock = Math.max(p.actionLock, slide ? t.slideTime + 0.25 : 0.45);
     if (slide) p.touchLock = p.actionLock;

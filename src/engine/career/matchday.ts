@@ -18,7 +18,8 @@ import { addDeeds, count, guards, roleOf, simulateDeeds } from './roles.ts';
 import { closePlot, currentPlot, openPlot, prepEdge } from './plot.ts';
 import { applyPlot } from '../match/plot.ts';
 import { openMarket } from './contracts.ts';
-import { advanceKnockout, currentSlot, fixturesOf, isKnockout, isNational, nextUserFixture, userTeamId } from './schedule.ts';
+import { advanceKnockout, currentSlot, fixturesOf, isKnockout, isNational, nextUserFixture, userTeamId, weeksOf } from './schedule.ts';
+import { closePhase } from './continental.ts';
 import { closeClubGroups, openClubWorld } from './clubworld.ts';
 import { afterCap, closeGroups, nationalRole, openTournament, selection } from './national.ts';
 import { finishSeason, startSeason } from './season.ts';
@@ -226,9 +227,10 @@ export function settleMatchday(st: CareerState, live: Performance | null): void 
   reportWorld(st, fixturesOf(st, slot), mine);
   closeGroups(st, slot);
   closeClubGroups(st, slot);
+  if (closePhase(st, slot).includes(st.player.clubId)) st.lastReport?.notes.push('✅ Tu club pasa a las eliminatorias.');
   const champions = slot.kind === 'L' ? [] : advanceKnockout(st, slot);
   if (mine && champions.includes(userTeamId(st, slot))) lift(st, mine.competitionId, isNational(slot), userTeamId(st, slot));
-  passWeek(st, slot.kind === 'L' ? 2 : 1);
+  passWeek(st, weeksOf(st, slot));
   st.season.cursor++;
   if (mine) {
     st.phase = 'informe';
@@ -340,7 +342,7 @@ function passWeek(st: CareerState, weeks: number): void {
 
 /** Avanza hasta la próxima cosa que te toca: partido, mercado o fin de temporada. */
 export function advance(st: CareerState): void {
-  for (let guard = 0; guard < 60; guard++) {
+  for (let guard = 0; guard < 80; guard++) {
     const slot = currentSlot(st);
     if (!slot) {
       if (openTournament(st)) {
