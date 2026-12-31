@@ -23,10 +23,11 @@ import type { AttributeKey, CareerState, ClausePolicy, Club, KitColors, MatchSta
 import { supportOf } from './support.ts';
 import { competitionName, euros, POSITION, roundName, STAGE, STATUS, reserveLeague } from './labels.ts';
 
-export interface ClubView { id: string; name: string; short: string; ovr: number; primary: string; secondary: string; pattern: string }
+export interface ClubView { id: string; name: string; short: string; ovr: number; primary: string; secondary: string; pattern: string; /** Partida con clubes ficticios: escudo genérico. */ alias?: true }
+const ALIASES = new Set([...CATALOG.leagues.filter((l) => l.tier !== 5), CATALOG.world, ...Object.values(CATALOG.homes ?? {})].flatMap((l) => l.clubs).map((c) => c.alias.name));
 export const clubView = (c: Club): ClubView => ({
   id: c.id, name: c.identity.name, short: c.identity.shortName, ovr: c.ovr,
-  primary: c.identity.primaryColor, secondary: c.identity.secondaryColor, pattern: c.identity.pattern,
+  primary: c.identity.primaryColor, secondary: c.identity.secondaryColor, pattern: c.identity.pattern, ...(ALIASES.has(c.identity.name) ? { alias: true as const } : {}),
 });
 
 export const ATTRIBUTE_NAMES: Record<AttributeKey, string> = {
@@ -98,7 +99,7 @@ export function nationalView(st: CareerState) {
   if (!last && !st.national?.caps) return null;
   const n = nationalOf(st);
   const groups = new Set(st.season.fixtures.filter((f) => f.group && f.competitionId === last?.competitionId).map((f) => f.group)).size;
-  const places = last?.competitionId === 'clasificacion' ? Math.floor(8 / groups) : 2;
+  const places = last?.competitionId === 'clasificacion' ? (groups === 8 ? 2 : Math.floor(8 / groups)) : 2;
   return {
     name: clubOf(st, id).identity.name, caps: `${n.caps} ${n.caps === 1 ? 'partido' : 'partidos'}`, goals: `${n.goals} ${n.goals === 1 ? 'gol' : 'goles'}`, standing: Math.round(n.standing), competition: last ? `${competitionName(st, last.competitionId)} · Grupo ${last.group}` : '',
     rows: last ? groupTable(st, last.competitionId, last.group!).map((r, i) => ({ ...r, club: clubView(clubOf(st, r.clubId)), mine: r.clubId === id, position: i + 1, through: i < places })) : [],

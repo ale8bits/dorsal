@@ -49,6 +49,54 @@ test('en la tanda tiras tú el tercero y tu disparo cuenta', () => {
   assert.equal(s.order.local[2], 'user');
   assert.ok(mine >= 1);
 });
+test('en un penalti el portero no se adelanta, tires de la palanca que tires', () => {
+  for (const x of [1, -1]) for (const seed of [3, 5, 8]) {
+    const home = sheet('L', 76);
+    home.starters[0]!.id = 'user';
+    const m = createMatch({ id: 'x', competitionId: 'x', seed, home, away: sheet('V', 76), userId: 'user' });
+    const s = createShootout(Object.assign(m, { phase: 'final' as const }));
+    const L = m.pitch.length / 2;
+    for (let i = 0; i < 60 * 60 && s.stage !== 'fin'; i++) {
+      stepShootout(s, { move: { x, y: 0 }, sprint: true, shield: false, command: null });
+      const k = s.match.players.find((p) => p.id !== s.takerId)!;
+      assert.ok(L - Math.abs(k.pos.x) < 0.5, `${s.stage}: ${L - Math.abs(k.pos.x)}`);
+    }
+  }
+});
+test('tus barridas se pitan, y dentro de tu área son penalti', () => {
+  let fouls = 0, pens = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const m = game(seed * 7, true);
+    while (m.phase !== 'en-juego') stepMatch(m);
+    const me = m.players.find((p) => p.id === 'user')!;
+    const foe = m.players.find((p) => p.side === 'visitante' && p.position === 'DC')!;
+    const L = m.pitch.length / 2;
+    foe.pos = { x: -L + 9, y: 3 }; foe.vel = { x: -4, y: 0 }; me.pos = { x: -L + 10, y: 3 }; me.facing = Math.PI;
+    Object.assign(m, { controlledPlayerId: 'user', ballOwnerId: foe.id, takerId: null, ownerImmune: 0, pass: null, shot: null });
+    stepMatch(m, { move: { x: 0, y: 0 }, sprint: false, shield: false, command: { type: 'barrida' } });
+    if (m.events.some((e) => e.type === 'falta' && e.playerId === 'user')) { fouls++; if (m.setPiece?.type === 'penalti' && m.setPiece.side === 'visitante') pens++; }
+  }
+  assert.ok(fouls >= 18 && fouls <= 48, `${fouls} de 60`);
+  assert.equal(pens, fouls);
+});
+test('el balón recién recibido se controla antes de soltarlo, y se patea desde el pie', () => {
+  const m = game(9, true);
+  while (m.phase !== 'en-juego') stepMatch(m);
+  const me = m.players.find((p) => p.id === 'user')!;
+  m.players = [me, m.players.find((p) => p.side === 'local' && p.position === 'MC')!, m.players.find((p) => p.side === 'visitante' && p.position === 'POR')!];
+  Object.assign(m, { controlledPlayerId: 'user', takerId: null, ballOwnerId: null, pass: null, shot: null });
+  me.pos = { x: 10, y: 0 }; me.vel = { x: 0, y: 0 };
+  m.players[1]!.pos = { x: 0, y: 12 };
+  Object.assign(m.ball, { x: 4, y: 0, z: 0, vx: 9, vy: 0, vz: 0 });
+  let got = -1, left = -1;
+  for (let i = 0; i < 180 && left < 0; i++) {
+    const mine = m.ballOwnerId === 'user';
+    stepMatch(m, { move: { x: 0, y: 0 }, sprint: false, shield: false, command: { type: 'pase', kind: 'raso', power: 0.5 } });
+    if (got < 0 && m.ballOwnerId === 'user') got = i;
+    if (mine && m.ballOwnerId !== 'user') { left = i; assert.ok(Math.hypot(m.ball.x - me.pos.x, m.ball.y - me.pos.y) < 1.6); }
+  }
+  assert.ok(got >= 0 && left - got >= 12, `recibe ${got}, suelta ${left}`);
+});
 test('fuera de juego: se pita al adelantado y no en los saques', () => {
   const m = game(9);
   while (m.phase !== 'en-juego') stepMatch(m);

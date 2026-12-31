@@ -93,8 +93,8 @@ test('en liga todos juegan 18 partidos, una vez por jornada', () => {
   }
   for (const league of CATALOG.leagues) {
     const rows = standings(st, league.id);
-    // Tras ascensos cambia la liga de cuatro clubes españoles: se comprueba el resto.
-    if (league.id !== 'laliga' && league.id !== 'segunda') assert.ok(rows.every((r) => r.played === 18), league.id);
+    // Con los ascensos cambian de liga cuatro clubes por país: se comprueba el resto.
+    if (!Object.entries(B.season.promotions).flat().includes(league.id)) assert.ok(rows.every((r) => r.played === 18), league.id);
   }
 });
 

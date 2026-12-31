@@ -1,5 +1,5 @@
 import type { Catalog, Position, RosterSeed } from '../types/index.ts';
-import { HOME_CUPS, HOMES } from './homes.ts';
+import { HOME_CUPS, HOMES, MAJORS } from './homes.ts';
 import { YOUTH } from './youth.ts';
 import { LEAGUES, NATIONS, WORLD_CLUBS } from './clubs.ts';
 import { LOOKS } from './looks.ts';
@@ -21,6 +21,7 @@ export const CATALOG: Catalog = {
   nations: NATIONS,
   youth: YOUTH,
   homes: HOMES,
+  majors: MAJORS,
   world: WORLD_CLUBS,
   rosters: Object.fromEntries(Object.entries(ROSTERS).map(([id, r]) => [id, roster(r)])),
   firstNames: words('Adrián Bruno Carlos Dani Emil Fabio Gael Hugo Iker Jonas Kai Leo Marco Nico Óscar Pablo Quim Rafa Samu Teo Unai Víctor Yago Álex Bastian Cédric Diego Enzo Finn Giulio Henrik Ivo Joel Koen Lars Milan Noah Owen Pietro Ruben Sven Thijs Luca Matteo Jamal Kofi Tariq Amadou Yusuf Ibra Luka Mateo Tomás Joaquín Damián Rayan Elias Theo Max Felix'),

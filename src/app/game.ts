@@ -315,7 +315,7 @@ export class Game {
     const played = performanceOf(this.match, this.state.player.id);
     const me = [...this.match.players, ...this.match.teams.local.replaced].find((p) => p.id === this.match!.userId);
     const diff = (played.score[0] - played.score[1]) * (me?.side === 'local' ? 1 : -1);
-    if (played.minutes > 20) this.state.tune = retune(this.state.tune ?? 0, diff, played.rating);
+    if (played.minutes > 20) this.state.tune = retune(this.state.tune ?? 0, diff, played.rating, played.goals);
     settleMatchday(this.state, { ...played, ...dare, ...(extras.length ? { extras } : {}), ...(winner ? { shootout: winner } : {}) });
     this.match = this.shootout = null;
     this.afterMatch();

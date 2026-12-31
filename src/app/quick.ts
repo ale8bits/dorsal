@@ -3,7 +3,7 @@ import { CATALOG } from '../data/catalog.ts';
 import { teamSheet } from '../engine/career/squads.ts';
 import { clubOf, createCareer } from '../engine/career/world.ts';
 import { createMatch } from '../engine/match/setup.ts';
-import type { CareerState, MatchState } from '../types/index.ts';
+import type { CareerState, Club, MatchState } from '../types/index.ts';
 import { leagueName } from './labels.ts';
 import { clubView } from './views.ts';
 
@@ -14,10 +14,12 @@ export const quickWorld = (seed: number): CareerState => createCareer(CATALOG, {
   name: 'Invitado', nationId: 'es', archetype: 'DC', position: 'DC', jersey: 99, seed, clubId: 'barrio-norte', aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 },
 });
 export function quickOptions(st: CareerState) {
-  const ids = [...new Set(st.clubs.map((c) => c.competitionId))];
+  // Los clubes sueltos de otros países van juntos.
+  const group = (c: Club) => (c.competitionId === 'sudamerica' ? 'mundo' : c.competitionId);
+  const ids = [...new Set(st.clubs.map(group))];
   return ids.map((id) => ({
     name: id === 'seleccion' ? 'Selecciones' : leagueName(id),
-    clubs: st.clubs.filter((c) => c.competitionId === id).sort((a, b) => b.ovr - a.ovr).map(clubView),
+    clubs: st.clubs.filter((c) => group(c) === id).sort((a, b) => b.ovr - a.ovr).map(clubView),
   }));
 }
 export function quickMatch(st: CareerState, q: QuickSetup, seed: number, halfSeconds: number, offside: boolean): MatchState {

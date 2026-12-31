@@ -99,6 +99,9 @@ export interface MatchPlayer {
   actionLock: number;
   /** Segundos hasta poder volver a tocar el balón. */
   touchLock: number;
+  /** Recién recibido: segundos que faltan para tenerla dominada, y lo que pediste mientras tanto. */
+  settle?: number;
+  order?: { command: NonNullable<MatchInput['command']>; move: Vec2 } | null;
   /** Segundos hasta la próxima decisión de la IA con balón. */
   think: number;
   goals: number;
@@ -232,7 +235,7 @@ export interface MatchState {
   /** Saque del que no puede haber fuera de juego; se borra al tocar. */
   restart?: boolean;
   /** Dificultad: cuánto muerde el rival. */
-  bite?: { side: Side; rate: number };
+  bite?: { side: Side; rate: number; gloves?: number };
   /** Balón parado: ya están todos colocados y solo falta el silbato. */
   staged?: boolean;
   /** Partido rápido: jugador elegido a mano y cuánto dura la elección. */

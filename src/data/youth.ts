@@ -30,4 +30,7 @@ export const YOUTH: Record<string, YouthSeed> = {
   dk: y('Ungdomsligaen', 'Ungdomspokalen', 'parque colegio parque poli', 'Havnens BK, Skovby IF, Mølle IF, BK Fyrtårn, Strandby FC, Nørrebakke BK, Egelund IF, Sydhavn Boldklub, Vestervang IF, BK Klitten'),
   tr: y('Mahalle Ligi', 'Mahalle Kupası', 'solar poli solar colegio', 'Yıldız Mahallesi, Çınar Spor, Kale Gençlik, Liman Spor, Yeşiltepe, Çarşı Gücü, Gül Sokak, Köprü Spor, Dere Gençlik, Bahçe Spor'),
   py: y('Liga Barrial', 'Copa Tereré', 'solar solar parque solar', 'Sportivo Lapacho, Tierra Roja FC, 3 de Mayo del Barrio, Atlético Ñandutí, Deportivo Tereré, Unión Ribereña, Sol del Chaco, El Mangal, Guaraní Chico, Libertad del Bajo'),
+  sc: y('Sunday Amateur League', 'Amateur Cup', 'parque parque colegio poli', 'Glenburn Thistle, Harbour Vale, Castle Road FC, Lochside Rovers, Old Bridge Athletic, Heather Park, Shipyard United, Kirkhill Star, Moorland FC, Northgate Juniors'),
+  gr: y('Liga Geitonias', 'Kypello Geitonias', 'solar poli parque poli', 'AO Limani, Asteras Plateias, Doxa Lofou, PAS Elia, Olympiada Gefyra, Niki Akti, Ethnikos Mylos, AE Kastro, Thyella Agora, Apollon Nisi'),
+  sa: y('Liga Al-Hara', 'Copa Al-Hara', 'solar solar poli solar', 'Al-Nakheel, Al-Wahah, Najm Al-Hara, Al-Suq FC, Al-Saqr, Shabab Al-Madinah, Al-Bahr, Al-Qalaa, Al-Rimal, Ittihad Al-Hayy'),
 };

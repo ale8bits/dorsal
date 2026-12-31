@@ -11,7 +11,7 @@ test('valor y cláusula: euros enteros dentro de límites en todo el rango', () 
     for (let age = 15; age <= 41; age++) {
       for (const years of [0, 1, 3, 5]) {
         const v = marketValue({ ovr, potential: 99, age, contractYearsLeft: years, form: -1 });
-        assert.ok(Number.isSafeInteger(v) && v >= value.min && v <= value.max, `${ovr}/${age}: ${v}`);
+        assert.ok(Number.isSafeInteger(v) && v >= (age < 19 ? value.minorMin : value.min) && v <= value.max, `${ovr}/${age}: ${v}`);
         const { min, max } = clauseBounds(v);
         const [low, mid, high] = (['rebajada', 'estandar', 'blindada'] as const).map((p) => releaseClause(v, p));
         assert.ok(low! >= clause.floor && high! <= clause.cap);
@@ -20,6 +20,13 @@ test('valor y cláusula: euros enteros dentro de límites en todo el rango', () 
       }
     }
   }
+});
+
+test('de niño se vale poco; un prodigio que ya rinde, no', () => {
+  const kid = { potential: 88, contractYearsLeft: 3, form: 0 };
+  assert.ok(marketValue({ ...kid, ovr: 54, age: 15 }) < 5_000);
+  assert.ok(marketValue({ ...kid, ovr: 58, age: 16 }) < marketValue({ ...kid, ovr: 58, age: 18 }));
+  assert.ok(marketValue({ ...kid, ovr: 78, age: 16 }) > 5_000_000);
 });
 
 test('el valor sube con el OVR, el contrato y la forma, y baja en el ocaso', () => {

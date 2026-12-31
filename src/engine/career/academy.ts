@@ -98,7 +98,8 @@ export function academyClubs(st: CareerState, near: Club[], age: number, rng: Rn
   const size = new Map<string, number>();
   for (const c of st.clubs) size.set(c.competitionId, (size.get(c.competitionId) ?? 0) + 1);
   const star = st.player.potential >= A.star;
-  const list = near.filter((c) => size.get(c.competitionId) === 10 && c.ovr >= ovr + A.above[0] && (star || c.ovr <= ovr + A.above[1]));
+  // Solo en países con cantera de verdad: a nadie le apetece el filial de un club de una liga menor.
+  const list = near.filter((c) => A.countries.includes(c.identity.country) && size.get(c.competitionId) === 10 && c.ovr >= ovr + A.above[0] && (star || c.ovr <= ovr + A.above[1]));
   const out = new Set<Club>();
   for (let n = rng() < A.second ? 2 : 1; list.length && n > 0; n--) out.add(pick(rng, list));
   return [...out];

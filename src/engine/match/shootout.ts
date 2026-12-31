@@ -1,7 +1,7 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { MatchInput, MatchPlayer, MatchState, Side } from '../../types/index.ts';
 import { dirOf, isKeeper, rival, rnd } from './geometry.ts';
-import { beginPenalty } from './penalty.ts';
+import { beginPenalty, onLine } from './penalty.ts';
 import { stepMatch } from './step.ts';
 
 const P = BALANCE_CONFIG.shootout;
@@ -35,6 +35,12 @@ export function createShootout(played: MatchState): Shootout {
   const s: Shootout = { match: m, cast: m.players, order: { local: order('local'), visitante: order('visitante') }, kicks: { local: [], visitante: [] }, turn: rnd(m) < 0.5 ? 'local' : 'visitante', takerId: '', stage: 'listo', timer: 0, winner: null, humans };
   place(s);
   return s;
+}
+
+/** En la tanda el portero no abandona su línea ni cuando el tiro ya acabó. */
+function guard(s: Shootout): void {
+  const keeper = s.match.players.find((p) => p.id !== s.takerId);
+  if (keeper) onLine(s.match, keeper);
 }
 
 function place(s: Shootout): void {
@@ -72,7 +78,8 @@ export function stepShootout(s: Shootout, input: MatchInput, second: MatchInput 
   const m = s.match;
   s.timer += BALANCE_CONFIG.match.tickDt;
   if (s.stage === 'resultado') {
-    stepMatch(m, { ...input, command: null }, { ...second, command: null });
+    stepMatch(m);
+    guard(s);
     if (s.timer < P.resultSeconds) return;
     s.winner = shootoutWinner(s.kicks);
     if (s.winner) { s.stage = 'fin'; return; }
@@ -88,6 +95,7 @@ export function stepShootout(s: Shootout, input: MatchInput, second: MatchInput 
     return;
   }
   stepMatch(m, input, second);
+  guard(s);
   const goal = m.phase === 'gol';
   const over = goal || m.phase !== 'en-juego' || m.ballOwnerId !== null || m.events.some((e) => e.type === 'parada') || m.ball.vx * dirOf(s.turn) < 0.5 || s.timer > 2.2;
   if (!over) return;

@@ -29,8 +29,20 @@ export function beginPenalty(s: MatchState, taker: MatchPlayer): void {
   else if (dives === 1) s.secondPlayerId = keeper.id;
   // El lamento o la fiesta del tiro anterior no llegan a este.
   for (const p of s.players) { p.mood = null; delete p.save; }
+  onLine(s, keeper);
+  keeper.pos.y = 0;
   taker.pos = { x: s.ball.x - dirOf(taker.side) * P.back, y: s.ball.y };
   taker.facing = dirOf(taker.side) === 1 ? 0 : Math.PI;
+}
+
+/** El portero espera y se lanza sobre su línea: con la palanca elige lado, pero no sale. */
+export function keepLine(s: MatchState): void {
+  const keeper = s.penalty && byId(s, s.penalty.keeperId);
+  if (keeper) onLine(s, keeper);
+}
+export function onLine(s: MatchState, keeper: MatchPlayer): void {
+  keeper.pos.x = -dirOf(keeper.side) * (s.pitch.length / 2 - P.line);
+  keeper.vel.x = 0;
 }
 
 /** Dónde apunta la palanca a lo ancho de la portería, −1 a 1. Suelta, se queda lo último; hacia los lados, al centro. */

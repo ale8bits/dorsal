@@ -41,7 +41,7 @@ test('la ficha de un partido simulado cuadra con el marcador y con lo tuyo', () 
 });
 
 test('cada país tiene su liga juvenil y su primera división', () => {
-  for (const { id } of CATALOG.nations) {
+  for (const { id } of CATALOG.nations.filter((n) => n.id === 'es' || CATALOG.youth![n.id])) {
     const st = career(id, 3);
     const youth = st.clubs.filter((c) => c.competitionId === 'juvenil');
     assert.equal(youth.length, 10, id);

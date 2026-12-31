@@ -124,4 +124,13 @@ export const NATIONS: NationSeed[] = [
   n('cl', 'Chile', 79, '#d52b1e', '#0039a6'), n('pe', 'Perú', 78, '#ffffff', '#d91023'), n('us', 'Estados Unidos', 80, '#ffffff', '#1f2f6b'),
   n('hr', 'Croacia', 86, '#d8202c', '#ffffff'), n('be', 'Bélgica', 86, '#c8102e', '#1b1b1b'), n('ch', 'Suiza', 84, '#d52b1e', '#ffffff'),
   n('dk', 'Dinamarca', 84, '#c60c30', '#ffffff'), n('tr', 'Turquía', 84, '#e30a17', '#ffffff'), n('py', 'Paraguay', 81, '#d52b1e', '#0038a8'),
+  n('no', 'Noruega', 85, '#ba0c2f', '#00205b'), n('se', 'Suecia', 83, '#fecc02', '#006aa7'), n('at', 'Austria', 83, '#d8202c', '#ffffff'),
+  n('pl', 'Polonia', 81, '#ffffff', '#dc143c'), n('rs', 'Serbia', 82, '#c6363c', '#0c4076'), n('ua', 'Ucrania', 82, '#ffd500', '#005bbb'),
+  n('sc', 'Escocia', 81, '#0b2a5b', '#ffffff'), n('gr', 'Grecia', 82, '#ffffff', '#0d5eaf'), n('hu', 'Hungría', 80, '#c8102e', '#477050'),
+  n('cz', 'Chequia', 80, '#d7141a', '#11457e'), n('ro', 'Rumanía', 79, '#fcd116', '#002b7f'), n('wl', 'Gales', 79, '#c8102e', '#00ab39'),
+  n('ma', 'Marruecos', 86, '#c1272d', '#006233'), n('sn', 'Senegal', 85, '#ffffff', '#00853f'), n('ng', 'Nigeria', 83, '#008751', '#ffffff'),
+  n('ci', 'Costa de Marfil', 83, '#f77f00', '#009e60'), n('eg', 'Egipto', 82, '#ce1126', '#ffffff'), n('dz', 'Argelia', 82, '#ffffff', '#006233'),
+  n('cm', 'Camerún', 81, '#007a5e', '#ce1126'), n('gh', 'Ghana', 80, '#ffffff', '#fcd116'),
+  n('jp', 'Japón', 84, '#0b1f6b', '#ffffff'), n('kr', 'Corea del Sur', 82, '#cd2e3a', '#0f64cd'), n('ir', 'Irán', 79, '#ffffff', '#da0000'),
+  n('au', 'Australia', 79, '#ffcd00', '#00843d'), n('sa', 'Arabia Saudita', 77, '#006c35', '#ffffff'),
 ];

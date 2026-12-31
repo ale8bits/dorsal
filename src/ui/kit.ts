@@ -2,12 +2,15 @@ import type { Celebration } from '../types/index.ts';
 import { kitOf, type ClubView } from '../app/views.ts';
 
 /** Todo texto que venga de una partida importada pasa por aquí. */
+import { badge } from './badge.ts';
 export const esc = (v: unknown): string => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const color = (v: string): string => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : '#888888');
 
 /** Escudo genérico con los colores e iniciales del club. */
 export function crest(c: ClubView, size = 40): string {
   const id = `c${c.id.replace(/[^a-z0-9]/gi, '')}${size}`;
+  const own = c.alias ? null : badge(c.id, id);
+  if (own) return `<svg class="crest" width="${size}" height="${size * 1.16}" viewBox="0 0 50 58" role="img" aria-label="${esc(c.name)}">${own}</svg>`;
   const [a, b] = [color(c.primary), color(c.secondary)];
   const art = c.pattern === 'rayas' ? [8, 22, 36].map((x) => `<rect x="${x}" width="7" height="60" fill="${b}"/>`).join('')
     : c.pattern === 'franja' ? `<rect x="18" width="14" height="60" fill="${b}"/>` : c.pattern === 'mitades' ? `<rect x="25" width="25" height="60" fill="${b}"/>` : `<path d="M0 0H50V13H0Z" fill="${b}"/>`;

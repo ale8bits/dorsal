@@ -46,7 +46,7 @@ test('cada curso termina con una gala completa, estés nominado o no', () => {
 });
 
 test('los premios coinciden con lo que decidió el curso y cambian de manos', () => {
-  const st = play(3);
+  const st = play(4); // con la 3 el Betis baja y no opta a premios
   const winner = (id: string, o: Partial<GalaInput>) => holdGala(st, input(o)).awards.find((a) => a.id === id)!.nominees[0]!;
   assert.ok(winner('balon-de-oro', { golden: true }).me);
   assert.ok(!winner('balon-de-oro', { score: 99 }).me, 'sin el premio del curso no lo ganas');

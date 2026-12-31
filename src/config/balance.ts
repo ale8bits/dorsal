@@ -81,7 +81,7 @@ export const BALANCE_CONFIG = {
   },
 
   /** Copa Libertadores: puestos por liga jugada, invitados por país y tamaño. */
-  libertadores: { countries: ['AR', 'BR', 'CL', 'CO', 'EC', 'PE', 'PY', 'UY', 'VE'] as string[], places: 4, perCountry: 2, size: 16, surprise: 6 },
+  libertadores: { countries: ['AR', 'BR', 'CL', 'CO', 'EC', 'PE', 'PY', 'UY', 'VE'] as string[], places: 3, perCountry: 2, size: 16, surprise: 6 },
 
   energy: {
     matchCost: 34, trainingCost: 10, weeklyRecovery: 26, restBonus: 16,
@@ -96,13 +96,13 @@ export const BALANCE_CONFIG = {
   },
 
   season: {
-    leagueRounds: 18, clubsPerLeague: 10, squadSize: 20, promoted: 2, /** Segunda división → primera. */ promotions: { segunda: 'laliga', 'liga-en': 'premier', 'liga-de': 'bundesliga', 'liga-it': 'seriea' } as Record<string, string>,
+    leagueRounds: 18, clubsPerLeague: 10, squadSize: 20, promoted: 2, /** Segunda división → primera. */ promotions: { segunda: 'laliga', 'liga-en': 'premier', 'liga-de': 'bundesliga', 'liga-it': 'seriea', 'liga-fr2': 'liga-fr', 'liga-br2': 'liga-br', 'liga-ar2': 'liga-ar' } as Record<string, string>,
     /** Orden de la temporada: L liga, C copa (8 equipos), E Europa: Champions (16), Europa League y Conference (8, desde cuartos), I ventana de invierno. */
     calendar: ['L', 'L', 'L', 'C', 'L', 'L', 'L', 'E', 'L', 'L', 'L', 'I', 'L', 'L', 'C', 'L', 'E', 'L', 'L', 'L', 'E', 'L', 'L', 'L', 'C', 'E'],
-    europeanPlaces: { laliga: 4, premier: 4, seriea: 3, bundesliga: 3, eredivisie: 2 } as Record<string, number>,
+    europeanPlaces: { laliga: 3, premier: 4, seriea: 3, bundesliga: 2, eredivisie: 1, 'liga-fr': 2, 'liga-pt': 1 } as Record<string, number>,
     /** Puestos siguientes, en orden: cada torneo suma ocho. */
-    uelPlaces: { laliga: 2, premier: 2, seriea: 2, bundesliga: 1, eredivisie: 1 } as Record<string, number>,
-    ueclPlaces: { laliga: 1, premier: 1, seriea: 2, bundesliga: 2, eredivisie: 2 } as Record<string, number>,
+    uelPlaces: { laliga: 2, premier: 1, seriea: 1, bundesliga: 1, eredivisie: 1, 'liga-fr': 1, 'liga-pt': 1 } as Record<string, number>,
+    ueclPlaces: { laliga: 1, premier: 1, seriea: 1, bundesliga: 1, eredivisie: 1, 'liga-fr': 1, 'liga-pt': 1, 'liga-tr': 1 } as Record<string, number>,
     /** Goles esperados de un partido igualado y peso de la diferencia de OVR. */
     sim: { homeGoals: 1.5, awayGoals: 1.25, perOvr: 0.055 },
     goalShare: { DC: 0.34, EXT: 0.22, MC: 0.13, MCD: 0.05, DFC: 0.04, POR: 0 } as Record<string, number>,
@@ -138,7 +138,7 @@ export const BALANCE_CONFIG = {
   scouting: { talent: 87, prodigy: 92, continent: { ovr: 69, reputation: 25 }, world: { ovr: 74, reputation: 45 }, giant: 84, giantChance: 0.5 },
   market: {
     /** valor = base · e^(growth·(OVR − pivotOvr)) · edad · contrato · forma · proyección */
-    value: { base: 750_000, pivotOvr: 68, growth: 0.185, min: 25_000, max: 260_000_000 },
+    value: { base: 750_000, pivotOvr: 68, growth: 0.185, min: 25_000, /** Un chaval sin debutar no vale dinero de verdad: qué parte queda por edad, y entre qué niveles empieza a contar lo que ya juega. */ minor: { 14: 0.02, 15: 0.03, 16: 0.12, 17: 0.4, 19: 1 } as Curve, minorOvr: [60, 74], minorMin: 500, max: 260_000_000 },
     ageFactor: { 15: 1.1, 18: 1.35, 22: 1.4, 25: 1.3, 28: 1.0, 30: 0.72, 33: 0.36, 36: 0.14, 41: 0.05 } as Curve,
     contractYearsFactor: { 0: 0.3, 1: 0.65, 2: 0.88, 3: 1, 5: 1.12 } as Curve,
     formSwing: 0.15,
@@ -208,7 +208,7 @@ export const BALANCE_CONFIG = {
       tiredSpeed: 0.8, controlRadius: 1.0, headHeight: 2.35, footHeight: 1.05,
       energyPerSecond: 0.2, energySprintPerSecond: 0.55,
     },
-    tackle: { /** Rival casi parado (m/s): cuánto más fácil es quitársela y qué parte de las faltas queda. */ still: { speed: 1.2, bonus: 0.15, foul: 0.18 }, /** Barrida: segundos entre deslizarse y levantarse, y con qué frecuencia el barrido cae y se lesiona en una limpia. */ slideTime: 1.05, slideFall: 0.5, slideHurt: 0.1, range: 1.6, slideRange: 2.4, base: 0.52, skillScale: 130, shieldBonus: 0.24, foul: 0.16, slideFoul: 0.33, yellowOnFoul: 0.2, slideYellow: 0.42, redOnFoul: 0.012, retry: 0.95, aiRate: 2.2, lunge: 2.8, pressRate: 2.8 },
+    tackle: { /** Rival casi parado (m/s): cuánto más fácil es quitársela y qué parte de las faltas queda. */ still: { speed: 1.2, bonus: 0.15, foul: 0.18 }, /** Barrida: segundos entre deslizarse y levantarse, y con qué frecuencia el barrido cae y se lesiona en una limpia. */ slideTime: 1.05, slideFall: 0.5, slideHurt: 0.1, range: 1.6, slideRange: 2.4, base: 0.52, skillScale: 130, shieldBonus: 0.24, foul: 0.16, slideFoul: 0.33, /** A quien juega se le pita más que a la máquina: de pie y en barrida. */ mine: [1.3, 1.5], yellowOnFoul: 0.2, slideYellow: 0.42, redOnFoul: 0.012, retry: 0.95, aiRate: 2.2, lunge: 2.8, pressRate: 2.8 },
     /** Regate del usuario: `floorChance` = el rival acaba en el suelo. */
     dribble: { range: 2.6, base: 0.62, skillScale: 110, burst: 1.18, longTouch: 2.5, energy: 3, cooldown: 0.9, floorChance: 0.3 },
     goalSeconds: 3.6,
@@ -217,14 +217,14 @@ export const BALANCE_CONFIG = {
     /** Margen a favor del atacante, en metros, y cuánto evita la IA a un compañero adelantado. */
     offside: { margin: 0.35, passPenalty: 0.9 },
     /** Penaltis: segundos para tirar, carrerilla, lo que tarda la máquina, cuánto tira al centro, margen con el palo, lo que hace cada botón (ritmo y altura según la barra) y cuánto para quien adivina el lado. */
-    penalty: { seconds: 10, back: 2.8, run: 0.55, reveal: 1.8, wait: [1.6, 2.8], middle: 0.16, post: 0.95, styles: { fuerte: { pace: [0, 1], height: [0.25, 1.75], save: 0 }, raso: { pace: [0.15, 0.5], height: [0.12, 0.15], save: 0.06 }, picado: { pace: [0.02, 0.22], height: [1.2, 1.1], save: 0.2 } }, save: { base: 0.78, gap: 0.5, keeper: 0.006, taker: 0.004, power: 0.5 } },
+    penalty: { seconds: 10, back: 2.8, run: 0.55, reveal: 1.8, wait: [1.6, 2.8], middle: 0.16, post: 0.95, styles: { fuerte: { pace: [0, 1], height: [0.25, 1.75], save: 0 }, raso: { pace: [0.15, 0.5], height: [0.12, 0.15], save: 0.06 }, picado: { pace: [0.02, 0.22], height: [1.2, 1.1], save: 0.2 } }, /** Metros de la línea a los que espera el portero. */ line: 0.45, save: { base: 0.78, gap: 0.5, keeper: 0.006, taker: 0.004, power: 0.5 } },
     /** Balón parado: se ve la jugada, funde a negro, todos se colocan y se abre de nuevo. Segundos. */
     setPiece: { linger: { banda: 0.3, puerta: 0.5, corner: 0.6, falta: 0.8, penalti: 1 }, fadeOut: 0.28, black: 0.12, fadeIn: 0.45, /** Ya visible, el balón en primer plano antes de poder jugarlo. */ hold: 0.45 },
     /** Tu córner: dónde empieza la mira, m/s a los que se mueve, hasta dónde llega, segundos para sacar y efecto del de rosca. */
     /** Área grande con un paso de margen: hasta dónde llega desde la línea y a cada lado. */
     box: { depth: 17.2, half: 20.9 },
     /** Cabezazo con el botón: segundos que vale la orden, m más arriba y más lejos que llegas, desde dónde va a puerta y cuánto le cuesta al portero. */
-    heading: { seconds: 1.8, jump: 0.5, reach: 0.5, range: 24, /** Y de primeras, con el pie. */ foot: 34, keeper: 0.1 },
+    heading: { seconds: 1.8, jump: 0.5, reach: 0.5, range: 24, /** Metros a los que de verdad se toca: con el pie y con el cuerpo en el aire. */ touch: [1.15, 1.5], /** Y de primeras, con el pie. */ foot: 34, keeper: 0.1 },
     corner: { start: 9, speed: 17, reach: 34, seconds: 9, curl: 0.5 },
     /** Ayuda para recibir: cuánto corrige tu carrera hacia el balón (1 = va solo) y a qué distancia; a quien va el pase, llega más lejos (`reach`, m), gana el balón dividido (`priority`) y controla mejor. `auto`: segundos en que va solo. `stray`: lo mismo para cualquier compañero cuando el pase ya no va a su destino. `handover`: segundos de ventaja para que otro compañero se quede el pase. `rivalReach`: alcance de quien corta el pase de una persona. */
     assist: { clumsy: 0.24, receiver: 0.75, auto: 0.9, loose: 0.3, looseRange: 6, reach: 1.6, stray: 0.9, priority: 0.8, rivalReach: 0.75, control: 0.12, handover: 0.3 },
@@ -241,9 +241,9 @@ export const BALANCE_CONFIG = {
     /** Tus compañeros en la carrera: más ganas de tirar, desde qué ocasión dejan de buscarte, puntería (menos es mejor) y lo que le cuesta al portero. */
     mates: { shoot: 0.16, selfish: 4.5, aim: 0.85, keeper: 0.07 },
     user: { base: 0.1, trust: 0.36, call: 0.85, coverFrom: 14, coverShare: 0.45 },
-    shot: { minSpeed: 15, speedRange: 20, baseError: 0.6, distanceError: 0.12, pressureError: 0.8, /** A una persona se le ayuda: puntería, tramo de la barra que sale mejor y lo que le cuesta al portero. */ human: { aim: 0.6, sweet: [0.45, 0.88], sweetAim: 0.7, keeper: 0.12, range: 55, /** Un tiro lento o lejano se ve venir: desde qué vuelo, cuánto por segundo y tope. */ seen: [0.75, 0.24, 0.32] }, /** Lo atento que está el portero a los tiros que no son de una persona. */ alert: 0.19, /** Altura: cuánto del error va hacia arriba, lo que queda de lo que se pasa del larguero (a 50 y a 99 de remate) y desde dónde un buen tirador sorprende al portero. */ lift: 0.42, over: [0.75, 0.3], far: { from: 18, skill: 72, keeper: 0.2 } },
+    shot: { minSpeed: 15, speedRange: 20, baseError: 0.6, distanceError: 0.12, pressureError: 0.8, /** A una persona se le ayuda: puntería, tramo de la barra que sale mejor y lo que le cuesta al portero. */ human: { aim: 0.6, sweet: [0.45, 0.88], sweetAim: 0.7, keeper: 0.03, range: 55, /** Un tiro lento o lejano se ve venir: desde qué vuelo, cuánto por segundo y tope. */ seen: [0.75, 0.24, 0.32] }, /** Lo atento que está el portero a los tiros que no son de una persona. */ alert: 0.19, /** Altura: cuánto del error va hacia arriba, lo que queda de lo que se pasa del larguero (a 50 y a 99 de remate) y desde dónde un buen tirador sorprende al portero. */ lift: 0.42, over: [0.75, 0.3], far: { from: 18, skill: 72, keeper: 0.2 } },
     /** Control de un pase tuyo o para ti: probabilidad de que se escape (torpeza, m/s de más, tope) y a qué velocidad; alturas para bajarla con el pie o con el pecho. */
-    receive: { clumsy: 0.1, fast: 20, perSpeed: 0.008, most: 0.12, loose: 4.5, lift: 0.35, chest: 1.35 },
+    receive: { /** Lo que tarda una persona en dominarla antes de poder jugarla (técnica 50 y 99), y metros a los que ya está en el pie. */ settle: [0.34, 0.2], foot: 1.8, clumsy: 0.1, fast: 20, perSpeed: 0.008, most: 0.12, loose: 4.5, lift: 0.35, chest: 1.35 },
     /** Riñas: desde qué minuto pesa un marcador apretado, cuánto suma empatados o a un gol, lo que trae de serie un derbi y cada falta de más, y tope. Después, las tarjetas. */
     brawl: { late: 75, tied: 0.4, close: 0.25, spicy: 0.08, fouls: 1, perFoul: 0.035, most: 0.55, red: 0.22, redBack: 0.08, yellowBy: 0.9, yellowOn: 0.7, yellowOther: 0.25, energy: 4 },
     /** Botones según a dónde apuntas: distancias (m) para tirar rasa, picarla y dejar de ver tiro claro con la A; margen de los postes y cono de un compañero (radianes). */
@@ -324,7 +324,7 @@ export const BALANCE_CONFIG = {
     ],
   },
   /** Puntos que se suman a cada atributo del rival. `auto` los mueve según cómo te va. */
-  difficulty: { levels: { facil: -11, normal: 0, dificil: 6, leyenda: 11 }, bitePerPoint: 0.035, perGoal: 0.7, perRating: 0.9, maxTune: 12 },
+  difficulty: { levels: { facil: -7, normal: 5, dificil: 10, leyenda: 15 }, /** De dónde parte «Se adapta», y cuánto sube por cada gol tuyo por encima de `usual`. */ start: 6, usual: 1, perOwn: 1.6, bitePerPoint: 0.035, /** Lo que le cuesta de más, o de menos, al portero tu tiro por cada punto. */ keeperPerPoint: 0.011, perGoal: 0.7, perRating: 0.9, maxTune: 13 },
   /** Identidad de cada equipo: corrige su mentalidad. `through` y `long` pesan en a quién pasa; `carry`, en conducir. */
   styles: {
     presion: { line: 0.12, risk: 0.05, pressers: 1, through: 0, long: 0, carry: 0 },
@@ -350,7 +350,7 @@ export const BALANCE_CONFIG = {
   /** Selección: `standing` 0–100 es lo que te has ganado con ella. */
   national: { standing: 45, standingPerOvr: 12, perRating: 7, qualifyingAfter: [3, 6, 10, 14, 19] as number[],
     /** Juegan la Eurocopa; el resto, la Copa América. */
-    europe: ['es', 'fr', 'en', 'pt', 'de', 'nl', 'it', 'hr', 'be', 'ch', 'dk', 'tr'] as string[] },
+    europe: ['es', 'fr', 'en', 'pt', 'de', 'nl', 'it', 'hr', 'be', 'ch', 'dk', 'tr', 'no', 'se', 'at', 'pl', 'rs', 'ua', 'sc', 'gr', 'hu', 'cz', 'ro', 'wl'] as string[], america: ['ar', 'br', 'co', 'uy', 'mx', 'do', 'ec', 've', 'cl', 'pe', 'us', 'py'] as string[] },
   shootout: { rounds: 5, resultSeconds: 1.6 },
   /** Jugadas especiales: qué atributo piden y cuánto cambian el partido. */
   skills: {
@@ -359,7 +359,7 @@ export const BALANCE_CONFIG = {
       ruleta: { key: 'dribbling', min: 58 }, elastica: { key: 'dribbling', min: 74 }, rosca: { key: 'finishing', min: 60 }, vaselina: { key: 'finishing', min: 70 }, misil: { key: 'finishing', min: 66 },
       cabezazo: { key: 'strength', min: 58 }, rabona: { key: 'passing', min: 60 }, 'pase-magico': { key: 'vision', min: 64 }, robo: { key: 'tackling', min: 55 }, lanzador: { key: 'setPieces', min: 55 }, pulmon: { key: 'stamina', min: 62 }, muralla: { key: 'goalkeeping', min: 58 },
     } satisfies Record<SkillId, SkillRule>,
-    fx: { ruleta: 0.14, ruletaImmune: 0.45, elasticaFloor: 0.3, rosca: 0.6, roscaKeeper: 0.09, roscaCurl: 0.4, misil: 1.13, cabezazo: 18, pass: 0.45, robo: 0.12, roboFoul: 0.6, lanzador: 0.5, pulmon: 0.67, muralla: 0.07, sim: 0.06 },
+    fx: { ruleta: 0.14, ruletaImmune: 0.45, elasticaFloor: 0.3, rosca: 0.6, roscaKeeper: 0.09, roscaCurl: 0.4, misil: 1.13, vaselina: 0.2, cabezazo: 18, pass: 0.45, robo: 0.12, roboFoul: 0.6, lanzador: 0.5, pulmon: 0.67, muralla: 0.07, sim: 0.06 },
   },
   /** Vida fuera del campo. El personal cobra `share` del sueldo, con un mínimo. */
   life: {

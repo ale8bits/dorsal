@@ -150,11 +150,11 @@ export function shoot(s: MatchState, p: MatchPlayer, power: number, aimY?: numbe
   const penalty = s.forcedKick === 'tiro' && d < 12.5 && Math.abs(from.y) < 1;
   const c = M.shot;
   const sigma = (c.baseError + d * c.distanceError * (1.45 - skill / 100) + pressure * c.pressureError * (1.2 - skill / 100))
-    * (0.75 + power * 0.45) * (p.energy < 30 ? 1.25 : 1) * (placed ? FX.rosca : 1) * (dead ? FX.lanzador : 1) * (chip ? (has(s, p, 'vaselina') ? 0.6 : 0.9) : 1) * (penalty ? 0.6 : 1) * (air?.error ?? 1)
+    * (0.75 + power * 0.45) * (p.energy < 30 ? 1.25 : 1) * (placed ? FX.rosca : 1) * (dead ? FX.lanzador : 1) * (chip ? (has(s, p, 'vaselina') ? 0.45 : 0.9) : 1) * (penalty ? 0.6 : 1) * (air?.error ?? 1)
     * (human ? H.aim * (power >= H.sweet[0]! && power <= H.sweet[1]! ? H.sweetAim : 1) : isMate(s, p) ? M.mates.aim : 1);
   const ty = clamp(y, -corner, corner) + bell(s) * sigma * 0.75;
   if (placed && !curl) curl = Math.sign(ty - from.y || 1) * Math.sign(goal.x) * FX.roscaCurl;
-  const rise = height !== undefined ? height + bell(s) * sigma * 0.3 : (lob ? 1 : 0.35) + (lob ? 0.5 + power * 0.4 : power) + bell(s) * sigma * (lob || !human ? 0.55 : c.lift);
+  const rise = height !== undefined ? height + bell(s) * sigma * 0.3 : (lob ? 1 : chip ? 0.35 + FX.vaselina : 0.35) + (lob ? 0.5 + power * 0.4 : power) + bell(s) * sigma * (lob || !human ? 0.55 : c.lift);
   // Lo que se va por encima del larguero se recorta: cuanto mejor pega, más la baja.
   const top = s.pitch.goalHeight - 0.25;
   const tz = Math.max(0.1, lob || rise < top ? rise : top + (rise - top) * (human ? bySkill(c.over, skill) : 1 - (1 - bySkill(c.over, skill)) * 0.15));

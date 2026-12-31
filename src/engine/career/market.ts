@@ -27,7 +27,11 @@ export function marketValue(input: ValuationInput): Euros {
     * sampleCurve(market.contractYearsFactor, input.contractYearsLeft)
     * (1 + clamp(input.form, -1, 1) * market.formSwing)
     * upside;
-  return roundMoney(clamp(raw, value.min, value.max));
+  // De niño se paga la promesa, no al jugador: solo un prodigio que ya rinde vale como un adulto.
+  const proven = clamp((input.ovr - value.minorOvr[0]!) / (value.minorOvr[1]! - value.minorOvr[0]!), 0, 1);
+  const known = sampleCurve(value.minor, input.age);
+  const grown = known + (1 - known) * proven;
+  return roundMoney(clamp(raw * grown, grown < 1 ? value.minorMin : value.min, value.max));
 }
 
 export function clauseBounds(playerValue: Euros): { min: Euros; max: Euros } {

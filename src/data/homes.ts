@@ -6,7 +6,7 @@ const slug = (name: string): string => name.normalize('NFD').replace(/[^A-Za-z0-
 
 /** Cada club: `Nombre SIG color segundo dibujo nivel`. Con `=id`, es uno de los del Mundial de Clubes. Las plantillas de aquí son inventadas. */
 function home(nation: string, land: string, name: string, tier: LeagueSeed['tier'], rows: string): [string, LeagueSeed] {
-  const country = nation.toUpperCase();
+  const country = nation.slice(0, 2).toUpperCase();
   const clubs = rows.split(', ').map((row, i): ClubSeed => {
     const words = row.split(' ');
     const [short, a, b, pattern, ovr] = words.splice(-5) as [string, string, string, string, string];
@@ -20,7 +20,8 @@ function home(nation: string, land: string, name: string, tier: LeagueSeed['tier
   return [nation, { id: `liga-${nation}`, name, tier, country, clubs }];
 }
 
-/** La liga profesional de los países que no tenían, y la segunda división de Inglaterra, Alemania e Italia. En cada partida solo entra la tuya. */
+/** Ligas fuera de las cinco de serie. Las de `MAJORS` y sus segundas entran en todas las partidas; las demás, solo si naciste allí. */
+export const MAJORS = ['fr', 'pt', 'ar', 'br', 'mx', 'us', 'tr', 'sa', 'sc', 'gr', 'en', 'de', 'it', 'fr2', 'br2', 'ar2'] as const;
 export const HOMES: Record<string, LeagueSeed> = Object.fromEntries([
   home('ar', 'Argentina', 'Liga Profesional Argentina', 3, '=river River Plate RIV ffffff e2001a f 80, =boca Boca Juniors BOC 103f79 fcd116 f 79, Racing Club RAC 75aadb ffffff r 78, Independiente IND d8202c ffffff l 75, San Lorenzo SLO 1f3f94 c8102e r 74, Estudiantes de La Plata EST d8202c ffffff r 76, Vélez Sarsfield VEL ffffff 1f3f94 f 75, Rosario Central CEN 1f3f94 ffd400 r 74, Newell’s Old Boys NOB c8102e 111111 m 72, Platense PLA ffffff 5a3a22 f 71'),
   home('br', 'Brasil', 'Brasileirão', 3, '=flamengo Flamengo FLA c8102e 111111 f 82, =palmeiras Palmeiras PAL 006437 ffffff l 82, São Paulo SAO ffffff d8202c f 78, Corinthians COR ffffff 111111 l 78, Santos SAN ffffff 111111 r 76, Fluminense FLU 7a1f3d 00613c r 77, Botafogo BOT 111111 ffffff r 78, Grêmio GRE 0d80bf 111111 r 76, Internacional INT d8202c ffffff l 76, Vitória VIT d8202c 111111 f 72'),
@@ -44,10 +45,16 @@ export const HOMES: Record<string, LeagueSeed> = Object.fromEntries([
   home('en', 'Inglaterra', 'EFL Championship', 4, 'Leicester City LEI 0053a0 ffffff l 77, Southampton SOU d8202c ffffff r 76, Norwich City NOR fff200 00a650 l 73, West Bromwich Albion WBA 122f67 ffffff r 73, Middlesbrough MID d8202c ffffff l 73, Stoke City STK d8202c ffffff r 71, Watford WAT fbee23 111111 l 71, Queens Park Rangers QPR 1d5ba4 ffffff f 70, Preston North End PNE ffffff 0b2a5b l 69, Millwall MLW 0b2a5b ffffff l 70'),
   home('de', 'Alemania', '2. Bundesliga', 4, 'Schalke 04 S04 004d9d ffffff l 74, Hertha BSC BSC 005ca9 ffffff r 73, Hannover 96 H96 a5122a 111111 l 72, Fortuna Düsseldorf F95 d8202c ffffff l 72, 1. FC Nürnberg FCN 8b1a2b 111111 l 71, 1. FC Kaiserslautern FCK c8102e ffffff l 72, Karlsruher SC KSC 1f4fa1 ffffff l 70, SC Paderborn SCP 1f4fa1 111111 l 71, Darmstadt 98 D98 1f4fa1 ffffff f 71, SpVgg Greuther Fürth SGF ffffff 007a3d r 68'),
   home('it', 'Italia', 'Serie B', 4, 'Palermo PAL f29ac0 111111 l 74, Sampdoria SAM 1f4fa1 d8202c f 71, Venezia VEN 111111 ff6a13 l 74, Empoli EMP 1f4fa1 ffffff l 72, Bari BAR ffffff d8202c l 69, Spezia SPE ffffff 111111 l 70, Frosinone FRO ffd400 1f3f94 l 71, Catanzaro CTZ d8202c ffd400 l 69, Modena MOD ffd400 1f3f94 l 69, Reggiana REG 80000a ffffff l 67'),
+  home('fr2', 'Francia', 'Ligue 2', 4, 'AS Saint-Étienne STE 007a3d ffffff l 75, Stade de Reims REI d8202c ffffff l 75, Montpellier HSC MHS 0b2a5b ff6a13 l 74, ES Troyes AC TRY 1f4fa1 ffffff l 72, En Avant Guingamp EAG d8202c 111111 l 71, SC Bastia SCB 1f4fa1 ffffff l 69, Amiens SC AMI ffffff 111111 l 69, USL Dunkerque DUN 1f4fa1 ffffff l 70, Grenoble Foot 38 GRE 1f4fa1 ffffff f 68, Rodez AF ROD 80000a ffd400 r 68'),
+  home('br2', 'Brasil', 'Brasileirão Série B', 4, 'Fortaleza FOR 1f3f94 d8202c r 73, Sport Recife SPT d8202c 111111 r 71, Ceará CEA 111111 ffffff r 72, Juventude JUV 007a3d ffffff r 71, Goiás GOI 007a3d ffffff l 70, América Mineiro AMG 007a3d 111111 r 70, Cuiabá CUI ffd400 007a3d l 69, Avaí AVA 1f4fa1 ffffff r 68, Vila Nova VIL d8202c ffffff l 68, Ponte Preta PON ffffff 111111 f 67'),
+  home('ar2', 'Argentina', 'Primera Nacional', 4, 'Colón de Santa Fe COL d8202c 111111 m 69, Quilmes QUI ffffff 1f3f94 l 67, San Martín de Tucumán SMT d8202c ffffff r 68, Ferro Carril Oeste FCO 007a3d ffffff l 67, Chacarita Juniors CHA 111111 d8202c r 66, Atlanta ATA 1f3f94 ffd400 r 66, Nueva Chicago NCH 007a3d 111111 r 65, All Boys ALL ffffff 111111 l 65, Almirante Brown ALB ffd400 111111 r 65, Temperley TEM 7ab8e6 ffffff l 65'),
+  home('sa', 'Arabia', 'Saudi Pro League', 3, '=alhilal Al-Hilal HIL 0a4ea2 ffffff l 84, Al-Nassr NAS ffe600 1f3f94 l 83, Al-Ittihad ITT ffd400 111111 r 81, Al-Ahli de Yeda AHJ 007a3d ffffff l 82, Al-Qadsiah QAD d8202c ffd400 l 79, Al-Shabab SHB ffffff 111111 l 74, Al-Ettifaq ETT 007a3d d8202c l 74, Al-Taawoun TAA ffd400 1f3f94 l 74, Al-Fateh FTH 1f4fa1 007a3d l 71, Al-Khaleej KHJ ffd400 007a3d l 71'),
+  home('sc', 'Escocia', 'Scottish Premiership', 4, 'Celtic CEL 00843d ffffff f 79, Rangers RAN 1b458f ffffff l 78, Hearts HEA 7a1f3d ffffff l 73, Aberdeen ABE d8202c ffffff l 71, Hibernian HIB 007a3d ffffff l 72, Dundee United DUN ff6a13 111111 l 69, Motherwell MOT ffb400 7a1f3d f 69, Kilmarnock KIL 1f4fa1 ffffff r 67, St Mirren SMI ffffff 111111 r 67, Dundee FC DFC 0b2a5b ffffff l 67'),
+  home('gr', 'Grecia', 'Super League Grecia', 3, 'Olympiacos OLY d8202c ffffff r 80, PAOK PAO ffffff 111111 r 78, AEK Atenas AEK ffd400 111111 l 78, Panathinaikos PAN 007a3d ffffff l 78, Aris de Salónica ARI ffd400 111111 l 72, OFI Creta OFI ffffff 111111 l 69, Atromitos ATR 1f4fa1 ffffff l 68, Asteras Trípolis AST ffd400 1f4fa1 l 68, Volos NFC VOL d8202c 1f4fa1 l 67, Panetolikos PNT ffd400 1f4fa1 r 67'),
 ]);
 
 /** Copa de cada uno de esos países. */
 export const HOME_CUPS: Record<string, string> = {
-  AR: 'Copa Argentina', BR: 'Copa do Brasil', FR: 'Coupe de France', PT: 'Taça de Portugal', CO: 'Copa Colombia', UY: 'Copa AUF Uruguay', MX: 'Copa MX', DO: 'Copa Dominicana', EC: 'Copa Ecuador', VE: 'Copa Venezuela',
+  SA: 'Copa del Rey de Campeones', SC: 'Scottish Cup', GR: 'Copa de Grecia',  AR: 'Copa Argentina', BR: 'Copa do Brasil', FR: 'Coupe de France', PT: 'Taça de Portugal', CO: 'Copa Colombia', UY: 'Copa AUF Uruguay', MX: 'Copa MX', DO: 'Copa Dominicana', EC: 'Copa Ecuador', VE: 'Copa Venezuela',
   CL: 'Copa Chile', PE: 'Copa Bicentenario', US: 'U.S. Open Cup', HR: 'Copa de Croacia', BE: 'Copa de Bélgica', CH: 'Copa de Suiza', DK: 'Copa de Dinamarca', TR: 'Copa de Turquía', PY: 'Copa Paraguay',
 };

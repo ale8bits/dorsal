@@ -55,7 +55,7 @@ export function euros(value: number): string {
 }
 
 export function roundName(st: CareerState, competitionId: string, round: number): string {
-  if (competitionId === 'mundial' || competitionId === 'continental') return ['Grupo · 1.ª fecha', 'Grupo · 2.ª fecha', 'Grupo · 3.ª fecha', 'Semifinal', 'Final'][round - 1] ?? '';
+  if (competitionId === 'mundial' || competitionId === 'continental') return ['Grupo · 1.ª fecha', 'Grupo · 2.ª fecha', 'Grupo · 3.ª fecha', ...(st.season.slots.some((s) => s.kind === 'N' && s.round === 6) ? ['Cuartos'] : []), 'Semifinal', 'Final'][round - 1] ?? '';
   if (competitionId === 'copa') return ['Cuartos', 'Semifinal', 'Final'][round - 1] ?? '';
   if (competitionId === 'clubes') return ['Grupo · 1.ª fecha', 'Grupo · 2.ª fecha', 'Grupo · 3.ª fecha', 'Cuartos', 'Semifinal', 'Final'][round - 1] ?? '';
   if (CONTINENTAL.includes(competitionId)) return ['Octavos', 'Cuartos', 'Semifinal', 'Final'][round - 1] ?? '';

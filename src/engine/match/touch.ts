@@ -2,7 +2,7 @@ import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { MatchPlayer, MatchState } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { bell, bySkill, byId, dirOf, dist, goalOf, has, isKeeper, nearestRival, rnd, emote, saveKind } from './geometry.ts';
-import { isHuman } from './duel.ts';
+import { isControlled, isHuman } from './duel.ts';
 import { minuteOf, pass, shoot } from './kicks.ts';
 import { awardFoul, awardOffside, cardFor, hurt } from './rules.ts';
 import { MATCHDAY } from '../../config/matchday.ts';
@@ -54,6 +54,9 @@ export function gainBall(s: MatchState, p: MatchPlayer): void {
   s.callForBall = 0;
   Object.assign(s.ball, { z: p.hands ? s.ball.z : 0, vz: 0, curl: 0 });
   p.think = 0.18 + rnd(s) * 0.2;
+  p.order = null;
+  // Una persona primero la controla: hasta que está en el pie no sale otra vez.
+  p.settle = isHuman(s, p) && !isKeeper(p) ? bySkill(M.receive.settle, p.skill.dribbling) : 0;
 }
 
 /** ¿El pase ya no va hacia su destinatario? Entonces lo recoge cualquiera de los suyos. */
@@ -61,6 +64,10 @@ function strayed(s: MatchState): boolean {
   const to = s.pass && byId(s, s.pass.toId);
   return !to || (to.pos.x - s.ball.x) * s.ball.vx + (to.pos.y - s.ball.y) * s.ball.vy < 0;
 }
+
+/** Quien va a rematar solo remata lo que toca: si el balón aún viene, se espera a que llegue. */
+const far = (s: MatchState, p: MatchPlayer, d: number): boolean =>
+  d > H.touch[s.ball.z > M.player.footHeight ? 1 : 0]! && (p.pos.x - s.ball.x) * (s.ball.vx - p.vel.x) + (p.pos.y - s.ball.y) * (s.ball.vy - p.vel.y) > 0;
 
 /** Contacto de cuerpos con el balón suelto. */
 export function resolveLooseBall(s: MatchState): void {
@@ -93,6 +100,7 @@ export function resolveLooseBall(s: MatchState): void {
     const extra = (p.heading ? H.reach : 0) + (intended ? M.assist.reach : mate && stray ? M.assist.stray : 0);
     if (d > (human && !mate && p.side !== passer.side ? M.assist.rivalReach : M.player.controlRadius + extra)) continue;
     if (s.pass?.side === p.side && s.pass.offside.includes(p.id)) { awardOffside(s, p); return; }
+    if (p.heading && p.action !== 'barrida' && far(s, p, d)) continue;
     s.lastTouchId = p.id;
     if (p.action === 'barrida' && p.actionLock > 0) {
       // Desde el suelo no se controla: se saca el balón hacia delante.
@@ -102,7 +110,7 @@ export function resolveLooseBall(s: MatchState): void {
       p.touchLock = p.actionLock;
       return;
     }
-    if (p.heading && strike(s, p, p.heading)) return;
+    if (p.heading && d <= H.touch[b.z > M.player.footHeight ? 1 : 0]! && strike(s, p, p.heading)) return;
     if (b.z > M.player.footHeight) {
       // Un pase alto tuyo se baja con el pecho; en el área rival se remata.
       if (cared && dist(p.pos, goalOf(s, p.side)) > 16) receive(s, p, human ? 0 : speed);
@@ -204,7 +212,7 @@ function keeperTouch(s: MatchState, p: MatchPlayer, d: number, speed: number): b
   p.save = saveKind(b.y - p.pos.y, b.z);
   const stretch = Math.hypot(b.y - p.pos.y, Math.max(0, b.z - 1.5)) / reach;
   const chance = shot.dive ? shot.dive.save : bySkill(g.save, p.skill.goalkeeping) - stretch * g.stretchPenalty - Math.max(0, speed - 18) * g.speedPenalty
-    - (p.energy < 30 ? 0.05 : 0) - (shot.tricky ?? 0) + (has(s, p, 'muralla') ? FX.muralla : 0);
+    - (p.energy < 30 ? 0.05 : 0) - (shot.tricky ?? 0) + (s.bite?.side === p.side && !shot.dive ? s.bite.gloves ?? 0 : 0) + (has(s, p, 'muralla') ? FX.muralla : 0);
   if (rnd(s) > chance || (!shot.dive && rnd(s) < bySkill(g.errorChance, p.skill.goalkeeping))) { p.touchLock = 0.5; return false; }
   p.rating += 0.3 + shot.xg * 0.5;
   shotEnded(s, 'parada');
@@ -254,7 +262,7 @@ export function tryTackle(s: MatchState, p: MatchPlayer, slide: boolean): void {
   const still = Math.hypot(owner.vel.x, owner.vel.y) < t.still.speed;
   const chance = clamp(t.base + (p.skill.tackling - owner.skill.dribbling) / t.skillScale + (slide ? 0.15 : 0)
     - (shielding ? t.shieldBonus * owner.skill.strength / 80 : 0) + (owner.action === 'sprint' ? 0.06 : 0) + (owner.energy < 30 ? 0.1 : 0) + (still && !shielding ? t.still.bonus : 0) + (has(s, p, 'robo') ? FX.robo : 0), 0.08, 0.9);
-  const foulChance = (slide ? t.slideFoul : t.foul) * (1.3 - p.skill.tackling / 200) * (has(s, p, 'robo') ? FX.roboFoul : 1) * (still ? t.still.foul : 1) + (shielding && !still ? 0.05 : 0);
+  const foulChance = (slide ? t.slideFoul : t.foul) * (1.3 - p.skill.tackling / 200) * (isControlled(s, p.id) ? t.mine[slide ? 1 : 0]! : 1) * (has(s, p, 'robo') ? FX.roboFoul : 1) * (still ? t.still.foul : 1) + (shielding && !still ? 0.05 : 0);
   if (rnd(s) < foulChance * strictness(s, p.side)) { const card = cardFor(s, slide, p.side); if (!playOn(s, p, owner, slide, card)) awardFoul(s, p, owner, slide, card); return; }
   if (rnd(s) < chance) {
     const mine = trackOf(s, p);

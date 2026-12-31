@@ -23,8 +23,8 @@ const PAGES: Record<string, string> = {
   rmadrid: 'Real Madrid CF', barca: 'FC Barcelona', atletico: 'Atlético Madrid', athletic: 'Athletic Bilbao', betis: 'Real Betis', sociedad: 'Real Sociedad', villarreal: 'Villarreal CF', sevilla: 'Sevilla FC', valencia: 'Valencia CF', celta: 'RC Celta de Vigo',
 };
 for (const [nation, list] of Object.entries(HOME_PAGES)) for (const [i, page] of list.split(', ').entries()) if (page !== '=') PAGES[HOMES[nation]!.clubs[i]!.id] = page;
-const NAT: Record<string, string> = { es: 'Spain', ar: 'Argentina', br: 'Brazil', fr: 'France', en: 'England', pt: 'Portugal', de: 'Germany', nl: 'Netherlands', it: 'Italy', co: 'Colombia', uy: 'Uruguay', mx: 'Mexico', do: 'Dominican Republic', ec: 'Ecuador', ve: 'Venezuela', cl: 'Chile', pe: 'Peru', hr: 'Croatia', be: 'Belgium', ch: 'Switzerland', dk: 'Denmark', tr: 'Turkey', py: 'Paraguay' };
-const natPage = (id: string) => id === 'us' ? "United States men's national soccer team" : `${NAT[id]} national football team`;
+const NAT: Record<string, string> = { es: 'Spain', ar: 'Argentina', br: 'Brazil', fr: 'France', en: 'England', pt: 'Portugal', de: 'Germany', nl: 'Netherlands', it: 'Italy', co: 'Colombia', uy: 'Uruguay', mx: 'Mexico', do: 'Dominican Republic', ec: 'Ecuador', ve: 'Venezuela', cl: 'Chile', pe: 'Peru', hr: 'Croatia', be: 'Belgium', ch: 'Switzerland', dk: 'Denmark', tr: 'Turkey', py: 'Paraguay', no: 'Norway', se: 'Sweden', at: 'Austria', pl: 'Poland', rs: 'Serbia', ua: 'Ukraine', sc: 'Scotland', gr: 'Greece', hu: 'Hungary', cz: 'Czech Republic', ro: 'Romania', wl: 'Wales', ma: 'Morocco', sn: 'Senegal', ng: 'Nigeria', ci: 'Ivory Coast', eg: 'Egypt', dz: 'Algeria', cm: 'Cameroon', gh: 'Ghana', jp: 'Japan', kr: 'South Korea', ir: 'Iran', sa: 'Saudi Arabia' };
+const natPage = (id: string) => id === 'us' ? "United States men's national soccer team" : id === 'se' ? "Sweden men's national football team" : id === 'au' ? "Australia men's national soccer team" : `${NAT[id]} national football team`;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const cache = new URL('../node_modules/.cache/plantillas/', import.meta.url);
@@ -70,7 +70,7 @@ async function pages(titles: string[], intro = false): Promise<Map<string, { tex
 }
 
 interface Raw { club: string; no: number; pos: string; link: string; name: string }
-const plain = (s: string) => s.replace(/<!--.*?-->|<ref.*?(\/>|<\/ref>)/gs, '').replace(/\{\{(?:ill|interlanguage link)\|([^|}]+)[^}]*\}\}/gi, '[[$1]]').replace(/\{\{sortname\|([^|}]+)\|([^|}]+)[^}]*\}\}/gi, '[[$1 $2]]').replace(/\{\{nowrap\|(.*?)\}\}/gi, '$1');
+const plain = (s: string) => s.replace(/&nbsp;/g, ' ').replace(/<!--.*?-->|<ref.*?(\/>|<\/ref>)/gs, '').replace(/\{\{(?:ill|interlanguage link)\|([^|}]+)[^}]*\}\}/gi, '[[$1]]').replace(/\{\{sortname\|([^|}]+)\|([^|}]+)[^}]*\}\}/gi, '[[$1 $2]]').replace(/\{\{nowrap\|(.*?)\}\}/gi, '$1');
 const linkOf = (s: string): [string, string] | null => { const m = /\[\[([^\]|#]+)(?:\|([^\]]+))?\]\]/.exec(plain(s)); return m ? [m[1]!.trim(), (m[2] ?? m[1]!).replace(/\s*\(.*\)|'''?/g, '').trim()] : null; };
 
 function squad(club: string, text: string): Raw[] {
@@ -127,7 +127,7 @@ function position(infobox: string, pos: string, no: number): string {
 }
 
 const clubs = [...LEAGUES, WORLD_CLUBS, ...Object.values(HOMES)].flatMap((l) => l.clubs).filter((c, i, all) => PAGES[c.id] && all.findIndex((x) => x.id === c.id) === i).map((c) => ({ id: c.id, ovr: c.ovr, page: PAGES[c.id]! }));
-const teams = [...clubs, ...NATIONS.map((n) => ({ id: `nat-${n.id}`, ovr: n.ovr, page: natPage(n.id) }))].filter((t) => !onlyNew || !ROSTERS[t.id]);
+const teams = [...clubs, ...NATIONS.map((n) => ({ id: `nat-${n.id}`, ovr: n.ovr, page: natPage(n.id) }))].filter((t) => !onlyNew || !ROSTERS[t.id]?.[1]);
 const teamPages = await pages(teams.map((t) => t.page));
 // Algunas fichas de club guardan la plantilla en una plantilla aparte de Wikipedia.
 const boxOf = (t: { page: string }) => /\{\{\s*([^|{}\n]+ squad)\s*[|}]/i.exec(teamPages.get(t.page)?.text ?? '')?.[1];
@@ -141,7 +141,7 @@ const known = new Map<string, number>();
 // Quien ya está en un club conserva su nivel en la selección.
 const before = new Map(onlyNew ? Object.values(ROSTERS).flatMap(([, list]) => list.split(';').map((p) => p.split('/')).map((p) => [p[0]!, Number(p[2])] as const)) : []);
 const usedStars = new Set<string>();
-const rows: string[] = onlyNew ? Object.entries(ROSTERS).map(([id, [coach, list]]) => `  '${id}': [${JSON.stringify(coach)}, ${JSON.stringify(list)}],`) : [];
+const rows: string[] = onlyNew ? Object.entries(ROSTERS).filter(([, r]) => r[1]).map(([id, [coach, list]]) => `  '${id}': [${JSON.stringify(coach)}, ${JSON.stringify(list)}],`) : [];
 const report: string[] = [];
 for (const t of teams) {
   const men: Man[] = [];

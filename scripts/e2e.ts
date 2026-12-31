@@ -112,7 +112,7 @@ try {
     // La carrera es al azar: si el primer rival es el del némesis, su escena sale antes que la semana.
     for (let i = 0; i < 4 && await js(`return !!document.querySelector('[data-cmd=moment]')`); i++) await click('moment');
     // De juvenil no hay prensa; en su sitio está la plaza, y el campo es de los pequeños.
-    if (await js(`return !!document.querySelector('[data-arg=prensa]') || !document.querySelector('[data-arg=plaza]')`)) errors.push('prensa siendo juvenil');
+    if (await js(`return !!document.querySelector('[data-cmd=act][data-arg=prensa]') || !document.querySelector('[data-arg=plaza]')`)) errors.push('prensa siendo juvenil');
     for (const type of ['fisico', 'tecnica', 'tactica', 'balon-parado']) {
       await act(); await click('act', type); await wait(1200);
       if (type === 'balon-parado') { await key('keyDown', 'KeyL', 'l'); await wait(450); await key('keyUp', 'KeyL', 'l'); await wait(350); }
@@ -244,7 +244,7 @@ try {
       if (process.argv[4] && process.argv[4] !== size) continue;
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }); await send('Emulation.setTouchEmulationEnabled', { enabled: mobile }); await js(`location.reload(); return 1`); await wait(1000);
       await js(`const g=ballszn.game; g.start({name:'Leo Prueba',nationId:'es',archetype:'DC',position:'DC',jersey:9,seed:5,clubId:'rmadrid',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}}); g.state.story.moments=[]; ballszn.render(); return 1`);
-      await click('resume'); await wait(300); await js(`ballszn.game.state.story.moments=[]; ballszn.render(); document.querySelector('.places').scrollIntoView({block:'center'}); return 1`); await wait(200); await shot(`${size}-k0-semana`); await click('park'); await wait(300); await shot(`${size}-k1-parque`);
+      await click('resume'); await wait(300); await js(`ballszn.game.state.story.moments=[]; ballszn.render(); document.querySelector('[data-cmd=plan][data-arg=juega]').click(); document.querySelector('.deeds.juega').scrollIntoView({block:'center'}); return 1`); await wait(200); await shot(`${size}-k0-semana`); await click('park'); await wait(300); await shot(`${size}-k1-parque`);
       if (await js(`return document.documentElement.scrollWidth > innerWidth + 1`)) errors.push(`${size}: se sale a lo ancho`);
       const P = 'ballszn.live().park';
       for (const [i, id] of ['tono', 'rocha', 'chispa', 'puerto', 'reina'].entries()) {
@@ -306,7 +306,7 @@ try {
       await js(`const L=ballszn.live(), m=ballszn.game.match, p=${me}; m.phase='en-juego'; m.events.push({minute:12,type:'ventaja',side:p.side,playerId:p.id}); return 1`); await wait(350); await shot(`${size}-02-ventaja`);
       // Fallar una clara: tres maneras.
       for (let i = 0; i < 3; i++) {
-        await js(`const L=ballszn.live(), m=ballszn.game.match, p=${me}; const d=p.side==='local'?1:-1; const G=m.pitch.length/2; L.replay=-1; L.dark=0; m.phase='en-juego'; m.setPiece=null; m.staged=false; m.rueId=null; m.ballOwnerId=null; m.takerId=null; m.events.length=${i}; L.seen=${i}; p.jersey=9; p.pos={x:d*(G-7),y:3}; p.actionLock=0; m.lastTouchId=p.id; m.pass=null; m.shot={shooterId:p.id,side:p.side,xg:.6,keeperActed:true,reaction:0}; Object.assign(m.ball,{x:d*(G-1),y:8,z:.5,vx:d*20,vy:4,vz:0,curl:0}); return 1`);
+        await js(`const L=ballszn.live(), m=ballszn.game.match, p=${me}; const d=p.side==='local'?1:-1; const G=m.pitch.length/2; L.replay=-1; L.dark=0; m.phase='en-juego'; m.setPiece=null; m.staged=false; m.rueId=null; m.ballOwnerId=null; m.takerId=null; m.events.length=0; while(m.events.length<${i}) m.events.push({minute:1,type:'tiro',side:p.side,playerId:p.id}); L.seen=${i}; p.jersey=9; p.pos={x:d*(G-7),y:3}; p.actionLock=0; m.lastTouchId=p.id; m.pass=null; m.shot={shooterId:p.id,side:p.side,xg:.6,keeperActed:true,reaction:0}; Object.assign(m.ball,{x:d*(G-1),y:8,z:.5,vx:d*20,vy:4,vz:0,curl:0}); return 1`);
         await wait(700); await shot(`${size}-03-rabia-${i}`); await wait(600); await shot(`${size}-03-rabia-${i}b`);
       }
       // El vestuario, según cómo va.
@@ -404,7 +404,7 @@ try {
         const ran = await js(`return window.log.every(i=>i.sprint&&i.move.x>0.9)`);
         if (got !== name || !ran) errors.push(`${id} ${b}: ${got}, corriendo ${ran}`);
       }
-      for (const b of ['pass', 'shoot', 'cross', 'through'] as const) { const [code, k] = plan[b]; await key('keyDown', code, k); await wait(300); const bar = await js(`return ballszn.controls.power?.k ?? 0`); if (b === 'through' && id === 'wasd') await shot('k-barra-espacio'); await key('keyUp', code, k); await wait(100); if (!(bar > 0.2)) errors.push(`${id} ${b}: sin barra`); }
+      for (const b of ['pass', 'shoot', 'cross', 'through'] as const) { const [code, k] = plan[b]; await js(`const m=ballszn.game.match, p=m.players.find(q=>q.id===m.controlledPlayerId); for(const q of m.players) if(p&&q.side!==p.side) { q.pos.x=-40; q.pos.y=20; } if(p){ p.pos.x=0; m.ballOwnerId=p.id; p.settle=0; p.actionLock=0; Object.assign(m.ball,{x:p.pos.x,y:p.pos.y,z:0,vx:0,vy:0,vz:0}); } return 1`); await wait(60); await key('keyDown', code, k); await wait(250); let bar = 0; for (let i = 0; i < 25 && bar <= 0.2; i++) { await wait(50); bar = await js(`return ballszn.controls.power?.k ?? 0`); } if (b === 'through' && id === 'wasd') await shot('k-barra-espacio'); await key('keyUp', code, k); await wait(100); if (!(bar > 0.2)) errors.push(`${id} ${b}: sin barra ` + await js(`const m=ballszn.game.match,l=ballszn.live(); return JSON.stringify([m.phase,m.phaseTimer,window.log.length,l.waiting,l.cinema.on,window.log.slice(-25).map(i=>+i.shotCharge.toFixed(2)).join()])`)); }
       await key('keyUp', plan.move[0], plan.move[1]); await key('keyUp', run[0], run[1]); await shot(`k-${id}`);
       await js(`ballszn.live().setPaused(true); return 1`); await wait(200); await shot(`k-pausa-${id}`);
     }
@@ -572,9 +572,9 @@ try {
     await click('accept', await js(`return ballszn.game.state.offers.find(o=>o.type==='ascenso').id`)); await wait(600); await shot('n7-sube');
     const club = await js(`const s=ballszn.game.state; const c=s.clubs.find(c=>c.id===s.player.clubId); return c.parentId ? 'sigue en el filial' : c.identity.name`);
     if (String(club).includes('filial')) errors.push('no sube');
-    await js(`const g=ballszn.game; g.start({name:'Leo Prueba',nationId:'pe',archetype:'DC',position:'DC',jersey:9,seed:91,clubId:'barrio-norte',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}}); g.state.story.moments=[]; ballszn.render(); return 1`);
-    await advance(`g.state.phase==='mercado'&&g.state.offers.some(o=>o.type==='cantera')`); await calm('n8-peru-ofertas'); await click('accept', await js(`return ballszn.game.state.offers.find(o=>o.type==='cantera').id`));
-    await advance(`g.state.phase==='semana'`); await calm('n9-peru-semana'); await click('tab', 'tabla'); await wait(300); await shot('na-peru-tabla');
+    await js(`const g=ballszn.game; g.start({name:'Leo Prueba',nationId:'br',archetype:'DC',position:'DC',jersey:9,seed:91,clubId:'barrio-norte',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}}); g.state.story.moments=[]; ballszn.render(); return 1`);
+    await advance(`g.state.phase==='mercado'&&g.state.offers.some(o=>o.type==='cantera')`); await calm('n8-brasil-ofertas'); await click('accept', await js(`return ballszn.game.state.offers.find(o=>o.type==='cantera').id`));
+    await advance(`g.state.phase==='semana'`); await calm('n9-brasil-semana'); await click('tab', 'tabla'); await wait(300); await shot('na-brasil-tabla');
     // El título del filial, de principio a fin, a tamaño de celular.
     await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 1, mobile: true });
     await js(`const st=ballszn.game.state, id=st.player.clubId; st.pendingDecision=null; st.story.moments=[{type:'campeon',clubId:id,competitionId:st.clubs.find(c=>c.id===id).competitionId,year:st.season.year+1}]; ballszn.render(); return 1`);
@@ -926,7 +926,8 @@ try {
     // Jugar, las pestañas y lo que se pulsa, enteros dentro de la pantalla y del tamaño de un dedo.
     const thumb = await js(`return [...document.querySelectorAll('.playbar .btn, .top nav button:not(.extra)')].map(b=>[b.textContent,b.getBoundingClientRect()]).filter(([,r])=>r.top<innerHeight*0.7||r.bottom>innerHeight+1||r.height<44||r.right>innerWidth+1).map(([t])=>t).join()`); if (thumb) errors.push('Fuera del pulgar: ' + thumb);
     const wideMenu = await js(`return document.scrollingElement.scrollWidth-innerWidth`); if (wideMenu > 1) errors.push('El menú se sale a lo ancho');
-    await js(`document.querySelector('.fold.shut>h3').click(); return 1`); if (!await js(`return document.querySelectorAll('.fold:not(.shut)').length`)) errors.push('Los paneles no se abren');
+    await click('tab', 'tabla'); await wait(200); await js(`document.querySelector('.fold.shut>h3').click(); return 1`); if (!await js(`return document.querySelectorAll('.fold:not(.shut)').length`)) errors.push('Los paneles no se abren');
+    await click('tab', 'semana'); await wait(200); await click('plan', 'gente'); await wait(300); await shot('n-semana-gente'); await click('info', 'tu'); await wait(500); await shot('n-semana-ficha'); await click('plan', 'juega'); await wait(300); await shot('n-semana-libre'); await click('info', 'tu'); await click('plan', 'entrena');
     await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await wait(200);
     const flat: Record<string, string> = {};
     const fitsFlat = async (name: string) => { flat[name] = await js(`return (document.scrollingElement.scrollHeight/innerHeight).toFixed(1)`); if (await js(`return document.scrollingElement.scrollWidth-innerWidth`) > 1) errors.push(`${name}: se sale a lo ancho`); await shot(`h-${name}`); };
@@ -934,7 +935,7 @@ try {
     await js(`document.querySelector('[data-cmd=more]').click(); return 1`); await wait(150); await shot('h-mas'); await click('tab', 'semana'); await wait(500);
     if (!await js(`const r=document.querySelector('.next [data-cmd=play]').getBoundingClientRect(); return r.bottom<=innerHeight&&r.height>=44`)) errors.push('Tumbado, Jugar no se ve entero');
     const low = await js(`return [...document.querySelectorAll('.top nav button:not(.extra)')].map(b=>b.getBoundingClientRect()).filter(r=>r.bottom>innerHeight||r.height<44).length`); if (low) errors.push('Tumbado, pestañas fuera: ' + low);
-    await js(`(document.querySelector('[data-arg=prensa]')??document.querySelector('[data-arg=plaza]')).click(); return 1`); await wait(500); await fitsFlat('charla'); await js(`ballszn.game.talk=null; ballszn.render(); return 1`);
+    await js(`(document.querySelector('[data-cmd=act][data-arg=prensa]')??document.querySelector('[data-arg=plaza]')).click(); return 1`); await wait(500); await fitsFlat('charla'); await js(`ballszn.game.talk=null; ballszn.render(); return 1`);
     await click('sim'); await wait(600); await fitsFlat('informe');
     await js(`const s=ballszn.game.state; s.phase='mercado'; s.pendingDecision=null; ballszn.render(); return 1`); await wait(500); await fitsFlat('mercado');
     await send('Page.reload'); await wait(1500); await fitsFlat('portada'); await click('create'); await wait(500); await fitsFlat('crear'); await click('title'); await click('quick'); await wait(500); await fitsFlat('rapido');
@@ -950,7 +951,7 @@ try {
     await phone(390, 844); await send('Page.reload'); await wait(1200); await shot('m01-titulo'); await fits('titulo');
     await click('create'); await wait(300); await shot('m02-crear'); await fits('crear'); await click('start'); await wait(400); await shot('m03-bienvenida'); await click('moment'); await js(`ballszn.game.state.story.moments=[]; ballszn.render(); return 1`);
     for (const t of ['semana', 'tabla', 'equipo', 'vida', 'jugadas', 'redes', 'contrato', 'historial', 'ajustes']) { await click('tab', t); await wait(250); await shot(`m04-${t}`); await fits(t); }
-    await click('tab', 'semana'); await js(`(document.querySelector('[data-arg=prensa]')??document.querySelector('[data-arg=plaza]')).click(); return 1`); await wait(300); await shot('m05-charla'); await fits('charla'); await js(`ballszn.game.talk=null; ballszn.render(); return 1`);
+    await click('tab', 'semana'); await js(`(document.querySelector('[data-cmd=act][data-arg=prensa]')??document.querySelector('[data-arg=plaza]')).click(); return 1`); await wait(300); await shot('m05-charla'); await fits('charla'); await js(`ballszn.game.talk=null; ballszn.render(); return 1`);
     await click('play'); await kick(); await wait(1200); await shot('m06-vertical'); await phone(844, 390); await wait(900); await shot('m07-partido');
     // Palanca con un pulgar y botón con el otro, a la vez.
     const touch = (type: string, touchPoints: object[]) => send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -1007,7 +1008,7 @@ try {
     await click('tab','ajustes'); await click('title'); await click('quick'); await wait(300); await shot('x14-rapido'); await click('quick-play'); await kick(); await wait(2500); await shot('x15-rapido-uno');
     await js(`ballszn.live().finishNow(); return 1`); await wait(300); await js(`document.querySelector('[data-cmd=pens],[data-cmd=settle]').click(); return 1`); await wait(300);
     if (await js(`return !!ballszn.game.shootout`)) { await click('pens-skip'); await wait(400); await click('settle'); }
-    await click('quick-players','2'); await click('quick-random','away'); await wait(300); await shot('x16-rapido-dos'); await js(`const q=document.getElementById('q-away'); q.value='bvb'; q.dispatchEvent(new Event('change',{bubbles:true})); return 1`); await click('quick-play'); await kick(); await wait(1800);
+    await click('quick-players','2'); await click('quick-random','away'); await wait(300); await shot('x16-rapido-dos'); await js(`const q=document.getElementById('q-away'); q.value='bvb'; q.dispatchEvent(new Event('change',{bubbles:true})); return 1`); await click('quick-play'); await kick(); await wait(1800); for (let i = 0; i < 60 && await js(`return ballszn.game.match.phase==='saque-centro'`); i++) await wait(100);
     const pos = () => js(`const m=ballszn.game.match; return [m.controlledPlayerId,m.secondPlayerId].map(id=>m.players.find(p=>p.id===id)?.side).join()`);
     if (await pos() !== 'local,visitante') errors.push('Dos jugadores: ' + await pos() + await js(`const m=ballszn.game.match, l=ballszn.live(); return JSON.stringify([m.phase,m.phaseTimer,m.tick,m.humans,m.controlledPlayerId,m.ballOwnerId,l.waiting,l.cinema.on])`));
     await key('keyDown','ArrowLeft','ArrowLeft'); await key('keyDown','KeyD','d'); await wait(900); await shot('x17-duelo'); await key('keyUp','ArrowLeft','ArrowLeft'); await key('keyUp','KeyD','d');

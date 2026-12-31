@@ -8,15 +8,14 @@ const R = BALANCE_CONFIG.scouting;
 const EUROPEAN = new Set(['ES', 'EN', 'DE', 'IT', 'NL', 'FR', 'PT', 'HR', 'BE', 'CH', 'DK', 'TR']);
 type MakeClub = (seed: Catalog['world']['clubs'][number], league: Catalog['world'], names: { firstNames: string[]; lastNames: string[] }) => Club;
 
-/** Suma al mundo la liga profesional de tu país y, en América, una vecina grande: el escalón antes de cruzar el charco. */
+/** Suma al mundo la liga profesional de tu país y las que cualquiera se puede encontrar (`catalog.majors`), con sus segundas divisiones. */
 export function joinHome(clubs: Club[], catalog: Catalog, nationId: string, aliases: boolean, make: MakeClub): Club[] {
-  const country = nationId.toUpperCase();
-  const wanted = EUROPEAN.has(country) ? [nationId] : [nationId, nationId === 'br' ? 'ar' : 'br'];
+  const wanted = [...new Set([nationId, ...(catalog.majors ?? [])])];
   let out = clubs;
   for (const id of wanted) {
     const league = catalog.homes?.[id];
     if (!league || out.some((c) => c.competitionId === league.id)) continue;
-    const names = localNames(catalog, id, aliases);
+    const names = localNames(catalog, id.slice(0, 2), aliases);
     const has = new Set(out.map((c) => c.id));
     // Los del Mundial de Clubes ya existen: solo cambian de liga.
     out = out.map((c) => (league.clubs.some((s) => s.id === c.id) ? { ...c, identity: { ...c.identity, country: league.country }, competitionId: league.id, tier: league.tier, world: true as const } : c));

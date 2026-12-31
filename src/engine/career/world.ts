@@ -137,7 +137,7 @@ export function createCareer(catalog: Catalog, o: CareerOptions, world?: { year:
     schemaVersion: 6, seed: o.seed, rngSteps: { career: 1, match: 0, market: 0, medical: 0, drama: 0 },
     date: start, phase: 'semana', player, contract, clubs,
     season: { year, slots: [], cursor: 0, fixtures: [], actionsLeft: 0, renegotiated: false, teamMatches: 0 },
-    ...europeanSpots((id) => [...(catalog.leagues.find((l) => l.id === id)?.clubs ?? [])].sort((a, b) => b.ovr - a.ovr).map((c) => c.id)),
+    ...europeanSpots((id) => clubs.filter((c) => c.competitionId === id).sort((a, b) => b.ovr - a.ovr).map((c) => c.id)),
     offers: [], mustSign: false, pendingDecision: null, lastReport: null, lastReview: null, dramaCooldown: 2,
     history: [], honours: [], highestClausePaid: 0, careerEarnings: 0, retirement: null, log: [], needsHydration: false,
   };

@@ -136,7 +136,8 @@ function promoteAndRelegate(st: CareerState, own: Club): string[] {
   const n = S.promoted;
   const notes: string[] = [];
   for (const [low, high] of Object.entries(S.promotions)) {
-    if (!st.clubs.some((c) => c.competitionId === low)) continue;
+    // En una partida antigua, las ligas recién llegadas no han jugado este curso.
+    if (![low, high].every((id) => st.season.fixtures.some((f) => f.competitionId === id))) continue;
     const up = standings(st, low).slice(0, n).map((r) => clubOf(st, r.clubId));
     const down = standings(st, high).slice(-n).map((r) => clubOf(st, r.clubId));
     const tier = down[0]!.tier;

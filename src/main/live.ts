@@ -8,6 +8,8 @@ import { matchVisuals } from '../app/views.ts';
 import { BALANCE_CONFIG } from '../config/balance.ts';
 import type { Controls } from '../platform/browser.ts';
 import type { Sound } from '../platform/sound.ts';
+import { Crowd } from './crowd.ts';
+import { crowdSize } from '../app/crowd.ts';
 import { Scene } from '../render/scene.ts';
 import type { MatchEvent, MatchInput, MatchState, MatchVisuals } from '../types/index.ts';
 import { CaptainDesk } from './captain.ts';
@@ -87,6 +89,7 @@ export class LiveMatch {
   private readonly net: Room | null;
   private sync: Lockstep | null = null;
   private stalled = 0;
+  private crowd!: Crowd;
   constructor(game: Game, controls: Controls, sound: Sound, rival: Controls | null = null, net: Room | null = null) { this.net = net; this.game = game; this.desk = new CaptainDesk(game, { hold: (on) => { this.waiting = on; if (!on) { this.pending = 0; this.controls.clear(); } }, toast: (text) => this.toast(text), whistle: () => this.sound.whistle(2) }); this.controls = controls; this.sound = sound; this.rival = rival; this.duo = rival !== null && isTouch() && !hasGamepad(); }
 
   mount(root: HTMLElement): void {
@@ -108,6 +111,7 @@ export class LiveMatch {
     void goWide();
     document.addEventListener('visibilitychange', this.onHide);
     this.sound.start();
+    this.crowd = new Crowd(this.sound, match, crowdSize(match.pitch.boundary === 'muros' ? 5 : state.clubs.find((c) => c.id === match.teams.local.clubId)?.tier ?? 2));
     this.cinema = new Cinema(this.scene);
     this.turn = match.seed % 5;
     if (match.tick === 0) this.wait(true); else this.sound.whistle();
@@ -231,10 +235,8 @@ export class LiveMatch {
       if (this.game.dare && this.game.dare.state !== this.dared) this.dareTurn(this.game.dare.state);
       if (goal?.done && goal.sure && !this.goalDone) { this.goalDone = true; this.toast('🎯 Objetivo cumplido'); }
       this.scene.minimap(document.getElementById('minimap') as HTMLCanvasElement, match, this.visuals);
-      const danger = Math.min(1, Math.abs(match.ball.x) / (match.pitch.length / 2)) ** 3;
       const heat = this.scene.camera.tension;
-      this.sound.excitement(this.paused ? 0 : Math.min(1, 0.12 + danger * 0.5 + heat * 0.3 + (match.phase === 'gol' ? 0.4 : 0)));
-      if (!this.paused && match.phase === 'en-juego' && match.pitch.boundary === 'lineas') this.sound.chant(match.teams.local.clubId, heat);
+      this.crowd.update(match, heat, dt, this.paused);
       document.querySelector('.board')?.classList.toggle('tense', heat > 0.5);
     }
     if (this.toastTimer > 0 && (this.toastTimer -= dt) <= 0) document.getElementById('toast')!.className = '';
@@ -323,9 +325,9 @@ export class LiveMatch {
     if (flag) { this.frames.push(capture(m)); this.call = offsideFilm(m, flag, this.frames); }
     for (const e of newEvents(m, this.seen)) {
       if (e.duo) this.toast('🤝 ¡Gol de los socios!');
-      if (e.type === 'gol') { this.banner(e.side !== mySide ? 'Gol rival' : e.how === 'chilena' ? '¡GOLAZO DE CHILENA!' : e.how === 'volea' ? '¡GOLAZO!' : '¡GOOOL!', `${e.who} ${hudView(this.game.view()!, m).clock}'`, false, e.side !== mySide); this.sound.goal(e.side === mySide); }
-      else if (e.type === 'poste') { this.toast(e.text); this.sound.post(); this.sound.gasp(); this.scene.clash(m.ball.x, m.ball.y, m.ball.z, '#ffd166', 2.2); }
-      else if (e.type === 'parada') { this.toast(`${e.text} · ${e.who}`, e.type); this.sound.save(); this.sound.gasp(); this.scene.clash(m.ball.x, m.ball.y, m.ball.z, '#ffffff', 2); }
+      if (e.type === 'gol') { this.banner(e.side !== mySide ? 'Gol rival' : e.how === 'chilena' ? '¡GOLAZO DE CHILENA!' : e.how === 'volea' ? '¡GOLAZO!' : '¡GOOOL!', `${e.who} ${hudView(this.game.view()!, m).clock}'`, false, e.side !== mySide); this.sound.goal(e.side === mySide, false); }
+      else if (e.type === 'poste') { this.toast(e.text); this.sound.post(); this.scene.clash(m.ball.x, m.ball.y, m.ball.z, '#ffd166', 2.2); }
+      else if (e.type === 'parada') { this.toast(`${e.text} · ${e.who}`, e.type); this.sound.save(); this.scene.clash(m.ball.x, m.ball.y, m.ball.z, '#ffffff', 2); }
       else if (e.type === 'falta' || e.type === 'fuera-de-juego') { this.sound.whistle(); this.toast(e.text); }
       else if (e.text) this.toast(`${e.text} · ${e.who}`, e.type);
     }

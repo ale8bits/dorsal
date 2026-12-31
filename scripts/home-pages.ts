@@ -22,4 +22,10 @@ export const HOME_PAGES: Record<string, string> = {
   en: 'Leicester City F.C., Southampton F.C., Norwich City F.C., West Bromwich Albion F.C., Middlesbrough F.C., Stoke City F.C., Watford F.C., Queens Park Rangers F.C., Preston North End F.C., Millwall F.C.',
   de: 'FC Schalke 04, Hertha BSC, Hannover 96, Fortuna Düsseldorf, 1. FC Nürnberg, 1. FC Kaiserslautern, Karlsruher SC, SC Paderborn 07, SV Darmstadt 98, SpVgg Greuther Fürth',
   it: 'Palermo FC, UC Sampdoria, Venezia FC, Empoli FC, SSC Bari, Spezia Calcio, Frosinone Calcio, US Catanzaro 1929, Modena FC 2018, AC Reggiana 1919',
+  fr2: 'AS Saint-Étienne, Stade de Reims, Montpellier HSC, ES Troyes AC, En Avant Guingamp, SC Bastia, Amiens SC, USL Dunkerque, Grenoble Foot 38, Rodez AF',
+  br2: 'Fortaleza Esporte Clube, Sport Club do Recife, Ceará Sporting Club, Esporte Clube Juventude, Goiás Esporte Clube, América Futebol Clube (MG), Cuiabá Esporte Clube, Avaí FC, Vila Nova Futebol Clube, Associação Atlética Ponte Preta',
+  ar2: 'Club Atlético Colón, Quilmes Atlético Club, San Martín de Tucumán, Ferro Carril Oeste, Chacarita Juniors, Club Atlético Atlanta, Club Atlético Nueva Chicago, Club Atlético All Boys, Club Almirante Brown, Club Atlético Temperley',
+  sa: '=, Al Nassr FC, Al-Ittihad Club (Jeddah), Al-Ahli Saudi FC, Al-Qadsiah FC, Al-Shabab FC (Riyadh), Ettifaq FC, Al-Taawoun FC, Al-Fateh SC, Khaleej FC',
+  sc: 'Celtic F.C., Rangers F.C., Heart of Midlothian F.C., Aberdeen F.C., Hibernian F.C., Dundee United F.C., Motherwell F.C., Kilmarnock F.C., St Mirren F.C., Dundee F.C.',
+  gr: 'Olympiacos F.C., PAOK FC, AEK Athens F.C., Panathinaikos F.C., Aris Thessaloniki F.C., OFI Crete F.C., Atromitos F.C., Asteras Tripolis F.C., Volos F.C., Panetolikos F.C.',
 };

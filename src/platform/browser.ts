@@ -126,28 +126,31 @@ export class Controls {
     const asked = this.asking > 0;
     this.asking = Math.max(0, this.asking - dt);
     if (pressed('pass')) {
-      if (ball && asked) { this.asking = ASK; this.asked = true; }
-      else if (ball) this.passCharge = 0;
-      else { this.queue.push(rivalHas ? { type: 'entrada' } : { type: 'pedir-balon' }); if (!rivalHas) this.asking = ASK; }
+      // El pase se mide con el balón en el pie; antes de recibir, B solo la pide.
+      if (owns && asked) { this.asking = ASK; this.asked = true; }
+      else if (owns) this.passCharge = 0;
+      else { this.queue.push(rivalHas ? { type: 'entrada' } : { type: 'pedir-balon' }); if (!rivalHas) { this.asking = ASK; this.asked = true; } }
     }
     if (owns && !this.owned && this.asking > 0) this.asking = Math.max(this.asking, ASK);
+    const got = owns && !this.owned;
     this.owned = owns;
     // Si lo mantienes, ya es un pase de verdad: la barra empieza a cargar.
     if (!now.has('pass')) { this.asked = false; this.heldPass = 0; }
-    else if (this.asked && ball && (this.heldPass += dt) > HOLD) { this.asked = false; this.heldPass = 0; this.asking = 0; this.passCharge = 0; }
-    if (!ball) this.passCharge = null;
+    else if (this.asked && owns && (this.heldPass += dt) > HOLD) { this.asked = false; this.heldPass = 0; this.asking = 0; this.passCharge = 0; }
+    if (!owns) this.passCharge = null;
     if (this.passCharge !== null) {
       if (now.has('pass')) this.passCharge = Math.min(1, this.passCharge + dt / PASS_SECONDS);
       else { if (long(this.passCharge, PASS_SECONDS)) send({ type: 'pase', kind: 'raso', power: this.passCharge }); this.passCharge = null; }
     }
-    if (pressed('through')) { if (ball) this.throughCharge = 0; else this.queue.push({ type: 'pedir-balon' }); }
-    if (!ball) this.throughCharge = null;
+    if (pressed('through')) { if (owns) this.throughCharge = 0; else this.queue.push({ type: 'pedir-balon' }); }
+    else if (got && now.has('through')) this.throughCharge = 0;
+    if (!owns) this.throughCharge = null;
     if (this.throughCharge !== null) {
       if (now.has('through')) this.throughCharge = Math.min(1, this.throughCharge + dt / PASS_SECONDS);
       else { if (long(this.throughCharge, PASS_SECONDS)) send({ type: 'pase', kind: 'filtrado', power: this.throughCharge }); this.throughCharge = null; }
     }
-    if (pressed('cross') && ball) this.loftCharge = 0;
-    if (!ball) this.loftCharge = null;
+    if (owns && (pressed('cross') || (got && now.has('cross')))) this.loftCharge = 0;
+    if (!owns) this.loftCharge = null;
     if (this.loftCharge !== null) {
       if (now.has('cross')) this.loftCharge = Math.min(1, this.loftCharge + dt / PASS_SECONDS);
       else { if (long(this.loftCharge, PASS_SECONDS)) send({ type: 'elevado', power: this.loftCharge }); this.loftCharge = null; }
@@ -164,7 +167,7 @@ export class Controls {
     }
     if (this.early) {
       if (owns) { this.queue.push(this.early.command); this.early = null; }
-      else if ((this.early.left -= dt) <= 0 && !incoming) this.early = null;
+      else if ((this.early.left -= dt) <= 0) this.early = null;
     }
     this.held.clear();
     now.forEach((b) => this.held.add(b));

@@ -54,6 +54,8 @@ export interface Catalog {
   world: LeagueSeed;
   /** Liga profesional que se suma si es la de tu país. */
   homes?: Record<string, LeagueSeed>;
+  /** Las de `homes` que entran en todas las partidas. */
+  majors?: readonly string[];
   /** Cómo se llama el fútbol de barrio en cada país; sin entrada, el de serie. */
   youth?: Record<string, YouthSeed>;
   firstNames: string[];

@@ -9,7 +9,7 @@ export const ARCHETYPE_OF: Record<Position, Archetype> = { DC: 'DC', EI: 'EXT', 
 
 /** Opciones de la pantalla de creación. */
 export function creationOptions(): { nations: { id: string; name: string }[] } {
-  return { nations: CATALOG.nations.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es')) };
+  return { nations: CATALOG.nations.filter((n) => CATALOG.youth?.[n.id] || n.id === 'es').map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'es')) };
 }
 /** Tres equipos de barrio te hacen sitio: uno fuerte, uno del montón y uno humilde. El dorsal lo ponen ellos. */
 export function startOptions(nationId: string, roll: number) {

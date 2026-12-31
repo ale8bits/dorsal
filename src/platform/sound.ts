@@ -89,8 +89,24 @@ export class Sound {
   post(): void { this.tone(1180, 1120, 0.6, 0.15, 'triangle'); this.tone(1870, 1800, 0.4, 0.07, 'sine'); this.tone(140, 60, 0.1, 0.2, 'sine'); }
   net(): void { this.noise(3400, 1300, 0.38, 0.14, 0.02); }
   /** «Uuuy» del público. */
-  gasp(): void { this.noise(760, 380, 1.2, 0.16, 0.16, 0.05, 1.8); this.noise(1150, 560, 1.1, 0.08, 0.2, 0.05, 2.4); }
-  roar(): void { this.noise(620, 1000, 3.4, 0.3, 0.22, 0, 0.6); this.noise(1500, 1150, 2.6, 0.12, 0.35, 0.05, 0.9); }
+  gasp(k = 1): void { this.noise(760, 380, 1.2, 0.16 * k, 0.16, 0.05, 1.8); this.noise(1150, 560, 1.1, 0.08 * k, 0.2, 0.05, 2.4); }
+  roar(k = 1): void { this.noise(620, 1000, 3.4, 0.3 * k, 0.22, 0, 0.6); this.noise(1500, 1150, 2.6, 0.12 * k, 0.35, 0.05, 0.9); }
+  /** Gol en contra: un «ooh» que se apaga, y al fondo lo celebran los que viajaron. */
+  groan(k = 1): void { this.noise(430, 210, 2.1, 0.2 * k, 0.12, 0, 1.6); this.noise(1000, 1250, 2.2, 0.035 * k, 0.3, 0.35, 1.4); }
+  /** Se salvó tu portería: aire que se suelta y algún aplauso. */
+  relief(k = 1): void { this.noise(900, 420, 0.9, 0.1 * k, 0.08, 0, 1.4); this.applause(k * 0.5, 0.5); }
+  applause(k = 1, delay = 0): void { for (let i = 0; i < 16; i++) this.noise(1500 + Math.random() * 900, 1000, 0.07, (0.075 - i * 0.003) * k, 0.003, delay + i * 0.085 + Math.random() * 0.06, 0.9); this.noise(2100, 1500, 1.6, 0.05 * k, 0.15, delay, 0.5); }
+  /** Pitos; con `angry`, además, abucheo. */
+  jeer(k = 1, angry = false): void {
+    for (let i = 0; i < (angry ? 6 : 4); i++) { const f = 2300 + Math.random() * 900; this.tone(f, f * (1.06 + Math.random() * 0.12), 0.45 + Math.random() * 0.5, 0.014 * k, 'sine', Math.random() * 0.7); }
+    if (angry) { this.noise(300, 230, 2.2, 0.22 * k, 0.25, 0, 2.2); this.noise(560, 430, 2, 0.08 * k, 0.25, 0.05, 2.6); }
+  }
+  /** «O-lé», uno por pase. */
+  ole(k = 1): void { this.noise(420, 440, 0.2, 0.09 * k, 0.05, 0, 2.4); this.noise(650, 780, 0.42, 0.15 * k, 0.05, 0.17, 2); this.noise(1500, 1700, 0.36, 0.06 * k, 0.05, 0.19, 2.4); }
+  /** Palmas a compás que se van acelerando, para empujar. */
+  push(k = 1): void { let t = 0; for (let i = 0; i < 12; i++) { this.noise(1700, 1100, 0.1, (0.07 + i * 0.006) * k, 0.003, t); this.tone(82, 48, 0.12, 0.07 * k, 'sine', t); t += 0.55 - i * 0.03; } }
+  /** Lo que sonaba termina y no se arranca otro cántico enseguida. */
+  hushChant(): void { if (this.ctx) this.nextChant = Math.max(this.nextChant, this.ctx.currentTime + 2.5); }
   /** La grada canta lo suyo; con poca tensión, solo de vez en cuando. */
   chant(clubId: string, heat: number): void {
     const { ctx } = this;
@@ -145,9 +161,10 @@ export class Sound {
     src.start(t, Math.random()); src.stop(t + length);
   }
   whistle(times = 1): void { for (let i = 0; i < times; i++) { this.tone(2350, 2250, 0.24, 0.05, 'square', i * 0.34); this.tone(2420, 2300, 0.24, 0.05, 'square', i * 0.34); } }
-  goal(mine: boolean): void {
+  /** `crowd`: también se oye a la gente. En el partido de esto se encarga la grada. */
+  goal(mine: boolean, crowd = true): void {
     this.net();
-    if (mine) { this.roar(); [392, 523, 659, 784].forEach((f, i) => this.tone(f, f, 0.28, 0.07, 'square', 0.15 + i * 0.12)); }
-    else { this.gasp(); [330, 294, 247].forEach((f, i) => this.tone(f, f, 0.28, 0.06, 'square', 0.15 + i * 0.12)); }
+    if (mine) { if (crowd) this.roar(); [392, 523, 659, 784].forEach((f, i) => this.tone(f, f, 0.28, 0.07, 'square', 0.15 + i * 0.12)); }
+    else { if (crowd) this.gasp(); [330, 294, 247].forEach((f, i) => this.tone(f, f, 0.28, 0.06, 'square', 0.15 + i * 0.12)); }
   }
 }

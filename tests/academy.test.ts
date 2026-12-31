@@ -36,8 +36,8 @@ test('a los 16 eliges: la cantera de un club mejor o uno pequeño donde juegas y
 
 const league = (st: CareerState) => st.clubs.filter((c) => c.competitionId === clubOf(st, st.player.clubId).competitionId);
 
-test('en España y Perú el filial juega mezclado con clubes normales, y sin copa', () => {
-  for (const [nation, name] of [['es', 'Primera Federación'], ['pe', 'Liga 3']] as const) {
+test('en España y Portugal el filial juega mezclado con clubes normales, y sin copa', () => {
+  for (const [nation, name] of [['es', 'Primera Federación'], ['pt', 'Liga Portugal 2']] as const) {
     const st = kid(60, 16, nation);
     join(st);
     const country = clubOf(st, st.player.clubId).identity.country;

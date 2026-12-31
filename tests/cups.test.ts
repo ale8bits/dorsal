@@ -56,7 +56,7 @@ test('Mundial de Clubes cada cuatro veranos, con 16 equipos y sin tocar las liga
       assert.ok(list.every((f) => f.score && (!f.group || f.penalties === null)));
       const teams = [...new Set(list.flatMap((f) => [f.home, f.away]))].map((id) => s.clubs.find((c) => c.id === id)!);
       assert.equal(teams.length, 16);
-      assert.equal(teams.filter((c) => c.competitionId === 'mundo').length, 8);
+      assert.equal(teams.filter((c) => c.competitionId === 'mundo' || c.world || ['liga-ar', 'liga-br', 'sudamerica'].includes(c.competitionId)).length, 8);
       assert.ok(cupsView(s).some((c) => c.name === 'Copa Mundial de Clubes de la FIFA'));
       if (clubWorldView(s)) { mine++; assert.equal(clubWorldView(s)!.rows.filter((r) => r.through).length, 2); }
     });
@@ -88,7 +88,7 @@ test('ganar cada torneo nuevo da su título, y solo ese', () => {
 test('una partida sin las competiciones nuevas las recibe al cargar', () => {
   const st = career(3, 'betis');
   const total = st.clubs.length;
-  st.clubs = st.clubs.filter((c) => inLeague(c) || ['nat-es', 'nat-ar'].includes(c.id));
+  st.clubs = st.clubs.filter((c) => (inLeague(c) && c.id !== 'miami') || ['nat-es', 'nat-ar'].includes(c.id));
   delete st.europeMinor;
   st.season.fixtures = st.season.fixtures.filter((f) => f.competitionId !== 'uel' && f.competitionId !== 'uecl');
   st.date.year += 5;

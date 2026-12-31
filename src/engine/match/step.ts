@@ -12,7 +12,7 @@ import { cornerMate, loft, loftKind, minuteOf, pass, passWindow, receiverFor, sh
 import { kickBall, kickIntent } from './intent.ts';
 import { endHalf, halfIsOver } from './time.ts';
 import { handleBallEvent } from './rules.ts';
-import { stepPenalty, waiting } from './penalty.ts';
+import { keepLine, stepPenalty, waiting } from './penalty.ts';
 import { arrangeSetPiece, leaveBox, resumeSetPiece } from './setpieces.ts';
 import { placeForKickoff, substitute } from './setup.ts';
 import { watchAdvantage } from './advantage.ts';
@@ -46,6 +46,7 @@ export function stepMatch(s: MatchState, input: MatchInput = NO_INPUT, second: M
   }
 
   if (stepPenalty(s, input, second)) return;
+  for (const p of s.players) if (p.settle) p.settle = Math.max(0, p.settle - DT);
   s.clock += DT;
   s.ownerImmune = Math.max(0, s.ownerImmune - DT);
   s.callForBall = Math.max(0, s.callForBall - DT);
@@ -56,6 +57,7 @@ export function stepMatch(s: MatchState, input: MatchInput = NO_INPUT, second: M
   userCommand(s, input, s.controlledPlayerId);
   if (s.secondPlayerId) userCommand(s, second, s.secondPlayerId);
   movePlayers(s, input, second);
+  keepLine(s);
 
   const owner = byId(s, s.ballOwnerId);
   if (owner) {
@@ -292,10 +294,27 @@ function aiTackles(s: MatchState, owner: MatchPlayer): void {
   }
 }
 
-function userCommand(s: MatchState, input: MatchInput, id: string | null): void {
+/** Con el balón recién recibido, lo que pidas espera a que esté controlado y sale entonces. */
+function settled(s: MatchState, p: MatchPlayer, input: MatchInput): Pick<MatchInput, 'command' | 'move'> {
   const c = input.command;
+  if (s.ballOwnerId !== p.id || s.takerId === p.id) { p.order = null; return input; }
+  const plays = c?.type === 'pase' || c?.type === 'tiro' || c?.type === 'elevado' || c?.type === 'regate';
+  if ((p.settle ?? 0) > 0 || (!p.hands && dist(p.pos, s.ball) > M.receive.foot)) {
+    if (!plays) return input;
+    p.order = { command: c, move: { ...input.move } };
+    return { command: null, move: input.move };
+  }
+  const waited = p.order;
+  if (!waited || c) { if (plays) p.order = null; return input; }
+  p.order = null;
+  return { command: waited.command, move: Math.hypot(input.move.x, input.move.y) > 0.2 ? input.move : waited.move };
+}
+
+function userCommand(s: MatchState, input: MatchInput, id: string | null): void {
   const p = byId(s, id);
-  if (!c || !p) return;
+  if (!p) return;
+  const { command: c, move } = settled(s, p, input);
+  if (!c) return;
   // En el suelo no se hace nada: primero, levantarse.
   if ((grounded(p) || waiting(s).includes(p)) && c.type !== 'mentalidad' && c.type !== 'sustitucion' && c.type !== 'cambiar') return;
   const owns = s.ballOwnerId === p.id;
@@ -310,8 +329,8 @@ function userCommand(s: MatchState, input: MatchInput, id: string | null): void 
   if (isKeeper(p) && !owns && s.shot && s.shot.side !== p.side && c.type !== 'mentalidad' && c.type !== 'sustitucion') {
     // De portero, cualquier botón de acción es lanzarse.
     if (p.actionLock <= 0) { p.save = Math.abs(input.move.y) > 0.3 ? 'raso' : 'bloca'; p.action = 'estirada'; p.actionLock = 0.55; }
-  } else if ((c.type === 'pase' || c.type === 'tiro' || c.type === 'elevado') && owns) kickBall(s, p, input.move, c);
-  else if (c.type === 'regate' && owns && s.takerId !== p.id) dribbleMove(s, p, input.move, c.long);
+  } else if ((c.type === 'pase' || c.type === 'tiro' || c.type === 'elevado') && owns) kickBall(s, p, move, c);
+  else if (c.type === 'regate' && owns && s.takerId !== p.id) dribbleMove(s, p, move, c.long);
   else if (c.type === 'cambiar' && !owns && !s.humans && !isKeeper(p)) askHelp(s, p);
   else if (c.type === 'pedir-balon' && !owns) {
     s.callForBall = 1.6;

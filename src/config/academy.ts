@@ -39,4 +39,4 @@ export const RESERVE_NAMES: Record<string, string> = {
  * `level`: nivel del filial según el del primer equipo. `years`: lo máximo que te tienen. `gap`: cuánto por debajo del primer equipo puedes estar para que te suban.
  * `betUntil`: hasta qué edad te guarda los minutos el club pequeño que te hace debutar ya.
  */
-export const ACADEMY = { ages: [16, 17], size: 10, minOvr: 54, above: [8, 21], star: 88, second: 0.5, level: { base: 57, from: 68, per: 0.45, max: 69 }, years: 2, gap: 10, coach: 12, form: 2, wage: 120, betUntil: 19, relations: 6 } as const;
+export const ACADEMY = { countries: ['ES', 'EN', 'DE', 'IT', 'FR', 'PT', 'NL', 'BR', 'AR'] as readonly string[], ages: [16, 17], size: 10, minOvr: 54, above: [8, 21], star: 88, second: 0.5, level: { base: 57, from: 68, per: 0.45, max: 69 }, years: 2, gap: 10, coach: 12, form: 2, wage: 120, betUntil: 19, relations: 6 } as const;

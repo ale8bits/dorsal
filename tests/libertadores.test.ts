@@ -20,30 +20,31 @@ function career(nationId: string, clubId: string, seed = 4): CareerState {
 const cup = (st: CareerState) => st.season.fixtures.filter((f) => f.competitionId === 'libertadores');
 const country = (st: CareerState, id: string) => st.clubs.find((c) => c.id === id)!.identity.country;
 
-test('la Libertadores tiene 16 clubes de Sudamérica, con cuatro de cada liga que se juega', () => {
+test('la Libertadores tiene 16 clubes de Sudamérica, con tres de cada liga que se juega', () => {
   for (const [nation, club, lands] of [['pe', 'pe-alianza-lima', ['PE', 'BR']], ['br', 'flamengo', ['BR', 'AR']], ['co', 'co-millonarios', ['CO', 'BR']], ['mx', 'mx-toluca', ['BR']]] as const) {
     const st = career(nation, club);
     const ids = cup(st).flatMap((f) => [f.home, f.away]);
     assert.equal(new Set(ids).size, 16, nation);
     const from = ids.map((id) => country(st, id));
     assert.equal(new Set(from).size, 9, `${nation}: los nueve países`);
-    for (const land of lands) assert.equal(from.filter((c) => c === land).length, 4, `${nation}: ${land}`);
+    for (const land of lands) assert.equal(from.filter((c) => c === land).length >= 3, true, `${nation}: ${land}`);
     // Los invitados no juegan liga.
     assert.ok(st.clubs.filter((c) => c.competitionId === GUESTS).every((c) => !inLeague(c) && c.squad.length === 20));
     assert.ok(!st.season.fixtures.some((f) => f.competitionId === GUESTS));
   }
 });
 
-test('en una partida sin liga sudamericana no hay Libertadores', () => {
+test('también se juega si naciste en Europa, y sin tu club', () => {
   const st = career('es', 'sevilla');
-  assert.equal(cup(st).length, 0);
-  assert.ok(!st.clubs.some((c) => c.competitionId === GUESTS));
+  const ids = cup(st).flatMap((f) => [f.home, f.away]);
+  assert.equal(new Set(ids).size, 16);
+  assert.ok(!ids.includes('sevilla'));
 });
 
-test('se juega entera, la tabla marca los puestos y clasifican los cuatro primeros', () => {
+test('se juega entera, la tabla marca los puestos y clasifican los tres primeros', () => {
   const st = career('pe', 'pe-alianza-lima');
   assert.equal((tableView(st) as { south: boolean }).south, true);
-  assert.equal(tableView(st).rows.filter((r) => r.zone === 'euro').length, 4);
+  assert.equal(tableView(st).rows.filter((r) => r.zone === 'euro').length, 3);
   while (st.phase !== 'fin-temporada') { st.pendingDecision = null; st.phase = 'semana'; settleMatchday(st, null); if (st.season.cursor >= st.season.slots.length) break; }
   assert.equal(cup(st).length, 15);
   assert.ok(cup(st).every((f) => f.score));

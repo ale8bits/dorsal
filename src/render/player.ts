@@ -79,7 +79,7 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
     ctx.transform(1, 0, Math.sin(p.actionLock * 19) * 0.34, 1, 0, 0);
   } else {
     ctx.translate(0, -bob * u);
-    ctx.transform(1, 0, -run * 0.13 + tired * -0.1, 1, 0, 0); // se inclina al correr
+    ctx.transform(1, 0, -run * 0.13 + (shape?.headDown ? -0.1 : 0), 1, 0, 0); // se inclina al correr
     if (shape?.turn !== undefined) ctx.scale(Math.abs(shape.turn) < 0.25 ? 0.25 : shape.turn, 1);
     if (shape?.tilt) ctx.rotate(shape.tilt);
     if (shape?.flip) { ctx.translate(0, -u * 10); ctx.rotate(shape.flip); ctx.translate(0, u * 10); }

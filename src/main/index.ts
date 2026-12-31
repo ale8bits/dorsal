@@ -36,6 +36,7 @@ import * as screens from '../ui/screens.ts';
 import { LiveGala } from './gala.ts';
 import { LiveMatch } from './live.ts';
 import { Folds } from './folds.ts';
+import { week, WEEK_START, type Plan, type WeekLook } from '../ui/week.ts';
 import { MenuMotion } from './menu.ts';
 import { Breathing } from './rest.ts';
 import { LiveShootout } from './shootout.ts';
@@ -64,6 +65,7 @@ let tab = 'semana';
 /** Celular: las pestañas de «Más», desplegadas. */
 let more = false;
 const folds = new Folds();
+const weekLook: WeekLook = { ...WEEK_START };
 type Live = LiveMatch | LiveDrill | LiveShootout | LivePractice | LiveHall | LivePark;
 let live: Live | null = null;
 /** Lo último que elegiste practicar. */
@@ -102,7 +104,7 @@ function careerScreen(): string {
   if (st.phase === 'mercado' && st.table) return dealRoom();
   if (st.phase === 'mercado') return flow.market(st);
   if (parking && st.phase === 'semana') return parkScreen(parkView(st));
-  const body = { semana: screens.week, tabla: screens.table, equipo: screens.squad, vida: lifeTab, jugadas: skillsTab, redes: socialTab, contrato: screens.contract, historial: screens.history }[tab];
+  const body = { semana: (s: typeof st) => week(s, weekLook), tabla: screens.table, equipo: screens.squad, vida: lifeTab, jugadas: skillsTab, redes: socialTab, contrato: screens.contract, historial: screens.history }[tab];
   return screens.shell(st, tab, body ? body(st) : screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off));
 }
 
@@ -136,6 +138,9 @@ function render(): void {
   if (live) return;
   if (screen === 'career' && !game.state) screen = 'title';
   root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'create' ? create(draft, options.nations, startOptions(draft.nationId, draft.roll)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
+  root.classList.add('menus');
+  if (weekLook.fresh === 'info') root.querySelector('.sheet-open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  weekLook.fresh = '';
   if (screen === 'career') floatingExit(root);
   const st = game.state;
   const scene = st && (momentView(st)?.type ?? (game.talk ? `charla${game.talk.step}` : resting ? 'descanso' : ''));
@@ -158,7 +163,7 @@ function render(): void {
 function leaveMatch(): void { live?.unmount(); live = null; leaveWide(); }
 /** En un amistoso de dos, cada uno usa su mitad del teclado. */
 const guest = (): Controls | null => { const two = game.quick !== null && friendly.players === 2 && screen !== 'sala'; controls.scheme = two ? LEFT_HALF : LAYOUTS[layout()]; return two ? rival : null; };
-function enter(next: Live): void { show?.stop(); show = null; if (!(next instanceof LiveShootout)) guest(); motion.stop(); music.stop(); live = next; live.mount(root); }
+function enter(next: Live): void { show?.stop(); show = null; if (!(next instanceof LiveShootout)) guest(); motion.stop(); music.stop(); root.classList.remove('menus'); live = next; live.mount(root); }
 /** La sala de dos celulares. Si la otra persona cambia algo o se va, se ve al momento. */
 const room = new Room({
   change: () => { if (screen === 'sala') render(); },
@@ -204,6 +209,8 @@ const commands: Record<string, (arg: string) => void> = {
   },
   tab: (t) => { if (t !== tab) window.scrollTo(0, 0); tab = t; },
   more: () => { more = !more; },
+  plan: (p) => { weekLook.plan = p as Plan; weekLook.fresh = 'plan'; },
+  info: (i) => { const open = root.querySelector('.tile.on')?.getAttribute('data-arg'); weekLook.info = open === i ? '' : i; weekLook.fresh = 'info'; },
   act: (a) => {
     window.scrollTo(0, 0);
     if (a === 'descansar') resting = (game.state?.season.actionsLeft ?? 0) > 0;

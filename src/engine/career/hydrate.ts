@@ -1,5 +1,6 @@
 import type { Catalog, CareerState } from '../../types/index.ts';
 import { startSeason } from './season.ts';
+import { joinHome } from './homeland.ts';
 import { joinGuests } from './libertadores.ts';
 import { buildClubs, FIRST_YEAR, homeMaker, inLeague, nationClubId } from './world.ts';
 
@@ -30,5 +31,6 @@ export function completeWorld(st: CareerState, catalog: Catalog): void {
   const later = st.date.year - FIRST_YEAR;
   for (const c of missing) for (const q of c.squad) q.birth = { ...q.birth, year: q.birth.year + later };
   st.clubs.push(...missing);
-  st.clubs = joinGuests(st.clubs, catalog, aliases, homeMaker(catalog, st.seed, st.date.year, aliases));
+  const make = homeMaker(catalog, st.seed, st.date.year, aliases);
+  st.clubs = joinGuests(joinHome(st.clubs, catalog, st.player.nationality, aliases, make), catalog, aliases, make);
 }

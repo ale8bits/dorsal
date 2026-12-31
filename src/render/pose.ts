@@ -145,7 +145,8 @@ export function shapeOf(p: MatchPlayer, time: number, run: number): Shape | null
   // Lesionado: en el suelo, encogido y agarrándose la pierna.
   if (p.action === 'suelo' && p.hurt && p.actionLock > 0.3) return { lie: true, legs: [-1.2, -1.75 + Math.sin(time * 7) * 0.12, 1.5, 2], arms: [-0.7, -0.6], elbows: [-0.5, -0.4] };
   if (p.action === 'suelo') return p.actionLock < 0.3 ? { legs: KNEEL, rise: -2.8, arms: [0.3, -0.9], tilt: 0.3 } : null;
-  if (!p.mood && p.energy < 25 && run < 0.08 && p.action === 'libre') return { tilt: 0.5, arms: [-0.75, -0.95], elbows: [0.25, 0.25], legs: [-0.45, -0.6, 0.35, 0.35], rise: -0.8 + Math.sin(time * 5) * 0.4, headDown: true };
+  // Cansado y quieto: de pie, con las manos en la cintura. Nada de agacharse.
+  if (!p.mood && p.energy < 25 && run < 0.08 && p.action === 'libre') return { arms: [0.8, -0.8], elbows: [-1.45, 1.45], legs: [0.08, -0.08, 0, 0], rise: Math.sin(time * 5) * 0.25 };
   if (p.mood?.kind === 'lanza') { const k = 1 - p.mood.left / 0.36; return { arms: [-3.1 + k * 2, -2.9 + k * 2], elbows: [-0.3 + k * 0.3, -0.3 + k * 0.3], tilt: -0.2 + k * 0.5, legs: [0.4, -0.35, 0.3, 0.1] }; }
   if (!p.mood || p.action === 'barrida' || p.action === 'tiro' || p.action === 'pase') return null;
   switch (p.mood.kind) {

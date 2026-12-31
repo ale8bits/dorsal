@@ -53,6 +53,7 @@ test('pedirla a toques no la pasa al recibir; una pulsación nueva o mantenida, 
   assert.equal(run(45, (c, i) => c.press('pass', i < 70)).passes.length, 1);
   // Un roce no da el pase: la barra pide un mínimo.
   assert.deepEqual(run(0, (c, i) => c.press('pass', i >= 60 && i < 64)).passes, []);
-  // Quien no la pedía pasa al primer toque.
-  assert.equal(run(0, (c, i) => c.press('pass', i >= 30 && i < 40)).passes.length, 1);
+  // Lo pulsado antes de recibir no es un pase: primero se controla.
+  assert.deepEqual(run(0, (c, i) => c.press('pass', i >= 30 && i < 40)).passes, []);
+  assert.equal(run(0, (c, i) => c.press('pass', i >= 42 && i < 52)).passes.length, 1);
 });

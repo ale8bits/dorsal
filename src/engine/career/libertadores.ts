@@ -8,9 +8,9 @@ const L = BALANCE_CONFIG.libertadores;
 /** Clubes de otros países sudamericanos: solo existen para el torneo, sin liga ni fichajes. */
 export const GUESTS = 'sudamerica';
 
-/** Ligas sudamericanas que se juegan en esta partida. */
+/** Ligas sudamericanas que se juegan en esta partida; las segundas divisiones (`liga-br2`) no dan plaza. */
 export function southLeagues(clubs: readonly Club[]): string[] {
-  return [...new Set(clubs.filter((c) => c.tier < 5 && !c.parentId && !c.lower && L.countries.includes(c.identity.country) && c.competitionId !== 'mundo' && c.competitionId !== 'seleccion' && c.competitionId !== 'archivo' && c.competitionId !== GUESTS).map((c) => c.competitionId))];
+  return [...new Set(clubs.filter((c) => c.tier < 5 && !c.parentId && !c.lower && L.countries.includes(c.identity.country) && c.competitionId !== 'mundo' && c.competitionId !== 'seleccion' && c.competitionId !== 'archivo' && c.competitionId !== GUESTS && !/\d$/.test(c.competitionId)).map((c) => c.competitionId))];
 }
 
 /** Trae a los dos mejores de cada país sudamericano sin liga en la partida. */
