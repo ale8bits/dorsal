@@ -4,6 +4,7 @@ import { YOUTH } from './youth.ts';
 import { LEAGUES, NATIONS, WORLD_CLUBS } from './clubs.ts';
 import { LOOKS } from './looks.ts';
 import { ROSTERS } from './rosters.ts';
+import { COACHES, SITUATIONS } from './situation.ts';
 
 const words = (text: string): string[] => text.trim().split(/\s+/);
 
@@ -23,7 +24,8 @@ export const CATALOG: Catalog = {
   homes: HOMES,
   majors: MAJORS,
   world: WORLD_CLUBS,
-  rosters: Object.fromEntries(Object.entries(ROSTERS).map(([id, r]) => [id, roster(r)])),
+  rosters: Object.fromEntries(Object.entries(ROSTERS).map(([id, r]) => { const seed = roster(r); return [id, { ...seed, coach: COACHES[id] ?? seed.coach }]; })),
+  situations: SITUATIONS,
   firstNames: words('Adrián Bruno Carlos Dani Emil Fabio Gael Hugo Iker Jonas Kai Leo Marco Nico Óscar Pablo Quim Rafa Samu Teo Unai Víctor Yago Álex Bastian Cédric Diego Enzo Finn Giulio Henrik Ivo Joel Koen Lars Milan Noah Owen Pietro Ruben Sven Thijs Luca Matteo Jamal Kofi Tariq Amadou Yusuf Ibra Luka Mateo Tomás Joaquín Damián Rayan Elias Theo Max Felix'),
   lastNames: words('Aranda Benítez Cuesta Duarte Espino Ferrer Galván Herrero Ibarra Jurado Lozano Medrano Navas Ochoa Paredes Quiroga Robles Salinas Tejada Urrutia Valdés Zamora Bakker Dekker Visser Hendriks Mulder Smit Bosman Vermeer Keller Brandt Vogel Richter Lange Weber Kraus Rossi Moretti Conti Greco Ferri Marini Villa Bennett Clarke Foster Hughes Palmer Walsh Reid Diallo Traoré Mensah Okafor Camara Sané Bello Novak Petrov Kovac Horvat Silva Moura Teixeira Nunes Rocha Vidal Rojas Acosta Peralta Ríos Cabral Lemos Haddad Nasri Eriksen Lund Berg Olsen'),
 };

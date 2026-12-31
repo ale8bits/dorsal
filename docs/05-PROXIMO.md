@@ -10,6 +10,8 @@ La tanda anterior (gala, defensas, regate y el toque largo al deslizar) está he
 
 4. **Nombre:** desde el 30-12-2026 el juego se llama Dorsal. Por dentro siguen `fc.ballszn.app`, la firma y las claves de guardado `ballszn_fc_…`: cambiarlas haría perder la partida.
 
+5. **Modo Mánager, fases 2, 3 y 4** (la 1 está en la v23; lo que falta de cada una, en `04-HITOS.md`). Los datos de `data/situation.ts` son del 31-12-2026: conviene refrescarlos antes de cada fase.
+
 ## Cómo funciona «Dos celulares»
 
 - Uno crea la partida y el otro la busca; si no aparece, se escribe la dirección. Mismo wifi, o uno conectado a la zona wifi del otro.

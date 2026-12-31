@@ -81,7 +81,7 @@ export function stepPenalty(s: MatchState, input: MatchInput, second: MatchInput
       const bar = Math.max(foot.shotCharge ?? 0, foot.passCharge ?? 0, foot.loftCharge ?? 0, foot.throughCharge ?? 0);
       if (bar > 0) k.power = Math.max(0.2, bar);
       const c = foot.command;
-      if (c?.type === 'tiro' || c?.type === 'elevado' || c?.type === 'pase') { k.power = clamp(c.power ?? 0.5, 0.2, 1); k.style = c.type === 'tiro' ? 'fuerte' : c.type === 'pase' ? 'raso' : 'picado'; }
+      if ((c?.type === 'tiro' && !c.tap) || c?.type === 'elevado' || c?.type === 'pase') { k.power = clamp(c.power ?? 0.5, 0.2, 1); k.style = c.type === 'tiro' ? 'fuerte' : c.type === 'pase' ? 'raso' : 'picado'; }
       else if (k.timer < P.seconds) return true;
     } else if (k.timer < k.wait) return true;
     k.stage = 'carrera';

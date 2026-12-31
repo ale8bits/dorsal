@@ -4,6 +4,7 @@ import { Camera } from './camera.ts';
 import { drawGoal, drawPitch } from './pitch.ts';
 import { drawAim, drawCharge, drawOffside, Juice, type Charge } from './juice.ts';
 import { drawPlayer } from './player.ts';
+import { lean } from './dive.ts';
 import { drawSupport } from './support.ts';
 import { Gait, spriteEdge } from './gait.ts';
 import { drawHalf } from './training.ts';
@@ -157,6 +158,7 @@ export class Scene {
 
   private player(s: MatchState, v: MatchVisuals, p: MatchPlayer, dt: number): void {
     const pose = this.gait.pose(p, dt);
+    if (p.dive && p.action === 'estirada') { pose.lean = lean(this.camera, p, p.dive); pose.speed = 0; }
     const at = this.camera.project(p.pos.x, p.pos.y);
     if (at.x < -80 || at.x > this.camera.width + 80) return;
     const u = this.camera.scaleAt(p.pos.y) * 0.118;
@@ -262,7 +264,7 @@ export class Scene {
     const dust = s.pitch.surface === 'cesped-mojado' ? 'rgba(200,230,240,.8)' : s.pitch.surface === 'cemento' ? 'rgba(220,205,180,.7)' : 'rgba(120,96,52,.75)';
     for (const p of s.players) {
       const speed = Math.hypot(p.vel.x, p.vel.y);
-      const slide = p.action === 'barrida' || (p.action === 'estirada' && p.actionLock > 0);
+      const slide = p.action === 'barrida' || (p.dive != null && p.action === 'estirada' && p.dive.t > p.dive.air && p.dive.t < p.dive.air + 0.25);
       const turning = speed > 4 && Math.cos(Math.atan2(p.vel.y, p.vel.x) - p.facing) < 0.6;
       const dash = p.action === 'sprint' && speed > 6;
       if (dt > 0 && ((slide || turning) ? Math.random() < 0.55 : dash && Math.random() < 0.14)) this.particles.push({ x: p.pos.x, y: p.pos.y, z: 0.1, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, vz: 1 + Math.random(), life: 0.45, max: 0.45, color: dust, size: 0.16 });

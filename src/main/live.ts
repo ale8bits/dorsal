@@ -130,7 +130,7 @@ export class LiveMatch {
   private wait(on: boolean): void {
     this.waiting = on;
     document.querySelector('.match')!.classList.toggle('waiting', on);
-    document.getElementById('overlay')!.innerHTML = on ? lineupPanel(lineupView(this.game.view()!, this.game.match!), this.cup(), this.game.quick ? '' : plotLine(this.game.view()!)) : '';
+    document.getElementById('overlay')!.innerHTML = on ? lineupPanel(lineupView(this.game.view()!, this.game.match!), this.cup(), this.game.team ? '' : plotLine(this.game.view()!)) : '';
   }
   private cup(): string { const m = this.game.match!; return this.game.quick ? 'Amistoso' : competitionName(this.game.view()!, m.competitionId, m.teams.local.clubId); }
   /** De las alineaciones al campo: con la salida de los equipos o directo al saque. */
@@ -191,7 +191,7 @@ export class LiveMatch {
     this.last = now;
     if (this.replay >= 0) { this.drawReplay(dt); return; }
     if (this.talk) return;
-    if (match.phase === 'descanso' && !this.paused && match.phaseTimer < 0.9 && !this.net && !this.game.quick && halftimeDue(state, match)) { this.locker(state, match); return; }
+    if (match.phase === 'descanso' && !this.paused && match.phaseTimer < 0.9 && !this.net && !this.game.team && halftimeDue(state, match)) { this.locker(state, match); return; }
     if (this.cinema.on) {
       if (this.controls.read(TICK, true, false).command || this.controls.brief) this.cinema.skip();
       if (this.cinema.on) { this.cinema.frame(match, this.visuals, dt); return; }
@@ -229,11 +229,11 @@ export class LiveMatch {
       this.scene.nextId = nextHint(match);
       updateHud(hudView(state, match), aimedPads(match, match.controlledPlayerId, this.scene.pointing ?? { x: 0, y: 0 }));
       if (this.duo) padLabels(padFor(match, match.secondPlayerId ?? null), true, '2');
-      const goal = this.game.quick || state?.phase === 'despedida' ? null : liveGoal(state, match);
+      const goal = this.game.team || state?.phase === 'despedida' ? null : liveGoal(state, match);
       updateGoal(dareView(this.game.dare) ?? goal);
       if (this.game.dare && this.game.dare.state !== this.dared) this.dareTurn(this.game.dare.state);
       if (goal?.done && goal.sure && !this.goalDone) { this.goalDone = true; this.toast('🎯 Objetivo cumplido'); }
-      const note = this.game.quick ? null : this.notes.next(match);
+      const note = this.game.team ? null : this.notes.next(match);
       if (note?.title) this.banner(note.title, note.text); else if (note) this.toast(note.text);
       this.scene.minimap(document.getElementById('minimap') as HTMLCanvasElement, match, this.visuals);
       const heat = this.scene.camera.tension;
@@ -385,7 +385,7 @@ export class LiveMatch {
     const [state, m, overlay] = [this.game.view()!, this.mine, document.getElementById('overlay')!];
     this.talk?.stop(); this.talk = null;
     if (this.game.needsShootout()) overlay.innerHTML = endPanel(hudView(state, m), title, true);
-    else this.after = new LiveAfter(overlay, hudView(state, m), afterView(state, m, this.game.quick !== null), m.pitch, title);
+    else this.after = new LiveAfter(overlay, hudView(state, m), afterView(state, m, this.game.team), m.pitch, title);
     overlay.querySelector<HTMLButtonElement>('.btn.go')?.focus();
   }
 

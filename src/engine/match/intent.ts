@@ -36,11 +36,25 @@ export function kickIntent(s: MatchState, p: MatchPlayer, aim: Vec2, button: Kic
   return (back || (d > I.far && off > I.mouth)) && mateAhead(s, p, angle, 42) ? 'pasa' : null;
 }
 
+/** Toque corto de A: sale al momento y sin fuerza. A portería si la tienes a mano; si no, al compañero que mejor te venga. */
+function tapBall(s: MatchState, p: MatchPlayer, aim: Vec2, corner: number | undefined): void {
+  const T = I.tap;
+  const goal = goalOf(s, p.side);
+  const d = dist(p.pos, goal);
+  const angle = Math.hypot(aim.x, aim.y) < 0.3 ? p.facing : Math.atan2(aim.y, aim.x);
+  const wide = apart(angle, Math.atan2(-p.pos.y, goal.x - p.pos.x)) > T.open;
+  const mate = receiverFor(s, p, aim, 'raso');
+  const shot = !isKeeper(p) && d < T.range && !(wide && mateAhead(s, p, angle, 42)) && Math.cos(angle) * dirOf(p.side) > -0.4;
+  if (shot) shoot(s, p, T.power, corner, 0, false, false, T.height);
+  else pass(s, p, mate, 'raso');
+}
+
 export function kickBall(s: MatchState, p: MatchPlayer, aim: Vec2, c: Kick): void {
   const intent = kickIntent(s, p, aim, c.type);
   const goal = goalOf(s, p.side);
   const corner = Math.abs(aim.y) > 0.2 ? Math.sign(aim.y) * (s.pitch.goalWidth / 2 - 0.7) : undefined;
-  if (c.type === 'pase') {
+  if (c.type === 'tiro' && c.tap) tapBall(s, p, aim, corner);
+  else if (c.type === 'pase') {
     // Rasa y colocada: a ras de hierba, con menos fuerza que la A.
     if (intent === 'tira') shoot(s, p, clamp(0.3 + c.power * 0.5, 0.3, 0.8), corner, 0, false, false, 0.35);
     else pass(s, p, receiverFor(s, p, aim, c.kind, c.power), c.kind, undefined, c.kind === 'raso' || c.kind === 'filtrado' ? c.power : 0);

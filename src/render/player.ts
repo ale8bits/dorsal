@@ -39,6 +39,8 @@ export interface Pose {
   stride: number;
   speed: number;
   time: number;
+  /** Cuerpo tendido en el aire o en el suelo: giro en pantalla, cuánto se ve de largo y altura sobre el césped, en píxeles del muñeco. */
+  lean?: { angle: number; long: number; up: number };
 }
 
 /**
@@ -67,8 +69,9 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
   ctx.translate(px, py);
   ctx.fillStyle = 'rgba(8,16,12,.34)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, u * (lying ? 9 : 5.4), u * 1.9, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, u * (lying ? 9 : pose.lean ? 5.4 + Math.abs(Math.sin(pose.lean.angle)) * 5 : 5.4), u * 1.9, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (pose.lean) { ctx.translate(0, -pose.lean.up * u); ctx.rotate(pose.lean.angle); ctx.scale(1, pose.lean.long); }
   ctx.scale(flip, 1);
   if (lying) {
     ctx.translate(-u * 6, -u * (p.action === 'estirada' ? p.save === 'alto' ? 11 : 4 : 1.5));

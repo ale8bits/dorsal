@@ -22,3 +22,4 @@ export * from './park.ts';
 export type * from './plot.ts';
 export type * from './origin.ts';
 export type * from './role.ts';
+export type * from './manager.ts';

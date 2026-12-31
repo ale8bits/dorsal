@@ -5,5 +5,6 @@ export const STYLES: Record<PlayStyle, { name: string; tip: string }> = {
   contra: { name: 'Contragolpe', tip: 'Te esperan y salen volando. No te vayas todo el equipo arriba.' },
   posesion: { name: 'Posesión', tip: 'No la sueltan. Corta líneas de pase antes de entrar.' },
   directo: { name: 'Juego directo', tip: 'Balones largos y cuerpo a cuerpo. Gana el rechace.' },
+  bandas: { name: 'Juego por bandas', tip: 'Abren el campo y centran. Dobla la marca en los costados.' },
   equilibrio: { name: 'Equilibrado', tip: 'Sin rarezas. Gana quien acierte más.' },
 };

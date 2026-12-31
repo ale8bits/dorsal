@@ -44,6 +44,6 @@ export function create(d: Draft, nations: { id: string; name: string }[], v: Sta
     <div class="look"><span>Piel</span>${dots('skin', SKINS, d.look.skin)}</div>
     <div class="look"><span>Pelo</span><button class="chip" data-cmd="hair" data-arg="1">${HAIR_NAMES[d.look.hair]} ›</button>${dots('haircolor', HAIRS, d.look.hairColor)}</div>` : ''}
     ${d.heir || v.players ? '' : `<label class="check"><input type="checkbox" id="f-alias" ${d.aliases ? 'checked' : ''}> Usar clubes y jugadores ficticios</label>`}
-    <div class="actions">${btn(d.heir ? 'resume' : 'title', 'Volver')}${btn('start', v.street ? 'Empezar en el barrio' : `Empezar en ${v.club.name}`, { tone: 'go' })}</div>
+    <div class="actions">${btn(d.heir ? 'resume' : 'create', 'Volver')}${btn('start', v.street ? 'Empezar en el barrio' : `Empezar en ${v.club.name}`, { tone: 'go' })}</div>
   </section></main>`;
 }

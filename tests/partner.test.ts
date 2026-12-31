@@ -8,6 +8,7 @@ import { startSeason } from '../src/engine/career/season.ts';
 import { createCareer } from '../src/engine/career/world.ts';
 import { duoOf } from '../src/engine/match/flair.ts';
 import { runMatch, stepMatch } from '../src/engine/match/step.ts';
+import type { MatchState } from '../src/types/index.ts';
 
 const career = (seed = 4) => {
   const st = createCareer(CATALOG, { name: 'Leo', nationId: 'es', archetype: 'DC', position: 'DC', jersey: 9, seed, clubId: 'rmadrid', aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 } });
@@ -33,21 +34,31 @@ test('la química sube con partidos y goles a medias, y solo con quien sigue en 
   assert.ok(memoryOf(st).partners!.length <= 30);
 });
 test('en el campo, tu socio te la da más', () => {
+  // La misma jugada muchas veces, y solo cambia el azar: un partido entero depende de demasiadas cosas.
+  // Varias veces en las que recibe el balón, en varios partidos.
+  const moments: { s: MatchState; mate: string }[] = [];
+  for (const seed of [1, 2, 3]) {
+    const m = prepareMatch(career(seed), 120, true)!;
+    m.controlledPlayerId = null;
+    const me = m.players.find((p) => p.id === m.userId)!;
+    const mate = m.players.find((p) => p.side === me.side && p !== me && p.position === 'MC')!.id;
+    let had = false;
+    runMatch(m, (s) => { const has = s.phase === 'en-juego' && s.ballOwnerId === mate; if (has && !had) moments.push({ s: structuredClone(s), mate }); had = has; return false; });
+  }
   const passes = (level: number): number => {
     let n = 0;
-    for (let seed = 1; seed <= 4; seed++) {
-      const m = prepareMatch(career(seed), 60, true)!;
-      m.controlledPlayerId = null;
-      const me = m.players.find((p) => p.id === m.userId)!;
-      const mate = m.players.find((p) => p.side === me.side && p !== me && p.position === 'MC')!;
-      if (level) m.partner = { id: mate.id, level };
-      let last: unknown = null;
-      runMatch(m, (s) => { if (s.pass && s.pass !== last && s.pass.fromId === mate.id) { last = s.pass; if (s.pass.toId === me.id) n++; } return false; });
+    for (const [k, at] of moments.entries()) for (let seed = 1; seed <= 12; seed++) {
+      const s = structuredClone(at.s);
+      const { mate } = at;
+      s.rngStep = (seed + k * 12) * 7919;
+      if (level) s.partner = { id: mate, level };
+      for (let i = 0; i < 240 && s.ballOwnerId === mate && s.phase === 'en-juego'; i++) stepMatch(s);
+      if (s.pass?.fromId === mate && s.pass.toId === s.userId) n++;
     }
     return n;
   };
   const [without, withIt] = [passes(0), passes(3)];
-  assert.ok(withIt > without, `${withIt} pases con socio y ${without} sin él`);
+  assert.ok(withIt > without, `${withIt} pases con socio y ${without} sin él, de ${moments.length * 12}`);
 });
 test('el gol a medias se celebra en pareja', () => {
   const m = prepareMatch(career(), 60, true)!;

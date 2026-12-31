@@ -21,7 +21,7 @@ export const has = (s: MatchState, p: MatchPlayer, id: SkillId): boolean => (p.i
 export function planOf(s: MatchState, side: Side) {
   const m = M.mentalities[s.teams[side].mentality];
   const x = BALANCE_CONFIG.styles[s.teams[side].style ?? 'equilibrio'];
-  return { lineHeight: m.lineHeight + x.line, risk: clamp(m.risk + x.risk, 0.05, 1), pressers: Math.max(1, m.pressers + x.pressers), through: x.through, long: x.long, carry: x.carry };
+  return { lineHeight: m.lineHeight + x.line, risk: clamp(m.risk + x.risk, 0.05, 1), pressers: Math.max(1, m.pressers + x.pressers), through: x.through, long: x.long, carry: x.carry, wide: x.wide ?? 0 };
 }
 /** Interpola [valor a 50, valor a 99]. */
 export const bySkill = ([lo, hi]: readonly [number, number], skill: number): number =>

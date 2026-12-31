@@ -16,6 +16,7 @@ import type { Memory } from './memory.ts';
 import type { Life } from './life.ts';
 import type { Deeds } from './role.ts';
 import type { GoalId, PressItem, Story } from './story.ts';
+import type { ManagerState } from './manager.ts';
 
 export interface SeasonRecord {
   year: number;
@@ -166,6 +167,8 @@ export interface CareerState {
   lineage?: Lineage;
   /** Con qué historia empezaste; falta en partidas antiguas. */
   origin?: OriginId;
+  /** Carrera de mánager: entonces `player` solo pone tu nombre y tu cara. */
+  manager?: ManagerState;
 }
 
 export type LoadResult =

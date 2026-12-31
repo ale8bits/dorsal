@@ -22,7 +22,7 @@ export class Folds {
       panel.classList.add('fold');
       head.tabIndex = 0;
       head.setAttribute('role', 'button');
-      show(this.chosen.get(key) ?? first);
+      show(this.chosen.get(key) ?? (first || panel.dataset.open !== undefined));
       first = false;
       head.onclick = () => { const open = panel.classList.contains('shut'); this.chosen.set(key, open); show(open); };
       head.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.click(); } };

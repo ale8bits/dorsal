@@ -12,6 +12,7 @@ import { aiMove, airMove, follow, letsDrop } from './aerial.ts';
 import { strictness } from './referee.ts';
 import { shotEnded, trackOf } from './track.ts';
 import { credit } from './roles.ts';
+import { armOf, diving, landed, startDive } from './dive.ts';
 import { RATE } from '../../config/roles.ts';
 
 const M = BALANCE_CONFIG.match;
@@ -199,23 +200,26 @@ function keeperTouch(s: MatchState, p: MatchPlayer, d: number, speed: number): b
   const b = s.ball;
   const g = M.goalkeeper;
   const shot = s.shot && s.shot.side !== p.side ? s.shot : null;
+  const down = landed(p);
+  if (down && (d > g.dive.arms || b.z > 0.8)) return false;
   if (!shot) {
     if (d > 1.3 || b.z > 2.6) return false;
     if (speed > 6 && byId(s, s.lastTouchId)?.side !== p.side) p.rating += b.z > 1 ? RATE.claim : 0.05;
     const high = b.z;
     gainBall(s, p);
     // Por alto la baja del aire; rasa, se agacha a por ella.
-    if (p.hands && speed > 3) { p.save = high > 1.5 ? 'punos' : 'bloca'; p.action = 'estirada'; p.actionLock = 0.45; }
+    if (p.hands && speed > 3 && !p.dive) { p.save = high > 1.5 ? 'punos' : 'bloca'; p.action = 'estirada'; p.actionLock = 0.45; }
     p.think = 1.2;
     return true;
   }
   const reach = bySkill(g.reach, p.skill.goalkeeping) * (p.action === 'estirada' ? 1 : 0.62) * (shot.dive ? 1.5 : 1) * (has(s, p, 'reflejos') ? FX.reflejos[1]! : 1);
+  const arm = armOf(p, b.y - p.pos.y);
   // Se decide cuando el balón pasa a su altura, no antes.
-  if (shot.keeperActed || Math.abs(b.x - p.pos.x) > 0.8 || d > reach) return false;
+  if (shot.keeperActed || Math.abs(b.x - p.pos.x) > 0.8 || d > reach + arm) return false;
   if (shot.dive && (Math.abs(b.y) > s.pitch.goalWidth / 2 || b.z > s.pitch.goalHeight)) return false;
   shot.keeperActed = true;
   p.save = saveKind(b.y - p.pos.y, b.z);
-  const stretch = Math.hypot(b.y - p.pos.y, Math.max(0, b.z - 1.5)) / reach;
+  const stretch = Math.hypot(Math.max(0, Math.abs(b.y - p.pos.y) - arm), Math.max(0, b.z - 1.5)) / reach;
   // Fuera de la línea y con el balón cerca, quien sabe achicar tapa casi todo.
   const tight = Math.abs(p.pos.x + dirOf(p.side) * s.pitch.length / 2) > 2.2 && has(s, p, 'achique') ? FX.achique : 0;
   const chance = shot.dive ? shot.dive.save + (has(s, p, 'parapenaltis') && shot.dive.save > 0 ? FX.parapenaltis : 0) : tight + bySkill(g.save, p.skill.goalkeeping) - stretch * g.stretchPenalty - Math.max(0, speed - 18) * g.speedPenalty
@@ -228,25 +232,27 @@ function keeperTouch(s: MatchState, p: MatchPlayer, d: number, speed: number): b
   emote(byId(s, shot.shooterId), 'lamento', 1.8);
   if (shot.xg > 0.25) for (const mate of s.players) if (mate.side === p.side && mate.position === 'DFC') emote(mate, 'aplauso', 1.6);
   s.lastTouchId = p.id;
+  // Toda parada a un lado acaba en el suelo.
+  if (!diving(p) && (p.save === 'raso' || p.save === 'alto')) startDive(p, Math.sign(b.y - p.pos.y) || 1, g.dive.speed[0]!, p.save === 'alto', g.dive.air * 0.6);
   p.action = 'estirada';
-  p.actionLock = 0.5;
+  if (!p.dive) p.actionLock = 0.5;
   // La que se puede, se atrapa; solo se despeja la muy fuerte o la que obliga a estirarse del todo.
   const h = g.hold;
-  if (rnd(s) < clamp(h.base - stretch * h.stretch - Math.max(0, speed - h.easy) * h.speed, 0.08, 0.98)) {
-    if (stretch < 0.5) p.save = 'bloca';
+  const full = Math.hypot(b.y - p.pos.y, Math.max(0, b.z - 1.5)) / reach;
+  if (rnd(s) < clamp(h.base - full * h.stretch - (p.dive ? h.dive : 0) - Math.max(0, speed - h.easy) * h.speed, 0.08, 0.98)) {
+    if (full < 0.5 || p.save === 'pie') p.save = 'bloca';
     // En una estirada cae abrazado al balón y se levanta con él.
-    if (p.save === 'raso' || p.save === 'alto' || p.save === 'pie') p.actionLock = 1.15;
     gainBall(s, p);
-    p.think = p.actionLock + 0.8;
+    p.think = p.dive ? 0.6 : p.actionLock + 0.8;
     return true;
   }
   // Rechace orientado: a córner si está estirado, a la banda si no.
   const out = Math.sign(b.y - p.pos.y || bell(s));
-  const toCorner = stretch > 0.55 && rnd(s) < 0.6;
+  const toCorner = full > 0.55 && rnd(s) < 0.6;
   const dir = dirOf(p.side);
   Object.assign(b, { vx: dir * (toCorner ? -5 : 5 + rnd(s) * 4), vy: out * (7 + rnd(s) * 5), vz: 2 + rnd(s) * 2, curl: 0 });
   if (toCorner) b.y = Math.sign(b.y || out) * Math.max(Math.abs(b.y), s.pitch.goalWidth / 2 + 0.4);
-  p.touchLock = 0.6;
+  p.touchLock = Math.max(0.6, p.dive ? p.actionLock - 0.2 : 0);
   s.shot = null;
   return true;
 }

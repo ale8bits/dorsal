@@ -84,3 +84,6 @@ input:not([type=checkbox]),select{border-width:1px;border-radius:8px}
 @media(max-width:1100px){.origins{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:721px){.create .stage{position:sticky;top:0;height:100dvh;align-self:start}}
 .teams .type.on em{color:var(--gold)}.create .form>.actions{background:#0f1120;padding-top:8px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.slot{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;padding:12px 14px;border-radius:10px;border:2px solid transparent;background:var(--card);color:var(--cream);font:inherit;text-align:left}.slot.on{border-color:var(--lime)}
+.slot b,.slot small{display:block}.slot b{overflow-wrap:anywhere}.slot small{color:var(--soft)}.slot em{font-style:normal;font-weight:800;font-size:1.3rem;color:var(--lime)}.slot-do{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.slot-do .btn{text-align:center}
+.slot.empty{display:block;border:2px dashed #ffffff2e;background:none;cursor:pointer;min-height:86px}.slot.empty:hover{border-color:var(--lime)}

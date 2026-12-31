@@ -35,7 +35,9 @@ Botones, como en DLS: **B** pasa (cuanto más lo aprietas, más lejos; a tope, a
 
 **Dos celulares:** en la app, Partido rápido → Dos celulares por wifi. Uno crea la partida y el otro la busca, los dos en el mismo wifi y con la misma versión.
 
-Ahí llevas a todo el equipo: sin balón cambias de jugador con **Q** (**U** el segundo jugador, **LB** en el mando, **C** en el celular). En la carrera solo llevas a tu jugador.
+Ahí llevas a todo el equipo: sin balón cambias de jugador con **Q** (**U** el segundo jugador, **LB** en el mando, **C** en el celular). En la carrera de jugador solo llevas al tuyo; en el Modo Mánager, a todos.
+
+**Modo Mánager** (fase 1): al empezar una carrera eliges si juegas o diriges. Llevas las cuentas, los contratos y la relación con la directiva y la afición de un club que parte de su situación real a 31-12-2026.
 
 ## Desarrollo
 

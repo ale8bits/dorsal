@@ -1,0 +1,154 @@
+import { BALANCE_CONFIG } from '../../config/balance.ts';
+import { MANAGER } from '../../config/manager.ts';
+import type { CareerState, Club, Honour, MatchState } from '../../types/index.ts';
+import { ageAt } from '../core/calendar.ts';
+import { clamp } from '../core/math.ts';
+import { ageClubs, promoteAndRelegate, qualifyEurope } from '../career/season.ts';
+import { openSeason, standings } from '../career/schedule.ts';
+import { clubOf, makeSquadPlayer, pick } from '../career/world.ts';
+import { dice, dt, myClub, note, pct } from './core.ts';
+import { book, moneyFor, signSquad, splitOf, shareOf, potOf, weeklyFlows } from './finance.ts';
+import { closeGoals, openGoals, trackGoals } from './goals.ts';
+import { summerMarket } from './market.ts';
+import { verdict } from './board.ts';
+
+
+/** Cubre los huecos de la plantilla con chicos del club, en los puestos que más faltan. */
+export function fillSquad(st: CareerState, club: Club): string[] {
+  const rng = dice(st);
+  const names = { firstNames: st.clubs.slice(0, 40).map((c) => pick(rng, c.squad).name.split(' ')[0]!), lastNames: st.clubs.slice(0, 40).map((c) => pick(rng, c.squad).name.split(' ').at(-1)!) };
+  const added: string[] = [];
+  const want = ['POR', 'POR', 'DFC', 'DFC', 'DFC', 'DFC', 'LI', 'LD', 'MCD', 'MCD', 'MC', 'MC', 'MC', 'EI', 'EI', 'ED', 'ED', 'DC', 'DC', 'DC'] as const;
+  const missing = [...want] as Club['squad'][number]['position'][];
+  for (const q of club.squad) { const at = missing.indexOf(q.position); if (at >= 0) missing.splice(at, 1); }
+  while (club.squad.length < want.length) {
+    const used = new Set(club.squad.map((q) => q.jersey));
+    let jersey = 2;
+    while (used.has(jersey)) jersey++;
+    const age = 17 + Math.floor(rng() * 3);
+    const q = makeSquadPlayer(`${club.id}-c${st.date.year}-${jersey}`, missing.shift() ?? 'MC', club.baseOvr + MANAGER.squad.filler + (rng() - 0.5) * 5, age, st.date.year, jersey, names, rng);
+    q.potential = clamp(q.potential + Math.round(rng() * 8), q.ovr, 97);
+    club.squad.push(q);
+    added.push(q.name);
+  }
+  return added;
+}
+
+/** Cierra el curso: cuentas del verano, premios, objetivos, ascensos y contratos que se acaban. */
+export function finishDt(st: CareerState): void {
+  const m = dt(st);
+  const year = st.season.year;
+  const rng = dice(st);
+  const club = myClub(st);
+  const fameBefore = m.fame;
+  const summer = MANAGER.money.weeksPerYear - (st.date.year * 52 + st.date.week - (year * 52 + BALANCE_CONFIG.career.seasonStartWeek));
+  const table = club ? standings(st, club.competitionId) : [];
+  const position = club ? table.findIndex((r) => r.clubId === club.id) + 1 : 0;
+  const places = new Map<string, { position: number; teams: number }>();
+  for (const id of new Set(m.coaches.filter((c) => c.clubId).map((c) => clubOf(st, c.clubId!).competitionId))) {
+    const rows = standings(st, id);
+    rows.forEach((r, i) => places.set(r.clubId, { position: i + 1, teams: rows.length }));
+  }
+  let prize = 0;
+  let goals = m.goals;
+  const competitionId = club?.competitionId ?? '';
+  const notes: string[] = [];
+  if (club) {
+    prize = Math.round(m.money.scale * MANAGER.money.leaguePrize * (table.length - position) / Math.max(1, table.length - 1));
+    if (position === 1) lift(st, 'liga', club.competitionId);
+    book(st, { ...weeklyFlows(st, Math.max(0, summer)), premios: prize });
+    goals = structuredClone(closeGoals(st));
+    // Quien llegó a mitad de curso responde solo por su parte.
+    const part = Math.min(1, m.stints.at(-1)!.played / MANAGER.board.whole);
+    for (const g of goals) {
+      const [won, lost] = MANAGER.board.goals[g.priority];
+      const [up, down] = MANAGER.fameMoves.goals[g.priority];
+      const ok = g.state === 'cumplido';
+      m.board = pct(m.board + (ok ? won : lost) * part);
+      m.fame = pct(m.fame + (ok ? up : down) * part);
+      if (g.kind === 'aficion' || g.id === 'liga') m.fans = pct(m.fans + (ok ? 5 : -5));
+    }
+    // El prestigio tira hacia el del club que diriges.
+    m.fame = pct(m.fame + (club.reputation - m.fame) * MANAGER.fameMoves.pull);
+  }
+  summerMarket(st, (c) => places.get(c.id) ?? { position: 1, teams: 1 }, rng);
+  st.date = { year: year + 1, week: 30 };
+  qualifyEurope(st);
+  notes.push(...promoteAndRelegate(st, club ?? st.clubs[0]!).filter(() => club !== null));
+  const keep = new Map(club?.squad.map((q) => [q.id, q.name]) ?? []);
+  ageClubs(st);
+  const leavers: string[] = [];
+  let grant = { transfers: 0, room: 0 };
+  const flows = { ...m.money.season };
+  const [board, fans] = [m.board, m.fans];
+  if (club) {
+    // Los que se retiran ya no están; los que acaban contrato se van libres.
+    const ended = club.squad.filter((q) => m.deals[q.id] && m.deals[q.id]!.until <= st.date.year);
+    leavers.push(...[...keep].filter(([id]) => !club.squad.some((q) => q.id === id)).map(([, name]) => `${name} (se retira)`));
+    for (const q of ended) {
+      club.squad = club.squad.filter((x) => x.id !== q.id);
+      leavers.push(q.name);
+    }
+    if (leavers.length) note(st, 'se-van', { list: leavers.slice(0, 3).join(', '), n: String(leavers.length) });
+    fillSquad(st, club);
+    signSquad(st, club);
+    grant = newBudget(st, club);
+  }
+  m.review = { year, clubId: club?.id ?? '', competitionId, position, goals, board: Math.round(board), fans: Math.round(fans), fame: [Math.round(fameBefore), Math.round(m.fame)], prize, flows, notes, leavers, grant };
+  m.phase = 'cierre';
+  st.phase = 'fin-temporada';
+  // Con el curso cerrado, la directiva decide.
+  if (club && verdict(st, rng)) m.phase = 'cierre';
+}
+/** Lo que la directiva pone para el curso que empieza: según el tamaño del club, su saldo y lo contenta que esté contigo. */
+function newBudget(st: CareerState, club: Club): { transfers: number; room: number } {
+  const m = dt(st);
+  const F = MANAGER.money;
+  const fresh = moneyFor(st, club);
+  const [lo, hi] = F.grant.board;
+  const share = clamp(shareOf(m.money), F.split.min, F.split.max);
+  const pot = potOf(fresh) * (lo + (hi - lo) * m.board / 100);
+  const extra = Math.max(0, m.money.balance - fresh.balance) * F.grant.fromBalance;
+  const next = splitOf(Math.round(pot + extra + potOf(m.money) * F.grant.carry), share);
+  Object.assign(m.money, next, { scale: Math.round((m.money.scale + fresh.scale) / 2), balance: Math.round(m.money.balance - extra), season: {} });
+  return next;
+}
+export function lift(st: CareerState, type: Honour['type'], competitionId: string): void {
+  const m = dt(st);
+  if (!m.clubId) return;
+  st.honours.push({ type, competitionId, clubId: m.clubId, year: st.season.year + 1 });
+  m.fame = pct(m.fame + MANAGER.fameMoves.title);
+  m.fans = pct(m.fans + 8);
+  m.board = pct(m.board + 6);
+  m.stints.at(-1)!.titles++;
+  note(st, 'titulo', { competition: competitionId, club: clubOf(st, m.clubId).identity.name });
+}
+
+/** Abre un curso nuevo, con o sin equipo. */
+export function openDt(st: CareerState): void {
+  const m = dt(st);
+  const [mood, purse] = MANAGER.market.fade;
+  for (const c of st.clubs) if (c.now) c.now = { mood: c.now.mood * mood, purse: 1 + (c.now.purse - 1) * purse };
+  st.date = { year: st.date.year, week: BALANCE_CONFIG.career.seasonStartWeek };
+  openSeason(st);
+  st.phase = 'semana';
+  m.review = null;
+  m.form = [];
+  m.homeRun = 0;
+  const settle = MANAGER.board.settle;
+  m.board += (MANAGER.board.start - m.board) * settle;
+  m.fans += (MANAGER.board.fansStart - m.fans) * settle;
+  openGoals(st);
+  trackGoals(st);
+  m.phase = 'despacho';
+}
+/** Juveniles que salieron de inicio. */
+export function countYouth(st: CareerState, starters: readonly string[]): void {
+  const g = dt(st).goals.find((x) => x.id === 'jovenes');
+  const club = myClub(st);
+  if (!g || !club) return;
+  g.now += starters.filter((id) => { const q = club.squad.find((x) => x.id === id); return q !== undefined && ageAt(q.birth, st.date) <= MANAGER.squad.youth; }).length;
+}
+/** Quién salió de inicio por ese lado en un partido jugado. */
+export const startersOf = (m: MatchState, side: 'local' | 'visitante'): string[] =>
+  [...m.players, ...m.teams[side].replaced].filter((p) => p.side === side && p.enteredAt === 0).map((p) => p.id);

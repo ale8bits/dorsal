@@ -1,5 +1,5 @@
 import type { ClubId, CompetitionId, Formation, GameDate, Mentality, Percent } from './common.ts';
-import type { Look } from './match.ts';
+import type { Look, PlayStyle } from './match.ts';
 import type { Position, SquadPlayer } from './player.ts';
 
 /**
@@ -29,6 +29,10 @@ export interface Club {
   formation: Formation;
   mentality: Mentality;
   coachName: string;
+  /** Momento real con el que empieza una carrera de mánager; se va apagando cada verano. */
+  now?: { mood: number; purse: number };
+  /** La trajo su DT; sin esto, la que se le conoce al club. */
+  style?: PlayStyle;
   squad: SquadPlayer[];
   /** Es el filial de este club. */
   parentId?: ClubId;
@@ -45,7 +49,11 @@ export interface YouthSeed { league: string; cup: string; grounds: ('parque' | '
 export interface NationSeed { id: string; name: string; ovr: number; primaryColor: string; secondaryColor: string }
 /** Plantilla real: los puestos que falten hasta completar se inventan. */
 export interface RosterSeed { coach: string; players: { name: string; position: Position; ovr: number; birth: GameDate; jersey: number; look?: Look }[] }
+/** Cómo le va de verdad a un club. `mood`: −1 a 1; `purse`: 1 es el dinero normal para su nivel. */
+export interface Situation { league: string; place: number; teams: number; played: number; points: number; mood: number; purse: number; note: string }
 export interface Catalog {
+  /** Situación real por club, para el Modo Mánager. */
+  situations?: Record<ClubId, Situation>;
   /** Por id de club; las selecciones van como `nat-xx`. */
   rosters: Record<ClubId, RosterSeed>;
   leagues: LeagueSeed[];

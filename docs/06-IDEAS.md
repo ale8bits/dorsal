@@ -29,3 +29,7 @@ Grandes: 14 repetir y guardar tus goles; 15 vivir la charla del descanso; 16 El 
 # Tercera lista (30-12-2026)
 
 **Hechas en la v18:** 4 pancartas y bengalas, 6 capitán, 8 socio, 9 juvenil, 11 museo caminable y 12 El Parque, más el campo de práctica, las caras en las alineaciones, el botón de salir y el logo nuevo.
+
+# Vivir la carrera de una estrella (31-12-2026: para después de la v23)
+
+Revivir desde joven la carrera de Messi, Cristiano, Kane y muchos más, y también de leyendas. Ya existe en parte (v22): «Futbolista real» empieza con su nivel y edad de hoy, y «Leyenda» lo trae joven, pero en el mundo actual. Falta el recorrido por etapas: sus clubes, sus momentos y sus retos en orden, pudiendo seguir la historia real o cambiarla.

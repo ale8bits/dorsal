@@ -7,7 +7,7 @@ export type { ButtonName } from './keys.ts';
 /** Si el navegador bloquea el almacenamiento, el juego sigue: solo no guarda. */
 export const storage = {
   read(key: string): string | null { try { return localStorage.getItem(key); } catch { return null; } },
-  write(key: string, text: string): boolean { try { localStorage.setItem(key, text); return true; } catch { return false; } },
+  write(key: string, text: string): boolean { try { if (text) localStorage.setItem(key, text); else localStorage.removeItem(key); return true; } catch { return false; } },
 };
 
 /** Lo que ofrece la app de Android; en un navegador no existe. */
@@ -33,7 +33,7 @@ const MENTALITIES: Mentality[] = ['bus', 'defensiva', 'equilibrada', 'ofensiva',
 /** Ventana tras el último toque de B pidiéndola, y cuánto hay que mantenerlo para que sea un pase. */
 const ASK = 0.35;
 const HOLD = 0.16;
-/** Lo mínimo que hay que mantener A, B o C con balón: un roce no suelta nada. */
+/** Lo mínimo que hay que mantener B o C con balón: un roce no suelta nada. Con A, menos de esto es el toque suave. */
 const LEAST = 0.13;
 /** Mando estándar: A pase, X tiro, Y filtrado, B centro, RT correr, LT proteger, RB efecto, LB cambiar, R3 regate. */
 const PAD: (ButtonName | null)[] = ['pass', 'cross', 'shoot', 'through', 'switch', 'curl', 'shield', 'sprint', null, null, null, 'skill'];
@@ -64,6 +64,8 @@ export class Controls {
   brief = false;
   /** Esa pulsación de tiro ya fue una barrida: no carga nada hasta soltarla. */
   private spent = false;
+  /** La pulsación de tiro empezó con el balón ya en el pie. */
+  private mine = false;
   /** Segundos en los que B sigue siendo «pídela», aunque el balón ya sea tuyo. */
   private asking = 0;
   private asked = false;
@@ -159,10 +161,12 @@ export class Controls {
     if (pressed('switch') && !owns) this.queue.push({ type: 'cambiar' });
     if (pressed('shoot') && loose && !owns) this.queue.push({ type: 'cabezazo', power: 0.3 });
     else if (pressed('shoot') && rivalHas) { this.queue.push({ type: 'barrida' }); this.spent = true; }
+    if (pressed('shoot')) this.mine = owns;
     if (this.spent) { this.charge = 0; this.spent = now.has('shoot'); }
     else if (now.has('shoot') && (ball || loose)) this.charge = Math.min(1, this.charge + dt / 0.75);
     else {
       if (this.charge > 0 && ball && long(this.charge, 0.75)) send({ type: 'tiro', power: Math.max(0.2, this.charge), curl: now.has('curl') ? 0.9 * (move.y >= 0 ? -1 : 1) : 0 });
+      else if (this.brief && this.charge > 0 && owns && this.mine) this.queue.push({ type: 'tiro', power: 0, curl: 0, tap: true });
       this.charge = 0;
     }
     if (this.early) {

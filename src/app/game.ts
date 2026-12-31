@@ -1,18 +1,14 @@
 import { BALANCE_CONFIG } from '../config/balance.ts';
 import { CATALOG } from '../data/catalog.ts';
-import { DRAMA_EVENTS } from '../data/events.ts';
-import { TALKS } from '../data/talks.ts';
+import { DRAMA_EVENTS } from '../data/events.ts'; import { TALKS } from '../data/talks.ts';
 import { acceptOffer, renegotiateClause, type OfferResult } from '../engine/career/contracts.ts';
 import { applyEffects, chooseEvent, resolveDecision } from '../engine/career/drama.ts';
 import { completeWorld, hydrateCareer } from '../engine/career/hydrate.ts';
 import { advance, leaveMarket, performanceOf, prepareMatch, settleMatchday, userRole, isStreet } from '../engine/career/matchday.ts';
-import { shop } from '../engine/career/life.ts';
-import { equipped, useSkill } from '../engine/career/skills.ts';
-import { publish } from '../engine/career/social.ts';
-import { askMove, setDream } from '../engine/career/agent.ts';
+import { shop } from '../engine/career/life.ts'; import { equipped, useSkill } from '../engine/career/skills.ts';
+import { publish } from '../engine/career/social.ts'; import { askMove, setDream } from '../engine/career/agent.ts';
 import { answerCounter, askFor, claimPromise, leaveTable, openTable, signTable } from '../engine/career/bargain.ts';
-import { chooseAim } from '../engine/career/aims.ts';
-import { askNumber } from '../engine/career/number.ts';
+import { chooseAim } from '../engine/career/aims.ts'; import { askNumber } from '../engine/career/number.ts';
 import { endCareer, farewellMatch } from '../engine/career/farewell.ts';
 import { checkDare, dareMinute, openDare } from '../engine/match/dare.ts';
 import { closeReview, sayGoodbye, startSeason } from '../engine/career/season.ts';
@@ -26,33 +22,21 @@ import { drillOf, roleOf } from '../engine/career/roles.ts';
 import { beginCareer } from '../engine/career/origin.ts';
 import { clubOf, type CareerOptions } from '../engine/career/world.ts';
 import { createDrill, drillQuality, stepDrill, type Drill } from '../engine/match/drills.ts';
-import { lineOf } from '../engine/match/formations.ts';
-import { minuteOf } from '../engine/match/kicks.ts';
-import { substitute } from '../engine/match/setup.ts';
-import { CELEBRATIONS } from '../data/celebrations.ts';
-import { ECHO_OF } from '../data/echoes.ts';
+import { CELEBRATIONS } from '../data/celebrations.ts'; import { ECHO_OF } from '../data/echoes.ts';
 import { EVENTS } from './views.ts';
 import { plant } from '../engine/career/memory.ts';
 import { ACHIEVEMENTS, CLUB_RECORDS, FAME, NATION_RECORDS } from '../data/records.ts';
-import { createHeir } from '../engine/career/heir.ts';
-import { checkLegacy } from '../engine/career/legacy.ts';
+import { createHeir } from '../engine/career/heir.ts'; import { checkLegacy } from '../engine/career/legacy.ts';
 import { applyDifficulty, difficultyDelta, retune } from '../engine/match/difficulty.ts';
 import { createShootout, runShootout, stepShootout, type Shootout } from '../engine/match/shootout.ts';
 import { runMatch, stepMatch } from '../engine/match/step.ts';
 import { loadCareer, serializeCareer } from '../persistence/migrations.ts';
 import { quickMatch, quickOptions, quickWorld, type QuickSetup } from './quick.ts';
-import { bootColor } from './life.ts';
-import { extrasOf } from './after.ts';
-import { makeCaptain } from '../engine/match/captain.ts';
-import { answerHalftime } from '../engine/match/halftime.ts';
+import { dressUp, waitOnBench } from './enter.ts'; import { extrasOf } from './after.ts';
+import { minuteOf } from '../engine/match/kicks.ts';
+import { Slots, type SavePort } from './slots.ts'; import { Dugout, type ManagerOptions } from './dugout.ts';
+import { makeCaptain } from '../engine/match/captain.ts'; import { answerHalftime } from '../engine/match/halftime.ts';
 import type { AskId, CareerState, Dare, MoveRequest, ClausePolicy, Difficulty, DramaEffects, DrillType, Focus, HalftimeId, MatchInput, MatchState, PostKind, TalkKind, SwitchMode, MatchReport } from '../types/index.ts';
-
-/** Lo que `platform` ofrece para guardar. */
-export interface SavePort {
-  read(key: string): string | null;
-  write(key: string, text: string): boolean;
-}
-const { key: KEY, legacyKey: LEGACY } = BALANCE_CONFIG.save;
 
 /** Fachada del juego: recibe órdenes, llama al motor y guarda. No sabe nada de pantallas. */
 export class Game {
@@ -68,9 +52,13 @@ export class Game {
   message = '';
   /** Segundos por parte; 0 no se usa. */
   halfSeconds: number = BALANCE_CONFIG.match.halfSeconds;
-  private readonly save: SavePort;
+  readonly slots: Slots;
 
-  constructor(save: SavePort) { this.save = save; }
+  /** Todo lo del Modo Mánager. */
+  readonly dt = new Dugout(() => this.state, (r) => this.result(r));
+  constructor(save: SavePort) { this.slots = new Slots(save); }
+  /** Se juega llevando a todo el equipo: un amistoso o un partido de mánager. */
+  get team(): boolean { return this.quick !== null || this.dt.on; }
 
   /** Reto sorpresa del partido y minuto en el que salta. */
   dare: Dare | null = null;
@@ -99,10 +87,10 @@ export class Game {
   loadMatch(text: string): void { this.match = JSON.parse(text) as MatchState; }
   openQuick(seed: number): ReturnType<typeof quickOptions> { this.quick ??= quickWorld(seed); return quickOptions(this.quick); }
   closeQuick(): void { this.quick = this.match = this.shootout = null; }
-  hasSave(): boolean { return this.save.read(KEY) !== null || this.save.read(LEGACY) !== null; }
+  hasSave(): boolean { return this.slots.text() !== null; }
 
   private persist(): void {
-    if (this.state && !this.save.write(KEY, serializeCareer(this.state))) this.message = 'No se pudo guardar: exporta la partida desde Ajustes.';
+    if (this.state && !this.slots.keep(this.state, serializeCareer(this.state))) this.message = 'No se pudo guardar: exporta la partida desde Ajustes.';
   }
   /** Deja el partido a medias: vuelve a lo guardado, justo antes de jugarlo. */
   abandon(): void { this.match = null; this.resume(); }
@@ -115,26 +103,41 @@ export class Game {
   }
 
   start(options: CareerOptions): void {
-    this.backup();
     this.state = beginCareer(CATALOG, options);
     this.persist();
   }
-  private backup(): void {
-    const old = this.save.read(KEY);
-    if (old) this.save.write(`${KEY}_copia`, old);
+  /** Cambia de hueco. La carrera de antes queda guardada en el suyo. */
+  private move(n: number): boolean {
+    this.message = n < 0 ? 'Los cinco espacios están ocupados: borra una carrera.' : this.slots.open(n) ? '' : 'No se pudo cambiar de carrera. La tuya sigue igual.';
+    return !this.message;
+  }
+  /** Una carrera nueva va siempre a un hueco vacío. */
+  startNew(options: CareerOptions): boolean {
+    const ok = this.move(this.slots.free());
+    if (ok) this.start(options);
+    return ok;
+  }
+  startManager(o: ManagerOptions): boolean { if (!this.move(this.slots.free())) return false; this.state = Dugout.create(o); this.persist(); return true; }
+  openSlot(n: number): boolean { return this.move(n) && this.resume(); }
+  dropSlot(n: number): void { if (n === this.slots.active) this.state = this.match = this.drill = this.talk = this.shootout = null; this.slots.remove(n); }
+  /** Un archivo entra en un hueco vacío; si no se puede leer, todo sigue donde estaba. */
+  bring(text: string): boolean {
+    const was = this.slots.active;
+    const ok = this.move(this.slots.free()) && this.load(text);
+    if (!ok) this.slots.open(was);
+    return ok;
   }
 
   resume(): boolean {
-    const text = this.save.read(KEY) ?? this.save.read(LEGACY);
+    const text = this.slots.text();
     return text !== null && this.load(text);
   }
-  /** Importar pasa por la misma validación que cargar, y guarda copia de lo que había. */
+  /** Importar pasa por la misma validación que cargar. */
   load(text: string): boolean {
     const r = loadCareer(text);
     if (!r.ok) { this.message = `No se pudo leer la partida (${r.reason}): ${r.detail}`; return false; }
     if (r.state.needsHydration) { hydrateCareer(r.state, CATALOG); advance(r.state); }
     completeWorld(r.state, CATALOG);
-    this.backup();
     this.state = r.state;
     this.match = this.drill = this.talk = this.shootout = null;
     this.openStory();
@@ -145,7 +148,7 @@ export class Game {
   /** Guardados anteriores a la historia: la empiezan en la semana en la que estén. */
   private openStory(): void {
     const st = this.state!;
-    if (st.phase === 'retirado') return;
+    if (st.phase === 'retirado' || st.manager) return;
     storyOf(st);
     const f = nextUserFixture(st);
     const slot = currentSlot(st);
@@ -238,25 +241,13 @@ export class Game {
   /** Entra al campo. Si empiezas en el banquillo, se juega solo hasta que te llaman. */
   play(): boolean {
     const st = this.state;
+    if (this.dt.on) return this.direct();
     if (!st || st.phase !== 'semana') return false;
     const role = userRole(st);
     const m = prepareMatch(st, this.halfSeconds, this.offside);
     if (!m) { this.message = 'Hoy no estás convocado.'; return false; }
-    if (role === 'banquillo') {
-      const minute = BALANCE_CONFIG.match.benchEntryMinute;
-      runMatch(m, (s) => minuteOf(s) >= minute && s.phase === 'en-juego' && s.ballOwnerId !== null);
-      const side = m.teams.local.bench.some((p) => p.id === m.userId) ? 'local' : 'visitante';
-      const line = lineOf(st.player.position);
-      const mates = m.players.filter((p) => p.side === side && p.id !== m.ballOwnerId && (line === 'POR') === (p.position === 'POR'));
-      const out = mates.sort((a, b) => Number(lineOf(b.position) === line) - Number(lineOf(a.position) === line) || a.energy - b.energy)[0];
-      if (out) {
-        m.teams[side].substitutionsLeft = Math.max(1, m.teams[side].substitutionsLeft);
-        substitute(m, side, out.id, m.userId!, minute);
-      }
-    }
-    // Las botas que llevas puestas también se ven en el campo.
-    const color = bootColor(st);
-    if (color) for (const p of [...m.players, ...m.teams.local.bench, ...m.teams.visitante.bench]) if (p.id === m.userId) p.look = { ...p.look, bootColor: color };
+    if (role === 'banquillo') waitOnBench(st, m);
+    dressUp(st, m);
     const mine = [...m.players, ...m.teams.local.bench].some((p) => p.id === m.userId && p.side === 'local') ? 'local' : 'visitante';
     applyDifficulty(m, mine, difficultyDelta(this.difficulty, st.tune ?? 0));
     if (st.player.squadStatus === 'capitan') makeCaptain(m, st.player.relationships.dressingRoom / 100);
@@ -266,6 +257,11 @@ export class Game {
     this.dareAt = m.players.some((p) => p.id === m.userId) ? dareMinute(m) : null;
     if (this.dareAt !== null && this.dareAt <= minuteOf(m)) this.dareAt = null;
     return true;
+  }
+  private direct(): boolean {
+    this.match = this.dt.match(this);
+    this.shootout = this.dare = this.dareAt = null;
+    return this.match !== null;
   }
   /** Empate en una eliminatoria: falta la tanda. */
   needsShootout(): boolean {
@@ -301,7 +297,9 @@ export class Game {
   }
   finishMatch(): void {
     if (this.quick) { this.match = this.shootout = null; return; }
-    if (!this.state || this.match?.phase !== 'final') return; if (this.state.phase === 'despedida') {
+    if (!this.state || this.match?.phase !== 'final') return;
+    if (this.dt.on) { this.dt.finish(this.match, this.shootout?.winner ?? undefined); this.match = this.shootout = null; return; }
+    if (this.state.phase === 'despedida') {
       const { score, goals } = performanceOf(this.match, this.state.player.id);
       endCareer(this.state, { score, goals });
       this.match = null;
@@ -335,7 +333,6 @@ export class Game {
   /** Sigue la familia: mismo mundo, otra generación. */
   startHeir(options: CareerOptions, child: 'hijo' | 'hija'): boolean {
     if (this.state?.phase !== 'retirado') return false;
-    this.backup();
     this.state = createHeir(this.state, CATALOG, options, child);
     startSeason(this.state);
     advance(this.state);

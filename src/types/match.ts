@@ -69,6 +69,8 @@ export interface MatchPlayer {
   mood?: { kind: Mood; left: number } | null;
   /** Cómo para el portero esta vez. */
   save?: SaveKind | undefined;
+  /** Portero lanzado: segundos desde que saltó, lado (−1 o 1), altura y segundos de vuelo. */
+  dive?: { t: number; side: number; lift: number; air: number } | null | undefined;
   gesture?: Gesture;
   /** Escenas: quien arbitra viste de negro. */
   referee?: boolean;
@@ -134,7 +136,7 @@ export interface TeamSheet {
   bench: SheetPlayer[];
 }
 
-export type PlayStyle = 'presion' | 'cierre' | 'contra' | 'posesion' | 'directo' | 'equilibrio';
+export type PlayStyle = 'presion' | 'cierre' | 'contra' | 'posesion' | 'directo' | 'bandas' | 'equilibrio';
 export type Difficulty = 'auto' | 'facil' | 'normal' | 'dificil' | 'leyenda';
 
 export interface TeamMatchState {
@@ -340,7 +342,7 @@ export interface MatchInput {
     /** Balón alto: vaselina, centro o cambio de juego según dónde estés. */
     | { type: 'elevado'; power?: number }
     | { type: 'pase'; kind: 'raso' | 'filtrado' | 'seguridad' | 'cambio-banda' | 'centro'; power: number }
-    | { type: 'tiro'; power: number; curl: number }
+    | { type: 'tiro'; power: number; curl: number; /** Toque corto: sale ya y suave, tiro o pase según dónde estés. */ tap?: true }
     /** Con el balón suelto: ve a por él y remata de primeras, de cabeza si viene por alto, hacia donde apuntes. */
     | { type: 'cabezazo'; power: number }
     | { type: 'regate'; long: boolean }

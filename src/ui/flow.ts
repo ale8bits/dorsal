@@ -14,7 +14,7 @@ import { trophies } from './screens.ts';
 const ICON = { gol: '⚽', amarilla: '🟨', roja: '🟥', cambio: '🔁' } as const;
 const pairs = (list: [string, string | number][]): string => list.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 /** Goles, tarjetas y cambios, cada equipo en su lado. */
-function matchSheet(r: ReportView): string {
+export function matchSheet(r: ReportView): string {
   return r.blocks.map((b) => `<h4>${b.name}</h4><div class="sheet">${b.sides.map((side) => `<ul>${side.map((e) => `<li class="${e.me ? 'own' : ''}"><time>${e.minute}'</time><i>${ICON[e.type]}</i><span>${esc(e.who)}${e.other ? ` <small>${e.type === 'cambio' ? 'por' : 'pase de'} ${esc(e.other)}</small>` : ''}</span></li>`).join('')}</ul>`).join('')}</div>`).join('');
 }
 /** Tras simular varios seguidos: todos los resultados, y la ficha de cada uno al tocarlo. */

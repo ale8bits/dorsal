@@ -74,9 +74,7 @@ function holding(p: MatchPlayer): Shape {
   if (left <= 0) return HUG;
   if (p.save === 'punos') return left > 0.22 ? { ...REACH, rise: 4.5, legs: [0.25, -0.8, 0.9, 1.1] } : { ...HUG, rise: 1 };
   if (p.save === 'bloca') return left > 0.18 ? { arms: [-0.75, -0.9], elbows: [-0.35, -0.35], legs: [0.45, -0.75, 0.9, 0.95], rise: -2, tilt: 0.22, grip: [6.4, -10] } : { ...HUG, legs: [0.25, -0.3, 0.4, 0.4], rise: -0.8 };
-  if (left > 0.85) return { ...REACH, lie: true };
-  if (left > 0.32) return { ...HUG, lie: true, legs: [-0.7, -1.1, 1.1, 1.4] };
-  return { ...HUG, legs: KNEEL, rise: -2.8 };
+  return HUG;
 }
 
 /** Volea de costado: carga la pierna, el cuerpo se vence y el golpeo cruza a la altura de la cadera. Se golpea con 0,3 s por delante. */
@@ -102,9 +100,21 @@ function bicycle(left: number): Shape {
   return { flip: mix(-1.6, 0, k), rise: mix(-5.6, -1.6, k), legs: [0.1, -0.9, 1.3, 1.3], arms: [0.9, -0.6], elbows: [-0.5, -0.6] };
 }
 
+/** Estirada: impulso, cuerpo entero en el aire, golpe contra el césped, abrazado al balón y arriba por la rodilla. */
+function dived(p: MatchPlayer): Shape {
+  const d = p.dive!;
+  if (d.t < d.air) {
+    const k = d.t / d.air;
+    return { ...REACH, legs: k < 0.3 ? [-0.2, -1.3, 0.3, 1.6] : [0.35, -0.25, 0.5, 0.15] };
+  }
+  if (p.actionLock > 0.36) return p.hands ? { ...HUG, legs: [-0.7, -1.1, 1.1, 1.4] } : { arms: [2.7, -2.5], elbows: [0.2, -0.5], legs: [0.25, -0.75, 0.3, 1.1] };
+  return p.hands ? { ...HUG, legs: KNEEL, rise: -2.8 } : { legs: KNEEL, rise: -2.8, arms: [0.3, -0.9], tilt: 0.3 };
+}
+
 export function shapeOf(p: MatchPlayer, time: number, run: number): Shape | null {
   if (p.action === 'celebra') return DANCES[p.celebration ?? CELEBRATION_ORDER[p.jersey % CELEBRATION_ORDER.length]!](time + p.jersey * 0.13);
   if (p.gesture) return GESTURES[p.gesture](time + p.jersey * 0.17, run);
+  if (p.dive && p.action === 'estirada') return dived(p);
   if (p.hands) return holding(p);
   if (p.action === 'cabezazo' && p.actionLock > 0) {
     // Arma el cuello atrás y golpea al bajar.

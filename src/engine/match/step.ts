@@ -22,6 +22,7 @@ import { stepFlow } from './flow.ts';
 import { stepPlot } from './plot.ts';
 import { trackStep } from './track.ts';
 import { stepClean } from './roles.ts';
+import { diveHeight, diveTo, diving, startDive, stepDive } from './dive.ts';
 import { resolveLooseBall, tryTackle, ownBox } from './touch.ts';
 
 const M = BALANCE_CONFIG.match;
@@ -56,6 +57,8 @@ export function stepMatch(s: MatchState, input: MatchInput = NO_INPUT, second: M
   stepHelp(s);
   stepFlow(s);
   stepPlot(s);
+  // Tu despedida no espera más si el balón no sale nunca.
+  if (s.coach?.farewell !== undefined && s.ballOwnerId !== s.userId && s.tick % 30 === 0 && minuteOf(s) >= s.coach.farewell + 5) aiSubstitutions(s);
   if (s.pass) s.pass.age += DT;
   handOver(s);
   autoSwitch(s, input, second);
@@ -145,6 +148,7 @@ function movePlayers(s: MatchState, first: MatchInput, second = NO_INPUT): void 
     p.actionLock = Math.max(0, p.actionLock - DT);
     p.touchLock = Math.max(0, p.touchLock - DT);
     if (p.mood && (p.mood.left -= DT) <= 0) p.mood = null;
+    if (stepDive(s, p)) continue;
     const owns = s.ballOwnerId === p.id;
     if (p.hands && (!owns || !ownBox(s, p))) p.hands = false;
     const controlled = isControlled(s, p.id) && s.phase === 'en-juego';
@@ -176,7 +180,6 @@ function movePlayers(s: MatchState, first: MatchInput, second = NO_INPUT): void 
     const dy = move.target.y - p.pos.y;
     const gap = Math.hypot(dx, dy);
     let speed = topSpeed(p) * (move.sprint ? 1 : c.jog) * (s.ballOwnerId === p.id ? c.withBall + p.skill.dribbling / 1400 : 1) * (shield ? c.shield : 1);
-    if (p.action === 'estirada' && p.actionLock > 0 && !caught) speed = Math.max(speed, M.goalkeeper.diveSpeed);
     if (!controlled) speed = Math.min(speed, gap * 3.2);
     const want = still || gap < 0.12 ? { x: 0, y: 0 } : { x: dx / gap * speed, y: dy / gap * speed };
     // Inercia: cambiar de rumbo cuesta tiempo, menos si regateas bien.
@@ -232,7 +235,7 @@ function pressing(s: MatchState, p: MatchPlayer, input: MatchInput): Vec2 | null
   return { x: x / size, y: y / size };
 }
 
-const grounded = (p: MatchPlayer): boolean => (p.action === 'barrida' || p.action === 'suelo') && p.actionLock > 0;
+const grounded = (p: MatchPlayer): boolean => diving(p) || (p.action === 'barrida' || p.action === 'suelo') && p.actionLock > 0;
 
 /** Los cuerpos no se atraviesan. */
 function separate(s: MatchState): void {
@@ -263,10 +266,12 @@ function dribbleBall(s: MatchState, owner: MatchPlayer): void {
   if (owner.hands) {
     // En las manos: contra el pecho, por el lado al que mira. Llega suave desde donde la atrapó.
     const k = clamp(DT * 16, 0, 1);
-    const down = owner.action === 'estirada' && owner.actionLock > 0.3 && owner.save !== 'bloca' && owner.save !== 'punos';
+    const dive = diving(owner) ? owner.dive! : null;
+    // Tirado, va donde las manos: por delante en el aire y contra el pecho al caer.
+    const out = !dive ? 0.02 : dive.side * (dive.t < dive.air ? M.goalkeeper.dive.arms * 1.5 : owner.actionLock > M.goalkeeper.dive.up ? 0.7 : 0.1);
     b.x += (owner.pos.x + (Math.cos(owner.facing) < 0 ? -0.35 : 0.35) - b.x) * k;
-    b.y += (owner.pos.y + 0.02 - b.y) * k;
-    b.z += ((down ? 0.5 : 1.15) - b.z) * k;
+    b.y += (owner.pos.y + out - b.y) * k;
+    b.z += ((dive ? diveHeight(dive) + (owner.actionLock > M.goalkeeper.dive.up ? 0.35 : 0.8) : 1.15) - b.z) * k;
     b.x = clamp(b.x, -s.pitch.length / 2 + 0.3, s.pitch.length / 2 - 0.3);
     Object.assign(b, { vx: owner.vel.x, vy: owner.vel.y, vz: 0, curl: 0 });
     return;
@@ -316,11 +321,23 @@ function settled(s: MatchState, p: MatchPlayer, input: MatchInput): Pick<MatchIn
   return { command: waited.command, move: Math.hypot(input.move.x, input.move.y) > 0.2 ? input.move : waited.move };
 }
 
+/** Tu estirada: el lado lo pones tú; si es el bueno, el salto se mide para llegar. Sin palanca, la esperas agachado. */
+function userDive(s: MatchState, p: MatchPlayer, stick: number): void {
+  const b = s.ball;
+  const t = clamp((p.pos.x - b.x) / (b.vx || 1), 0, 1);
+  const y = b.y + b.vy * t;
+  const z = Math.max(0, b.z + b.vz * t - M.gravity * t * t / 2);
+  if (Math.abs(stick) <= 0.3) Object.assign(p, { save: 'bloca', action: 'estirada', actionLock: 0.55 });
+  else if (Math.sign(y - p.pos.y) === Math.sign(stick) && t > 0.05) diveTo(p, y, z, Math.min(t, M.goalkeeper.dive.air * 1.2));
+  else startDive(p, Math.sign(stick), M.goalkeeper.dive.speed[1]!, z > M.goalkeeper.dive.high);
+}
+
 function userCommand(s: MatchState, input: MatchInput, id: string | null): void {
   const p = byId(s, id);
   if (!p) return;
   const { command: c, move } = settled(s, p, input);
-  if (!c) return;
+  // A balón parado, un toque corto no saca: ahí se mide.
+  if (!c || (c.type === 'tiro' && c.tap && (s.forcedKick || s.restart || s.cornerAim || s.takerId === p.id))) return;
   // En el suelo no se hace nada: primero, levantarse.
   if ((grounded(p) || waiting(s).includes(p)) && c.type !== 'mentalidad' && c.type !== 'sustitucion' && c.type !== 'cambiar') return;
   const owns = s.ballOwnerId === p.id;
@@ -334,7 +351,7 @@ function userCommand(s: MatchState, input: MatchInput, id: string | null): void 
   }
   if (isKeeper(p) && !owns && s.shot && s.shot.side !== p.side && c.type !== 'mentalidad' && c.type !== 'sustitucion') {
     // De portero, cualquier botón de acción es lanzarse.
-    if (p.actionLock <= 0) { p.save = Math.abs(input.move.y) > 0.3 ? 'raso' : 'bloca'; p.action = 'estirada'; p.actionLock = 0.55; }
+    if (p.actionLock <= 0) userDive(s, p, input.move.y);
   } else if ((c.type === 'pase' || c.type === 'tiro' || c.type === 'elevado') && owns) kickBall(s, p, move, c);
   else if (c.type === 'regate' && owns && s.takerId !== p.id) dribbleMove(s, p, move, c.long);
   else if (c.type === 'cambiar' && !owns && !s.humans && !isKeeper(p)) askHelp(s, p);

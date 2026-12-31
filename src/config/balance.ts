@@ -246,8 +246,8 @@ export const BALANCE_CONFIG = {
     receive: { /** Lo que tarda una persona en dominarla antes de poder jugarla (técnica 50 y 99), y metros a los que ya está en el pie. */ settle: [0.34, 0.2], foot: 1.8, clumsy: 0.1, fast: 20, perSpeed: 0.008, most: 0.12, loose: 4.5, lift: 0.35, chest: 1.35 },
     /** Riñas: desde qué minuto pesa un marcador apretado, cuánto suma empatados o a un gol, lo que trae de serie un derbi y cada falta de más, y tope. Después, las tarjetas. */
     brawl: { late: 75, tied: 0.4, close: 0.25, spicy: 0.08, fouls: 1, perFoul: 0.035, most: 0.55, red: 0.22, redBack: 0.08, yellowBy: 0.9, yellowOn: 0.7, yellowOther: 0.25, energy: 4 },
-    /** Botones según a dónde apuntas: distancias (m) para tirar rasa, picarla y dejar de ver tiro claro con la A; margen de los postes y cono de un compañero (radianes). */
-    intent: { near: 24, lob: 30, far: 32, mouth: 0.14, side: 0.75, mate: 0.4 },
+    /** Botones según a dónde apuntas (`tap`: el toque corto de A tira hasta esos metros, con esa fuerza y altura, si apuntas a menos de esos radianes): distancias (m) para tirar rasa, picarla y dejar de ver tiro claro con la A; margen de los postes y cono de un compañero (radianes). */
+    intent: { near: 24, lob: 30, far: 32, mouth: 0.14, side: 0.75, mate: 0.4, tap: { range: 26, power: 0.14, height: 0.45, open: 0.6 } },
     /** Ángulo de portería (radianes) con el que un tiro vale todo lo suyo. */
     goalAngle: 0.675,
     gravity: 9.81,
@@ -300,7 +300,7 @@ export const BALANCE_CONFIG = {
     marking: { back: 0.52, other: 0.25, near: 0.05, nearFrom: 32, gap: 2.35 },
     pass: { interceptRadius: 1.6, readSeconds: 0.53, blockedLanePenalty: 0.35 },
     /** Pares [portero malo (50), portero de élite (99)]. */
-    goalkeeper: { reactionSeconds: [0.34, 0.16], save: [0.7, 0.92], reach: [2.7, 3.65], diveSpeed: 7, /** Lo más cerca que se pone de su línea, en metros. */ line: 0.45, stretchPenalty: 0.3, speedPenalty: 0.012, /** Atrapar: base, y lo que restan estirarse y cada m/s por encima de `easy`. */ hold: { base: 1.12, stretch: 0.85, easy: 21, speed: 0.045 }, errorChance: [0.06, 0.008] },
+    goalkeeper: { reactionSeconds: [0.34, 0.16], save: [0.7, 0.92], reach: [2.7, 3.65], /** Estirada: segundos de vuelo, en el suelo y levantándose; m/s de lado y hacia fuera; metros que ganan los brazos; altura del cuerpo rasa y por alto, y desde dónde es por alto. */ dive: { air: 0.42, down: 0.34, up: 0.36, speed: [2.2, 5.2], forward: 0.8, drag: 7, arms: 0.4, lift: [0.3, 1.05], high: 0.95, from: 1.05 }, /** Lo más cerca que se pone de su línea, en metros. */ line: 0.45, stretchPenalty: 0.46, speedPenalty: 0.012, /** Atrapar: base, y lo que restan estirarse, volar y cada m/s por encima de `easy`. */ hold: { base: 1.06, stretch: 0.85, easy: 21, speed: 0.045, dive: 0.24 }, errorChance: [0.06, 0.008] },
   },
 
   /** Encargos, rival de tu generación, prensa y escenas. */
@@ -332,9 +332,9 @@ export const BALANCE_CONFIG = {
     cierre: { line: -0.19, risk: -0.12, pressers: -1, through: 0, long: 0.05, carry: -0.05 },
     contra: { line: -0.08, risk: 0.16, pressers: 0, through: 0.25, long: 0, carry: 0.12 },
     posesion: { line: 0.05, risk: -0.1, pressers: 0, through: 0, long: -0.3, carry: -0.12 },
-    directo: { line: 0, risk: 0.18, pressers: 0, through: 0.1, long: 0.35, carry: -0.08 },
+    directo: { line: 0, risk: 0.18, pressers: 0, through: 0.1, long: 0.35, carry: -0.08 }, /** `wide`: buscar al que está abierto. */ bandas: { line: 0.03, risk: 0.08, pressers: 0, through: 0, long: 0.12, carry: 0.05, wide: 0.3 },
     equilibrio: { line: 0, risk: 0, pressers: 0, through: 0, long: 0, carry: 0 },
-  } satisfies Record<PlayStyle, { line: number; risk: number; pressers: number; through: number; long: number; carry: number }>,
+  } satisfies Record<PlayStyle, { line: number; risk: number; pressers: number; through: number; long: number; carry: number; wide?: number }> as Record<PlayStyle, { line: number; risk: number; pressers: number; through: number; long: number; carry: number; wide?: number }>,
   knownStyles: {
     barca: 'posesion', mancity: 'posesion', arsenal: 'posesion', betis: 'posesion', villarreal: 'posesion', ajax: 'posesion', liverpool: 'presion', bayern: 'presion', bvb: 'presion', psv: 'presion', leverkusen: 'presion',
     rmadrid: 'contra', atletico: 'cierre', inter: 'contra', milan: 'contra', juventus: 'cierre', athletic: 'presion', chelsea: 'contra', 'nat-es': 'posesion', 'nat-it': 'cierre', 'nat-de': 'presion', 'nat-fr': 'contra', 'nat-ar': 'posesion', 'nat-uy': 'directo', 'nat-br': 'contra',
@@ -395,5 +395,5 @@ export const BALANCE_CONFIG = {
     },
     reporters: ['Diario del Balón', 'Radio Grada', 'Canal Área', 'La Libreta', 'Onda Fútbol'],
   },
-  save: { key: 'ballszn_fc_career', legacyKey: 'ballszn_fc_career_v5', version: 6, logLimit: 60 },
+  save: { key: 'ballszn_fc_career', legacyKey: 'ballszn_fc_career_v5', version: 6, logLimit: 60, slots: 5 },
 } as const;

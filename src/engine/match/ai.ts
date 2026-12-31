@@ -8,9 +8,11 @@ import { dribbleMove } from './flair.ts';
 import { isControlled } from './duel.ts';
 import { wallMate } from './flow.ts';
 import { shadowOf } from './plot.ts';
+import { diveTo } from './dive.ts';
 import { pass, shoot } from './kicks.ts';
 
 const M = BALANCE_CONFIG.match;
+const G = M.goalkeeper;
 
 export interface Movement { target: Vec2; sprint: boolean }
 
@@ -168,10 +170,12 @@ export function keeperMovement(s: MatchState, p: MatchPlayer): Movement {
   if (s.forcedKick === 'tiro' && owner && owner.side !== p.side) return { target: { x: gx + d * 0.7, y: clamp(-b.y * 0.06, -1, 1) }, sprint: false };
   const dive = s.shot?.side !== p.side ? s.shot?.dive : undefined;
   if (dive) {
-    // Penalti: se lanza a donde eligió, sin mirar el balón.
-    if (p.action !== 'estirada') p.save = !dive.y ? (dive.high ? 'punos' : 'bloca') : dive.high ? 'alto' : 'raso';
-    Object.assign(p, { action: 'estirada', actionLock: 0.35 });
-    return { target: { x: p.pos.x, y: dive.y * 0.85 }, sprint: true };
+    // Penalti: se lanza a donde eligió, sin mirar el balón. Una vez.
+    if (p.action !== 'estirada') {
+      if (dive.y) diveTo(p, dive.y, dive.high ? 2 : 0, 0.34);
+      else Object.assign(p, { save: dive.high ? 'punos' : 'bloca', action: 'estirada', actionLock: 1 });
+    }
+    return { target: p.pos, sprint: false };
   }
   if (s.shot && s.shot.side !== p.side && b.vx * d < -1) {
     // Tiro: tras el tiempo de reacción se lanza a donde cruzará el balón.
@@ -179,7 +183,8 @@ export function keeperMovement(s: MatchState, p: MatchPlayer): Movement {
     if (s.shot.reaction < bySkill(M.goalkeeper.reactionSeconds, p.skill.goalkeeping) * (has(s, p, 'reflejos') ? BALANCE_CONFIG.skills.fx.reflejos[0]! : 1)) return { target: p.pos, sprint: false };
     const t = Math.abs((p.pos.x - b.x) / (b.vx || 1));
     const y = clamp(b.y + b.vy * t, -half - 1, half + 1);
-    if (Math.abs(y - p.pos.y) > 0.9 && t < 0.7) { if (p.action !== 'estirada') p.save = Math.abs(y - p.pos.y) < 1.4 ? 'pie' : b.z + b.vz * t > 1 ? 'alto' : 'raso'; p.action = 'estirada'; p.actionLock = Math.max(p.actionLock, 0.15); }
+    if (Math.abs(y - p.pos.y) > G.dive.from && t < G.dive.air && b.z + b.vz * t < s.pitch.goalHeight + 1) diveTo(p, y, b.z + b.vz * t - M.gravity * t * t / 2, t);
+    else if (Math.abs(y - p.pos.y) > 0.9 && t < 0.3) { if (p.action !== 'estirada') p.save = 'pie'; p.action = 'estirada'; p.actionLock = Math.max(p.actionLock, 0.15); }
     return { target: { x: p.pos.x, y }, sprint: true };
   }
   const looseNear = !owner && far < 17 && Math.abs(b.y) < 20;
@@ -243,7 +248,7 @@ export function onBallDecision(s: MatchState, p: MatchPlayer): Movement {
     const open = clamp(nearestRival(s, p.side, aim) / 8, 0, 1);
     const near = expectedGoals(s, p.side, o.pos);
     const score = progress / 24 * (0.55 + m.risk) + open * 0.95 - lane * (1.9 - m.risk * 0.5) + near * 1.6
-      - gap / 130 + (run ? 0.18 + m.through : 0) + (gap > 24 ? m.long : 0) + (o.id === s.userId ? looks * ((p.id === s.friendId ? BALANCE_CONFIG.memory.friend.passBonus : 0) + (p.id === s.partner?.id ? BONDS.partner.pass[s.partner.level - 1] ?? 0 : 0) + M.user.base + s.userTrust / 100 * M.user.trust + (s.callForBall > 0 ? M.user.call * (1 - lane * 0.7) : 0)) : 0) + rnd(s) * 0.22 - (!s.restart && isOffside(s, o) ? M.offside.passPenalty : 0);
+      - gap / 130 + (run ? 0.18 + m.through : 0) + (gap > 24 ? m.long : 0) + (Math.abs(o.pos.y) > W * 0.27 ? m.wide : 0) + (o.id === s.userId ? looks * ((p.id === s.friendId ? BALANCE_CONFIG.memory.friend.passBonus : 0) + (p.id === s.partner?.id ? BONDS.partner.pass[s.partner.level - 1] ?? 0 : 0) + M.user.base + s.userTrust / 100 * M.user.trust + (s.callForBall > 0 ? M.user.call * (1 - lane * 0.7) : 0)) : 0) + rnd(s) * 0.22 - (!s.restart && isOffside(s, o) ? M.offside.passPenalty : 0);
     if (score > bestPass) { bestPass = score; bestMate = o; through = run && lane < 0.5; }
   }
   const space = clamp((nearestAhead(s, p, d) - 2) / 9, 0, 1);

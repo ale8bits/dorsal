@@ -67,6 +67,7 @@ export function userSheetPlayer(st: CareerState): SheetPlayer {
 const STYLE_ORDER: readonly PlayStyle[] = ['presion', 'contra', 'posesion', 'directo', 'cierre', 'equilibrio'];
 /** Identidad del club: la que le conocemos, o una estable según su id. Los pequeños tienden a encerrarse. */
 export function styleOf(club: Club): PlayStyle {
+  if (club.style) return club.style;
   const known = BALANCE_CONFIG.knownStyles[club.id];
   if (known) return known;
   const h = [...club.id].reduce((n, c) => (Math.imul(n, 33) + c.charCodeAt(0)) >>> 0, 5);
@@ -87,9 +88,12 @@ export function teamSheet(st: CareerState, club: Club, role: UserRole | null, st
     slots.forEach((s, i) => { if (misfit(user.position, s.position) < misfit(user.position, slots[at]!.position)) at = i; });
     chosen[at] = user;
   }
+  // Los que fija el mánager van por delante, siempre que haya un puesto para ellos.
+  const fixed = st.manager?.clubId === club.id ? st.manager.picks : [];
+  const worth = (p: SheetPlayer & { ovr: number }, slot: Position) => { const off = misfit(p.position, slot); return p.ovr - off + (off <= 4 && fixed.includes(p.id) ? 60 : 0); };
   slots.forEach((slot, i) => {
     if (chosen[i]) return;
-    const best = free.reduce((a, b) => (b.ovr - misfit(b.position, slot.position) > a.ovr - misfit(a.position, slot.position) ? b : a));
+    const best = free.reduce((a, b) => (worth(b, slot.position) > worth(a, slot.position) ? b : a));
     free.splice(free.indexOf(best), 1);
     chosen[i] = best;
   });

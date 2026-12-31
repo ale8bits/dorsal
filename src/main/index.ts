@@ -34,6 +34,8 @@ import { socialTab } from '../ui/social.ts';
 import { skillsTab } from '../ui/skills.ts';
 import * as story from '../ui/story.ts';
 import * as screens from '../ui/screens.ts';
+import { careers } from '../ui/slots.ts';
+import { DtDesk } from './dt.ts';
 import { LiveGala } from './gala.ts';
 import { LiveMatch } from './live.ts';
 import { Folds } from './folds.ts';
@@ -61,7 +63,7 @@ const sound = new Sound();
 const music = new Music(sound);
 const motion = new MenuMotion();
 const options = creationOptions();
-let screen: 'title' | 'create' | 'career' | 'rapido' | 'sala' = 'title';
+let screen: 'title' | 'careers' | 'modo' | 'dt' | 'create' | 'career' | 'rapido' | 'sala' = 'title';
 let tab = 'semana';
 /** Celular: las pestañas de «Más», desplegadas. */
 let more = false;
@@ -91,8 +93,10 @@ try {
 } catch { /* ajustes ilegibles: valen los de serie */ }
 const saveSettings = () => storage.write('ballszn_fc_ajustes', JSON.stringify({ half: game.halfSeconds, muted: sound.muted, music: !music.off, offside: game.offside, difficulty: game.difficulty, switching: game.switching, keys: layout() }));
 
+const settings = () => screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off);
 function careerScreen(): string {
   const st = game.state!;
+  if (st.manager) return desk.screen(st, tab);
   if (st.phase === 'retirado') return flow.retirement(st);
   if (st.phase === 'despedida') return goodbye(st);
   if (momentView(st)) return galaScript(st) ?? titleScript(st) ? gala() : story.moment(st);
@@ -106,7 +110,7 @@ function careerScreen(): string {
   if (st.phase === 'mercado') return flow.market(st);
   if (parking && st.phase === 'semana') return parkScreen(parkView(st));
   const body = { semana: (s: typeof st) => week(s, weekLook), tabla: screens.table, equipo: screens.squad, vida: lifeTab, jugadas: skillsTab, redes: socialTab, contrato: screens.contract, historial: screens.history }[tab];
-  return screens.shell(st, tab, body ? body(st) : screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off));
+  return screens.shell(st, tab, body ? body(st) : settings());
 }
 
 /** Cinemáticas con diálogo: la gala y la celebración de cada título. */
@@ -138,14 +142,14 @@ function negotiate(): LiveDeal {
 function render(): void {
   if (live) return;
   if (screen === 'career' && !game.state) screen = 'title';
-  root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'create' ? create(draft, options.nations, startView(draft)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
+  root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'careers' ? careers(game.slots) : screen === 'modo' ? desk.mode() : screen === 'dt' ? desk.create() : screen === 'create' ? create(draft, options.nations, startView(draft)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
   root.classList.add('menus');
   if (weekLook.fresh === 'info') root.querySelector('.sheet-open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   weekLook.fresh = '';
   if (screen === 'career') floatingExit(root);
   const st = game.state;
-  const scene = st && (momentView(st)?.type ?? (game.talk ? `charla${game.talk.step}` : resting ? 'descanso' : ''));
-  motion.refresh(root, screen === 'career' && st ? `${st.phase}${tab}${st.pendingDecision?.eventId ?? ''}${scene}` : screen);
+  const scene = st && !st.manager ? (momentView(st)?.type ?? (game.talk ? `charla${game.talk.step}` : resting ? 'descanso' : '')) : '';
+  motion.refresh(root, screen === 'career' && st ? `${st.phase}${st.manager?.phase ?? ''}${tab}${st.pendingDecision?.eventId ?? ''}${scene}` : screen);
   root.querySelector('.top nav')?.classList.toggle('open', more);
   if (screen === 'career') folds.apply(root, tab);
   breathing?.stop();
@@ -174,16 +178,28 @@ const room = new Room({
 });
 const go = (to: typeof screen) => { screen = to; tab = 'semana'; game.talk = null; resting = parking = false; window.scrollTo(0, 0); };
 
+const desk = new DtDesk({ game, seed, go, settings, nations: options.nations, look: draft.look });
 const commands: Record<string, (arg: string) => void> = {
+  ...desk.commands,
   title: () => { game.closeQuick(); go('title'); },
-  create: () => { draft.heir = undefined; draft.roll = seed(); draft.clubId = ''; go('create'); },
+  careers: () => go('careers'),
+  slot: (n) => { if (game.openSlot(Number(n))) go('career'); },
+  'slot-drop': (n) => {
+    const who = game.slots.list()[Number(n)]?.card?.name;
+    if (confirm(`¿Borrar la carrera${who ? ` de ${who}` : ''}? No se puede recuperar.`)) game.dropSlot(Number(n));
+  },
+  create: () => {
+    if (game.slots.free() < 0) { go('careers'); game.message = 'Los cinco espacios están ocupados: borra una carrera.'; return; }
+    go('modo');
+  },
+  mode: (m) => { if (m === 'manager') { desk.open(); return; } draft.heir = undefined; draft.roll = seed(); draft.clubId = ''; go('create'); },
   heir: (c) => {
     const { surname, skin, hair, hairColor, child, parent, legacy, ...rest } = heirDraft(game.state!, c === 'hija' ? 'hija' : 'hijo');
     Object.assign(draft, rest, { name: `${child === 'hija' ? 'Alma' : 'Leo'} ${surname}`.slice(0, 22), look: { skin, hair, hairColor, boots: 0 }, heir: { child, parent, legacy }, start: { ...START_DRAFT } });
     go('create'); window.scrollTo(0, 0);
   },
   resume: () => { if (game.resume()) go('career'); },
-  import: () => pickText((text) => { if (game.load(text)) go('career'); render(); }),
+  import: () => pickText((text) => { if (game.bring(text)) go('career'); render(); }),
   export: () => downloadText(`dorsal-${game.state?.player.name || 'carrera'}.json`, game.exportText()),
   position: (p) => { draft.position = p as Position; },
   club: (id) => { draft.clubId = id; },
@@ -205,9 +221,7 @@ const commands: Record<string, (arg: string) => void> = {
     const { heir } = draft;
     const setup = startSetup(draft, seed());
     if (heir) { if (game.startHeir(setup, heir.child)) { draft.heir = undefined; go('career'); } return; }
-    if (game.hasSave() && !confirm('Empezar otra carrera reemplaza la actual. Se guarda una copia de seguridad. ¿Seguir?')) return;
-    game.start(setup);
-    go('career');
+    if (game.startNew(setup)) go('career');
   },
   tab: (t) => { if (t !== tab) window.scrollTo(0, 0); tab = t; },
   more: () => { more = !more; },
@@ -224,7 +238,7 @@ const commands: Record<string, (arg: string) => void> = {
   'talk-next': () => game.nextTalk(),
   'talk-quit': () => { game.talk = null; },
   tutorial: () => { if (momentView(game.state!)?.tutorial) game.dismissMoment(); game.tutorial(); enter(new LiveDrill(game, controls, sound)); },
-  practice: () => { const st = game.state ?? quickWorld(seed()); enter(new LivePractice(st, practiceStart(st, practice), seed(), controls, sound)); },
+  practice: () => { const st = game.state && !game.state.manager ? game.state : quickWorld(seed()); enter(new LivePractice(st, practiceStart(st, practice), seed(), controls, sound)); },
   park: () => { parking = true; window.scrollTo(0, 0); },
   'park-leave': () => { parking = false; window.scrollTo(0, 0); },
   'park-play': (id) => { const c = challengeOf(id); if (c && game.state && !parkView(game.state).blocked) enter(new LivePark(game.state, c, seed(), controls, sound, () => game.keep())); },
@@ -306,6 +320,7 @@ root.addEventListener('click', (e) => {
 });
 root.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
+  desk.input(el);
   if (el.id === 'f-name') { draft.name = el.value; root.querySelector('.stage h2')!.textContent = el.value || 'Sin nombre'; }
   else if (el.id === 'r-name') { room.name = el.value.trim(); storage.write('ballszn_fc_nombre', room.name); }
   else if (el.id === 'f-alias') draft.aliases = el.checked;
@@ -319,7 +334,7 @@ root.addEventListener('change', (e) => {
   else if (el.id === 'f-dream') game.dream(el.value);
   else if (el.id === 'q-home' || el.id === 'q-away') friendly[el.id === 'q-home' ? 'home' : 'away'] = el.value;
   else if (el.id === 'r-club') room.pick(el.value);
-  else return;
+  else if (!desk.change(el)) return;
   render();
 });
 window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !live) pressExit(root); });

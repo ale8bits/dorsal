@@ -139,16 +139,16 @@ export function newEvents(m: MatchState, from: number) {
 }
 
 /** Fotografía ligera para la repetición de un gol. */
-export interface Frame { ball: MatchState['ball']; owner: string | null; players: { x: number; y: number; vx: number; vy: number; facing: number; action: MatchState['players'][number]['action']; lock: number }[] }
+export interface Frame { ball: MatchState['ball']; owner: string | null; players: { x: number; y: number; vx: number; vy: number; facing: number; action: MatchState['players'][number]['action']; lock: number; save: MatchState['players'][number]['save']; hands: boolean; dive: MatchState['players'][number]['dive'] }[] }
 export const capture = (m: MatchState): Frame => ({
   ball: { ...m.ball }, owner: m.ballOwnerId,
-  players: m.players.map((p) => ({ x: p.pos.x, y: p.pos.y, vx: p.vel.x, vy: p.vel.y, facing: p.facing, action: p.action, lock: p.actionLock })),
+  players: m.players.map((p) => ({ x: p.pos.x, y: p.pos.y, vx: p.vel.x, vy: p.vel.y, facing: p.facing, action: p.action, lock: p.actionLock, save: p.save, hands: p.hands === true, dive: p.dive ? { ...p.dive } : null })),
 });
 /** Estado falso, solo para dibujar. No toca el partido real. */
 export function replayState(m: MatchState, f: Frame): MatchState {
   return {
     ...m, ball: f.ball, ballOwnerId: f.owner, controlledPlayerId: null, passTarget: null, phase: 'en-juego',
-    players: m.players.map((p, i) => { const q = f.players[i]; return q ? { ...p, pos: { x: q.x, y: q.y }, vel: { x: q.vx, y: q.vy }, facing: q.facing, action: q.action, actionLock: q.lock } : p; }),
+    players: m.players.map((p, i) => { const q = f.players[i]; return q ? { ...p, pos: { x: q.x, y: q.y }, vel: { x: q.vx, y: q.vy }, facing: q.facing, action: q.action, actionLock: q.lock, save: q.save, hands: q.hands, dive: q.dive } : p; }),
   };
 }
 

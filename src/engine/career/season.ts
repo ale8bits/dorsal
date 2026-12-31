@@ -127,12 +127,12 @@ export function startSeason(st: CareerState): void {
   st.phase = 'semana';
 }
 
-function qualifyEurope(st: CareerState): void {
+export function qualifyEurope(st: CareerState): void {
   Object.assign(st, europeanSpots((id) => standings(st, id).map((r) => r.clubId)));
   st.libertadores = libertadoresSpots(st, (id) => standings(st, id).map((r) => r.clubId));
 }
 
-function promoteAndRelegate(st: CareerState, own: Club): string[] {
+export function promoteAndRelegate(st: CareerState, own: Club): string[] {
   const n = S.promoted;
   const notes: string[] = [];
   for (const [low, high] of Object.entries(S.promotions)) {
