@@ -35,7 +35,8 @@ export class TitleScene {
     const tall = h > w;
     const ground = h * (tall ? 0.9 : 0.84);
     const u = Math.min(h * 0.0125, w * (tall ? 0.017 : 0.011));
-    const at = w * (tall ? 0.4 : 0.58);
+    // En un celular tumbado los botones ocupan media pantalla: el jugador corre más a la derecha.
+    const at = w * (tall ? 0.4 : w > h * 1.9 ? 0.68 : 0.58);
     const speed = u * 72;
     // Tras el tiro la cámara frena con él.
     const run = t < SHOT ? t : SHOT + (1 - Math.exp(-(t - SHOT) * 3)) / 3;

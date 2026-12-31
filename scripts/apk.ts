@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drawIcon } from './logo.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const sdk = process.env.ANDROID_HOME ?? 'C:/Android/Sdk';
@@ -20,6 +21,7 @@ mkdirSync(join(out, 'assets'), { recursive: true });
 mkdirSync(join(out, 'classes'));
 copyFileSync(join(root, 'jugable/index.html'), join(out, 'assets/index.html'));
 
+drawIcon();
 run(join(tools, 'aapt2'), 'compile', '--dir', join(app, 'res'), '-o', join(out, 'res.zip'));
 // El número de versión sube solo, para instalar encima sin perder la partida.
 run(join(tools, 'aapt2'), 'link', '-I', platform, '--manifest', join(app, 'AndroidManifest.xml'), '-A', join(out, 'assets'), '--min-sdk-version', '28', '--target-sdk-version', '34',

@@ -6,22 +6,24 @@ import { isCoarse, TOUCH_KEYS } from './touch.ts';
 import { museum } from './museum.ts';
 import { agentPanel, numberPanel } from './journey.ts';
 import type { CareerState, Difficulty } from '../types/index.ts';
+import { logo } from './logo.ts';
 import { playButtons } from './week.ts';
 import { bar, btn, crest, esc } from './kit.ts';
 
 
-/** El gajo de un balón, cortado por un regate que sube. */
-const isotype = (): string => `<svg class="iso" viewBox="25 25 58 53" aria-hidden="true"><mask id="iso-cut"><rect width="108" height="108" fill="#fff"/><path d="M34,76L54,52L62,60L82,34" fill="none" stroke="#000" stroke-width="6.5"/></mask><path mask="url(#iso-cut)" d="M54.0,28.0L29.27,45.97L38.72,75.03L69.28,75.03L78.73,45.97z" fill="var(--lime)" stroke="var(--lime)" stroke-width="4" stroke-linejoin="round"/></svg>`;
+const DOOR = {
+  create: 'M8 3L3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-1 3-7 3-8 0zM12 11v6M9 14h6',
+  quick: 'M13 2L5 14h6l-1 8 9-13h-6z', practice: 'M12 3a9 9 0 1 0 .1 0M12 8a4 4 0 1 0 .1 0M12 12h.1', import: 'M12 3v11M7 10l5 5 5-5M4 20h16',
+} as const;
+const door = (cmd: keyof typeof DOOR, label: string): string => `<button class="btn door" data-cmd="${cmd}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${DOOR[cmd]}"/></svg><span>${label}</span></button>`;
+/** Arriba, lo que casi siempre se quiere; debajo, el resto a partes iguales. */
 export const title = (game: Game): string => `
 <main class="title"><canvas id="title-scene" aria-hidden="true"></canvas>
-  <div class="logo" aria-label="Dorsal">${isotype()}${[...'Dorsal'].map((c, i) => `<b style="--i:${i}">${c}</b>`).join('')}</div>
+  ${logo()}
   <p class="tag">De la cancha del barrio al último baile.</p>
   <div class="stack">
-    ${game.hasSave() ? btn('resume', 'Continuar carrera', { tone: 'go' }) : ''}
-    ${btn('create', 'Nueva carrera', { tone: game.hasSave() ? '' : 'go' })}
-    ${btn('quick', 'Partido rápido')}
-    ${btn('practice', 'Campo de práctica')}
-    ${btn('import', 'Importar partida')}
+    ${game.hasSave() ? btn('resume', 'Continuar carrera', { tone: 'go' }) : btn('create', 'Nueva carrera', { tone: 'go' })}
+    <div class="doors">${game.hasSave() ? door('create', 'Nueva carrera') : ''}${door('quick', 'Partido rápido')}${door('practice', 'Campo de práctica')}${door('import', 'Importar partida')}</div>
   </div>
   <p class="fine">Proyecto personal, sin relación con clubes, ligas, jugadores ni con Savassi Limited.</p>
 </main>`;

@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#0b1512" /></shape>
+<!-- Generado por scripts/logo.ts: no editar a mano. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <path android:pathData="M0,0h108v108h-108z" android:fillColor="#2b2fb5" android:fillType="evenOdd" />
+  <path android:pathData="M54,52L66.53,-37.12L92.04,-29.57zM54,52L116.52,-12.74L132.72,8.37zM54,52L142.63,36.37L143.33,62.97zM54,52L134.89,91.45L119.82,113.38zM54,52L96.25,131.47L71.17,140.35zM54,52L41.47,141.12L15.96,133.57zM54,52L-8.52,116.74L-24.72,95.63zM54,52L-34.63,67.63L-35.33,41.03zM54,52L-26.89,12.55L-11.82,-9.38zM54,52L11.75,-27.47L36.83,-36.35z" android:fillColor="#5b48ea" android:fillType="evenOdd" />
+  <path android:pathData="M0,76H108V108H0z" android:fillColor="#151a63" android:fillType="evenOdd" android:fillAlpha="0.75" />
+  <path android:pathData="M0,75H108V77.5H0z" android:fillColor="#3be8c0" android:fillType="evenOdd" />
+</vector>
