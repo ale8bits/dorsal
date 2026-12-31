@@ -25,4 +25,4 @@ export type CareerStage =
 export type RngStream = 'career' | 'match' | 'market' | 'medical' | 'drama';
 
 export type Mentality = 'ultraofensiva' | 'ofensiva' | 'equilibrada' | 'defensiva' | 'bus';
-export type Formation = '4-3-3' | '4-4-2' | '3-5-2' | '5-3-2';
+export type Formation = '4-3-3' | '4-4-2' | '3-5-2' | '5-3-2' | '4-2-3-1' | '3-4-3';

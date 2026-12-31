@@ -3,7 +3,7 @@ import { CATALOG } from '../data/catalog.ts';
 import { DRAMA_EVENTS } from '../data/events.ts'; import { TALKS } from '../data/talks.ts';
 import { acceptOffer, renegotiateClause, type OfferResult } from '../engine/career/contracts.ts';
 import { applyEffects, chooseEvent, resolveDecision } from '../engine/career/drama.ts';
-import { completeWorld, hydrateCareer } from '../engine/career/hydrate.ts';
+import { completeWorld, hydrateCareer } from '../engine/career/hydrate.ts'; import { upgradeManager } from '../engine/manager/upgrade.ts';
 import { advance, leaveMarket, performanceOf, prepareMatch, settleMatchday, userRole, isStreet } from '../engine/career/matchday.ts';
 import { shop } from '../engine/career/life.ts'; import { equipped, useSkill } from '../engine/career/skills.ts';
 import { publish } from '../engine/career/social.ts'; import { askMove, setDream } from '../engine/career/agent.ts';
@@ -137,7 +137,7 @@ export class Game {
     const r = loadCareer(text);
     if (!r.ok) { this.message = `No se pudo leer la partida (${r.reason}): ${r.detail}`; return false; }
     if (r.state.needsHydration) { hydrateCareer(r.state, CATALOG); advance(r.state); }
-    completeWorld(r.state, CATALOG);
+    completeWorld(r.state, CATALOG); upgradeManager(r.state);
     this.state = r.state;
     this.match = this.drill = this.talk = this.shootout = null;
     this.openStory();
@@ -239,9 +239,9 @@ export class Game {
   clause(policy: ClausePolicy): boolean { return this.state !== null && this.result(renegotiateClause(this.state, policy)); }
 
   /** Entra al campo. Si empiezas en el banquillo, se juega solo hasta que te llaman. */
-  play(): boolean {
+  play(watch = false): boolean {
     const st = this.state;
-    if (this.dt.on) return this.direct();
+    if (this.dt.on) return this.direct(watch);
     if (!st || st.phase !== 'semana') return false;
     const role = userRole(st);
     const m = prepareMatch(st, this.halfSeconds, this.offside);
@@ -258,8 +258,8 @@ export class Game {
     if (this.dareAt !== null && this.dareAt <= minuteOf(m)) this.dareAt = null;
     return true;
   }
-  private direct(): boolean {
-    this.match = this.dt.match(this);
+  private direct(watch: boolean): boolean {
+    this.match = this.dt.match(this, watch);
     this.shootout = this.dare = this.dareAt = null;
     return this.match !== null;
   }

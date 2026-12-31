@@ -1,17 +1,48 @@
 import { createView, managerSetup, splitPreview, type DtDraft } from '../app/dt.ts';
 import type { Game } from '../app/game.ts';
-import type { CareerState, DtStyle, FameId } from '../types/index.ts';
+import { benchView } from '../app/dt-team.ts';
+import { hudView } from '../app/live.ts';
+import type { CareerState, ChatTone, Dial, DialId, DtStyle, FameId, Formation, Mentality, PlayStyle, TakerId, WorkId } from '../types/index.ts';
 import { createDt, mode } from '../ui/dt-create.ts';
+import { benchPanel, openSlot, pickSlot } from '../ui/dt-team.ts';
+import { TradeDesk } from './dt-trade.ts';
+import type { LiveMatch } from './live.ts';
 import { dtFired, dtReport, dtReview, dtShell, toggleRow } from '../ui/dt.ts';
 
-interface Host { game: Game; seed(): number; go(to: 'modo' | 'dt' | 'create' | 'career'): void; settings(): string; nations: { id: string; name: string }[]; look: DtDraft['look'] }
+interface Host { game: Game; seed(): number; go(to: 'modo' | 'dt' | 'create' | 'career'): void; settings(): string; mount(live: LiveMatch): void; live(): unknown; nations: { id: string; name: string }[]; look: DtDraft['look'] }
 
 /** El Modo Mánager en pantalla: el borrador del DT y las órdenes de sus botones. */
 export class DtDesk {
+  readonly trade: TradeDesk;
+  /** Quién sale, mientras eliges quién entra. */
+  private out: string | null = null;
+  private watching = false;
+  /** Al campo: llevando al equipo o dirigiéndolo desde la banda. */
+  enter(live: LiveMatch, watch: boolean): void {
+    this.watching = watch;
+    this.out = null;
+    live.panel = () => benchPanel(hudView(this.host.game.view()!, this.host.game.match!), benchView(this.host.game.state!, this.host.game.match!, this.out), this.watching);
+    this.host.mount(live);
+    if (!watch) return;
+    live.speed = 2;
+    const box = document.querySelector('.match')!;
+    box.classList.add('watching');
+    box.insertAdjacentHTML('beforeend', '<div class="tempo"><button data-cmd="pause">Pizarra</button><button data-cmd="lb-speed" id="lb-speed">×2</button></div>');
+  }
+  /** Una orden desde la banda, y el menú al día. */
+  private order(o: Parameters<Game['dt']['order']>[1]): void {
+    const { game } = this.host;
+    if (!game.match) return;
+    const why = game.dt.order(game.match, o);
+    const live = this.host.live() as LiveMatch;
+    live.setPaused(true);
+    if (why) document.querySelector('.dugout h3')!.insertAdjacentHTML('afterend', `<p class="fine dn">${why}</p>`);
+  }
   readonly draft: DtDraft;
   private readonly host: Host;
   constructor(host: Host) {
     this.host = host;
+    this.trade = new TradeDesk(host.game);
     this.draft = { name: '', nationId: 'es', style: 'gegen', start: 'exjugador', seed: 0, aliases: false, look: host.look, league: '', clubId: '', jobless: false };
   }
   mode(): string { return mode(); }
@@ -47,8 +78,28 @@ export class DtDesk {
     },
     'dt-resign': () => { if (confirm('¿Dimitir? Te quedas sin equipo hasta que aceptes otra oferta.')) this.host.game.dt.resign(); },
   };
+  /** Las de la segunda fase: pizarra, charlas, ayudantes y banda. */
+  readonly team: Record<string, (arg: string) => void> = {
+    'dt-slot': (n) => pickSlot(n),
+    'dt-place': (id) => { const n = openSlot(); if (n !== null && this.host.game.dt.place(n, id)) pickSlot(''); },
+    'dt-auto': () => { this.host.game.dt.plan({ auto: true }); },
+    'dt-form': (f) => { this.host.game.dt.plan({ formation: f as Formation }); pickSlot(''); },
+    'dt-play': (p) => { this.host.game.dt.plan({ play: p as PlayStyle }); },
+    'dt-ment': (v) => { this.host.game.dt.plan({ mentality: v as Mentality }); },
+    'dt-work': (w) => { this.host.game.dt.plan({ work: w as WorkId }); },
+    'dt-dial': (a) => { const [id, v] = a.split(':'); this.host.game.dt.plan({ dial: [id as DialId, Number(v) as Dial] }); },
+    'dt-hire': (id) => { if (confirm('¿Contratarle? Quien ocupa ese puesto se va.')) this.host.game.dt.hire(id); },
+    'dt-chat': (a) => { const at = a.indexOf(':'); this.host.game.dt.chat(a.slice(at + 1), a.slice(0, at) as ChatTone); },
+    'lb-out': (id) => { this.out = id || null; this.order({}); },
+    'lb-in': (id) => { const out = this.out; this.out = null; if (out) this.order({ sub: [out, id] }); },
+    'lb-ment': (v) => this.order({ mentality: v as Mentality }),
+    'lb-form': (v) => this.order({ formation: v as Formation }),
+    'lb-play': (v) => this.order({ style: v as PlayStyle }),
+    'lb-speed': () => { const live = this.host.live() as LiveMatch; live.speed = live.speed === 1 ? 2 : live.speed === 2 ? 4 : 1; document.getElementById('lb-speed')!.textContent = `×${live.speed}`; },
+  };
   /** Mientras se escribe o se arrastra: sin redibujar la pantalla. */
   input(el: HTMLInputElement): void {
+    this.trade.input(el);
     if (el.id === 'dt-name') { this.draft.name = el.value; document.querySelector('.stage h2')!.textContent = el.value || 'Sin nombre'; }
     else if (el.id === 'dt-split') {
       const v = splitPreview(Number(el.dataset.pot), Number(el.value));
@@ -62,7 +113,8 @@ export class DtDesk {
     else if (el.id === 'dt-league') Object.assign(this.draft, { league: el.value, clubId: '' });
     else if (el.id === 'dt-alias') this.draft.aliases = el.checked;
     else if (el.id === 'dt-split') this.host.game.dt.split(Number(el.value));
-    else return false;
+    else if (el.dataset.taker) this.host.game.dt.taker(el.dataset.taker as TakerId, el.value || null);
+    else return this.trade.change(el);
     return true;
   }
 }

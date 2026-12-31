@@ -42,7 +42,7 @@ export class LiveMatch {
   private raf = 0;
   private readonly pace = new Pace();
   /** En pausa, la imagen ya está pintada y no cambia. */
-  private still = false;
+  private still = false; /** Modo Mánager: su menú de pausa y a qué velocidad se ve el partido. */ panel: (() => string) | null = null; speed = 1;
   private last = 0;
   private pending = 0;
   private paused = false;
@@ -201,7 +201,7 @@ export class LiveMatch {
     this.freeze = Math.max(0, this.freeze - dt);
     const flow = !running || held ? 0 : dt;
     if (running) {
-      this.pending = Math.min(this.pending + flow, TICK * maxTicksPerFrame);
+      this.pending = Math.min(this.pending + flow * this.speed, TICK * maxTicksPerFrame * this.speed);
       while (this.pending >= TICK && this.freeze <= 0 && this.sync?.ready !== false) { this.pending -= TICK; this.stalled = 0; this.step(); }
       match = this.mine;
       if (this.sync?.ready === false) this.stalled += dt;
@@ -374,7 +374,7 @@ export class LiveMatch {
     if (this.talk || this.ended || this.waiting || this.cinema.on || this.replay >= 0) return;
     this.paused = on;
     this.controls.clear();
-    document.getElementById('overlay')!.innerHTML = on ? pausePanel(hudView(this.game.view()!, this.mine), this.net !== null) : '';
+    document.getElementById('overlay')!.innerHTML = on ? this.panel?.() ?? pausePanel(hudView(this.game.view()!, this.mine), this.net !== null) : '';
   }
   finishNow(): void { if (this.net || this.talk) return; this.game.fastForward(); this.paused = false; this.replay = -1; this.finish('Final del partido'); }
   private finish(title: string): void {

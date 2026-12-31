@@ -4,23 +4,26 @@ import { headerExit } from './exit.ts';
 import { matchSheet } from './flow.ts';
 import { btn, crest, esc } from './kit.ts';
 import { realLine, stars } from './dt-create.ts';
+import { energyBar, staff, tactics } from './dt-team.ts';
+import { academy, trade } from './dt-trade.ts';
+import { inbox, pressCard, urgentCard } from './dt-press.ts';
 import { table } from './screens.ts';
 
-const TABS = [['semana', 'Despacho'], ['finanzas', 'Finanzas'], ['plantilla', 'Plantilla'], ['banquillos', 'Ofertas'], ['tabla', 'Tabla'], ['ajustes', 'Ajustes']] as const;
+const TABS = [['semana', 'Despacho'], ['plantilla', 'Plantilla'], ['tactica', 'Táctica'], ['fichajes', 'Fichajes'], ['mensajes', 'Mensajes'], ['club', 'Club'], ['finanzas', 'Finanzas'], ['banquillos', 'Ofertas'], ['tabla', 'Tabla'], ['ajustes', 'Ajustes']] as const;
 const MAIN_TABS = 4;
 const hex = (v: string): string => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : '#888888');
 
 export function dtShell(st: CareerState, tab: string, settings: () => string): string {
   const h = D.headView(st);
   const more = TABS.findIndex(([id]) => id === tab) >= MAIN_TABS;
-  const body = { semana: desk, finanzas: money, plantilla: squad, banquillos: market, tabla: table }[tab];
+  const body = { semana: desk, mensajes: (s: CareerState) => inbox(s), finanzas: money, plantilla: squad, banquillos: market, tabla: table, tactica: (s: CareerState) => tactics(s) || none('Cuando firmes por un club tendrás aquí tu pizarra.'), club: (s: CareerState) => (D.headView(s).jobless ? none('Cuando firmes por un club verás aquí la cantera y a tus ayudantes.') : `<div class="col">${academy(s)}</div><div class="col">${staff(s)}</div>`), fichajes: (s: CareerState) => (D.headView(s).jobless ? none('Sin club no puedes fichar.') : trade(s)) }[tab];
   const next = tab === 'semana' && D.deskView(st).next !== null;
-  return `<header class="top"><div class="who">${h.club ? crest(h.club, 34) : ''}<div><b>${esc(h.name)}</b><small>${h.club ? esc(h.club.name) : 'Sin equipo'} · ${h.season} · Prestigio ${h.fame}</small></div></div>
-  <nav>${TABS.map(([id, name], i) => `<button data-cmd="tab" data-arg="${id}" class="${id === tab ? 'on' : ''} ${i >= MAIN_TABS ? 'extra' : ''}">${name}${id === 'banquillos' && h.offers ? `<i class="dot-n">${h.offers}</i>` : ''}</button>`).join('')}<button data-cmd="more" class="more ${more ? 'on' : ''}" aria-haspopup="true">Más</button></nav>
+  return `<header class="top dt-top"><div class="who">${h.club ? crest(h.club, 34) : ''}<div><b>${esc(h.name)}</b><small>${h.club ? esc(h.club.name) : 'Sin equipo'} · ${h.season} · Prestigio ${h.fame}</small></div></div>
+  <nav>${TABS.map(([id, name], i) => `<button data-cmd="tab" data-arg="${id}" class="${id === tab ? 'on' : ''} ${i >= MAIN_TABS ? 'extra' : ''}">${name}${id === 'fichajes' && h.buyers ? `<i class="dot-n">${h.buyers}</i>` : ''}${id === 'mensajes' && h.mail ? `<i class="dot-n">${h.mail}</i>` : ''}${id === 'banquillos' && h.offers ? `<i class="dot-n">${h.offers}</i>` : ''}</button>`).join('')}<button data-cmd="more" class="more ${more ? 'on' : ''}" aria-haspopup="true">Más${h.offers + h.mail ? `<i class="dot-n">${h.offers + h.mail}</i>` : ''}</button></nav>
   <div class="cash"><small>Saldo del club</small><b>${h.club ? h.cash : '–'}</b></div>${headerExit(tab)}</header>
   <main class="hub dt" style="--club:${hex(h.colors.primary)};--trim:${hex(h.colors.secondary)}">${body ? body(st) : settings().replace(/<div class="actions"><button[^>]*data-cmd="tutorial".*?<\/button><\/div>/, '')}</main>${next ? `<div class="playbar">${playButtons()}</div>` : ''}`;
 }
-const playButtons = (): string => `${btn('play', 'Jugar', { tone: 'go big' })}${btn('dt-sim', 'Simular')}${btn('dt-skip', 'Simular 5')}`;
+const playButtons = (): string => `${btn('play', 'Jugar', { tone: 'go big' })}${btn('dt-watch', 'Dirigir')}${btn('dt-sim', 'Simular')}${btn('dt-skip', 'Simular 5')}`;
 
 /** Un medidor con sus dos rayas: la del ultimátum y la del despido. */
 const meter = (label: string, value: number, say: string, marks: readonly number[] = []): string => `<div class="dial ${value < 20 ? 'red' : value < 35 ? 'warn' : value < 55 ? 'mid' : 'good'}"><span>${label}</span><b>${value} %</b>
@@ -49,7 +52,7 @@ function desk(st: CareerState): string {
     ${v.ultimatum ? `<section class="panel alarm keep" role="alert"><h3>Ultimátum</h3><p>Suma <b>${Math.max(0, v.ultimatum.need - v.ultimatum.got)}</b> puntos en ${v.ultimatum.left} ${v.ultimatum.left === 1 ? 'partido' : 'partidos'} o la directiva te destituye.</p></section>` : ''}
     <section class="panel" data-open><h3>Tu puesto ${v.form.length ? `<span class="last5">${v.form.map((f) => `<i class="${f}">${f}</i>`).join('')}</span>` : ''}</h3><div class="gauges">${meter('Directiva', v.board, v.boardMood, [v.limits.sack, v.limits.ultimatum])}${meter('Afición', v.fans, v.fansMood)}</div>
     <p class="fine">Por debajo de ${v.limits.ultimatum} % hay ultimátum. Por debajo de ${v.limits.sack} %, despido.</p></section>${v.real ? `<section class="panel"><h3>Cómo te encuentras al club</h3>${realLine(v.real)}</section>` : ''}</div>
-  <div class="col">${offers}<section class="panel"><h3>Objetivos del curso</h3>${goalRows(v.goals)}</section><section class="panel"><h3>Noticias</h3>${news(v.notes, 'Nada todavía.')}</section></div>`;
+  <div class="col">${offers}${v.mail.urgent.map(urgentCard).join('')}${v.mail.press ? pressCard(v.mail.press) : ''}<section class="panel"><h3>Objetivos del curso</h3>${goalRows(v.goals)}</section><section class="panel"><h3>Noticias</h3>${news(v.notes, 'Nada todavía.')}</section></div>`;
 }
 
 const none = (what: string): string => `<section class="panel wide"><h3>Sin equipo</h3><p>${what}</p><div class="actions">${btn('tab', 'Ver banquillos', { arg: 'banquillos', tone: 'go' })}</div></section>`;
@@ -60,7 +63,7 @@ function money(st: CareerState): string {
     <div class="split"><div><small>Presupuesto de fichajes</small><b id="split-a">${v.transfers}</b></div><div><small>Sueldos nuevos por semana</small><b id="split-b">${v.room}</b></div></div>
     <input type="range" id="dt-split" min="${v.split.min}" max="${v.split.max}" step="${v.split.step}" value="${v.split.share}" data-pot="${v.pot}" aria-label="Parte de los fondos para fichajes, en porcentaje">
     <p class="ends"><span>Más sueldos</span><span>Más fichajes</span></p>
-    <p class="fine">Es el mismo dinero: lo que quitas de un lado va al otro. Los sueldos nuevos sirven para renovar contratos; las rescisiones salen de fichajes.</p></section>
+    <p class="fine">Es el mismo dinero: lo que quitas de un lado va al otro. Los sueldos nuevos sirven para fichar y renovar; los traspasos, los ayudantes, la cantera y las rescisiones salen de fichajes.</p></section>
     <section class="panel"><h3>Presupuesto salarial</h3><p class="tie"><span>Pagas cada semana</span><b>${v.bill}</b></p><p class="tie"><span>Tope semanal</span><b>${v.wageBudget}</b></p><div class="gauge" role="img" aria-label="Usado el ${v.used} %"><u style="width:${Math.min(100, v.used)}%"></u></div><p class="fine">Usas el ${v.used} % de lo que la directiva te deja pagar.</p></section></div>
   <div class="col"><section class="panel"><h3>Caja del club</h3><p class="bigmoney ${v.red ? 'dn' : ''}">${v.balance}</p><p class="fine">Estadio al ${v.crowd} %: la gente viene más si está contigo y si encadenas victorias.</p>
     ${v.season.map((f) => `<p class="tie"><span>${f.name}</span><b class="${f.value > 0 ? 'up' : 'dn'}">${f.text}</b></p>`).join('') || '<p class="fine">El curso acaba de empezar.</p>'}<p class="tie total"><span>Balance del curso</span><b class="${v.good ? 'up' : 'dn'}">${v.total}</b></p></section>
@@ -73,9 +76,10 @@ export const toggleRow = (id: string): void => { open = open === id ? '' : id; }
 function squad(st: CareerState): string {
   const v = D.squadView(st);
   if (!v) return none('Cuando firmes por un club verás aquí a tu gente.');
-  return `<section class="panel wide squad"><h3>${esc(v.club.name)} <span>${v.formation} · ${esc(v.style)}</span></h3><p class="fine">Toca a un jugador para fijarlo en el once, renovarle o rescindir su contrato. Fijos: ${v.picks} de ${v.maxPicks}.${v.ending ? ` <b class="dn">${v.ending} ${v.ending === 1 ? 'acaba' : 'acaban'} contrato este verano y se ${v.ending === 1 ? 'irá' : 'irán'} gratis.</b>` : ''}</p>
-  ${v.rows.map((r) => `<div class="man ${r.id === open ? 'open' : ''}"><button data-cmd="dt-row" data-arg="${r.id}" aria-expanded="${r.id === open}"><i>${r.position}</i><b>${r.starts ? '<u title="Titular">●</u> ' : ''}${esc(r.name)}${r.pinned ? ' 📌' : ''}</b><small>${r.age} años${r.young ? ' · joven' : ''}</small><small class="${r.ending ? 'dn' : ''}">${r.until}</small><small class="${r.dear ? 'dn' : ''}">${r.wage}/sem</small><em class="pill">${r.ovr}</em></button>
-    ${r.id === open ? `<div class="man-do"><p class="fine">Vale ${r.value}. Contrato hasta el verano de ${r.until}.${r.dear ? ' Cobra por encima de su precio.' : ''}</p>${btn('dt-pin', r.pinned ? 'Dejar de fijar' : 'Fijar en el once', { arg: r.id })}${r.renew ? btn('dt-renew', `Renovar hasta ${r.renew.until}`, { arg: r.id, sub: `Pide ${r.renew.wage}/sem${r.renew.fits ? '' : ': no te cabe'}`, off: !r.renew.fits, tone: r.renew.fits ? 'go' : '' }) : ''}${btn('dt-release', 'Rescindir', { arg: r.id, sub: `Cuesta ${r.out}` })}</div>` : ''}</div>`).join('')}</section>`;
+  return `<section class="panel wide squad"><h3>${esc(v.club.name)} <span>${v.formation} · ${esc(v.style)}</span></h3><p class="fine">Toca a un jugador para ver cómo está, hablar con él y llevar su contrato.${v.auto ? ` Fijos en el once: ${v.picks} de ${v.maxPicks}.` : ''}${v.ending ? ` <b class="dn">${v.ending} ${v.ending === 1 ? 'acaba' : 'acaban'} contrato este verano y se ${v.ending === 1 ? 'irá' : 'irán'} gratis.</b>` : ''}</p>
+  ${v.rows.map((r) => `<div class="man ${r.id === open ? 'open' : ''}"><button data-cmd="dt-row" data-arg="${r.id}" aria-expanded="${r.id === open}"><i>${r.position}</i><b>${r.starts ? '<u title="Titular">●</u> ' : ''}${esc(r.name)}${r.pinned ? ' 📌' : ''}${r.loan ? ' <small>cedido</small>' : r.listed ? ` <small>en ${r.listed === 'venta' ? 'venta' : 'cesión'}</small>` : ''}</b><small class="${r.shape.out ? 'dn' : ''}">${r.shape.out ? '🚑 ' : `${r.shape.mood.icon} `}${r.age} años${r.young ? ' · joven' : ''}</small>${energyBar(r.shape.energy)}<small class="${r.ending ? 'dn' : ''}">${r.until}</small><small class="${r.dear ? 'dn' : ''}">${r.wage}/sem</small><em class="pill">${r.ovr}</em></button>
+    ${r.id === open ? `<div class="man-do"><p class="fine">Vale ${r.value}. ${r.loan ? `Cedido por el ${esc(r.loan.from)} hasta el verano.` : `Contrato hasta el verano de ${r.until}.`}${r.dear ? ' Cobra por encima de su precio.' : ''}</p><div class="dtfacts"><span>Ánimo<b>${r.shape.mood.text}</b></span><span>Forma<b class="${r.shape.up ? 'up' : r.shape.down ? 'dn' : ''}">${r.shape.form}</b></span><span>Partidos<b>${r.shape.apps}</b></span><span>Goles y pases<b>${r.shape.goals} + ${r.shape.assists}</b></span><span>Nota<b>${r.shape.rating}</b></span></div>${r.shape.out ? `<p class="fine dn">${esc(r.shape.out)}.</p>` : ''}${r.shape.promise ? `<p class="fine">Le prometiste minutos: quedan ${r.shape.promise} partidos.</p>` : ''}
+    ${v.chats.list.map((c) => btn('dt-chat', c.name, { arg: `${c.id}:${r.id}`, sub: c.text, off: v.chats.left <= 0 })).join('')}${v.auto ? btn('dt-pin', r.pinned ? 'Dejar de fijar' : 'Fijar en el once', { arg: r.id }) : ''}${r.renew ? btn('dt-renew', `Renovar hasta ${r.renew.until}`, { arg: r.id, sub: `Pide ${r.renew.wage}/sem${r.renew.fits ? '' : ': no te cabe'}`, off: !r.renew.fits, tone: r.renew.fits ? 'go' : '' }) : ''}${r.loan ? btn('tr-keep', 'Comprarlo ya', { arg: r.id, sub: r.loan.option, off: !r.loan.fits }) : `${btn('tr-list', r.listed === 'venta' ? 'Quitar de la venta' : 'Poner en venta', { arg: `${r.id}:${r.listed === 'venta' ? 'no' : 'venta'}` })}${btn('tr-list', r.listed === 'cesion' ? 'Ya no cederlo' : 'Ofrecer cedido', { arg: `${r.id}:${r.listed === 'cesion' ? 'no' : 'cesion'}` })}${btn('dt-release', 'Rescindir', { arg: r.id, sub: `Cuesta ${r.out}` })}`}</div>` : ''}</div>`).join('')}</section>`;
 }
 
 function market(st: CareerState): string {
@@ -98,7 +102,7 @@ export function dtReport(st: CareerState): string {
   ${r.penalties ? `<p class="center">Pasa ${esc(r.penalties === r.home ? r.homeClub.name : r.awayClub.name)} por penaltis</p>` : ''}
   ${s ? `<div class="swing"><div><small>Directiva</small><b>${v.board} %</b><i class="${s.boardUp ? 'up' : 'dn'}">${s.board}</i></div><div><small>Afición</small><b>${v.fans} %</b><i class="${s.fansUp ? 'up' : 'dn'}">${s.fans}</i></div><div><small>Caja</small><b class="${s.moneyUp ? 'up' : 'dn'}">${s.money}</b><i>esta fecha</i></div></div>` : ''}
   ${v.ultimatum ? `<p class="note alarm-note">Ultimátum: te faltan ${Math.max(0, v.ultimatum.need - v.ultimatum.got)} puntos y quedan ${v.ultimatum.left} partidos.</p>` : ''}
-  ${matchSheet(r)}${news(v.notes, '')}<div class="actions">${btn('dt-next', 'Continuar', { tone: 'go big' })}</div></section></main>`;
+  ${v.press ? pressCard(v.press) : ''}${matchSheet(r)}${news(v.notes, '')}<div class="actions">${btn('dt-next', 'Continuar', { tone: 'go big' })}</div></section></main>`;
 }
 export function dtFired(st: CareerState): string {
   const last = D.marketView(st).stints[0];

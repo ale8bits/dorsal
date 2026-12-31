@@ -28,7 +28,7 @@ export const MANAGER = {
 
   /** Todo en veces la `scale` del club: su masa salarial semanal al llegar. */
   money: {
-    balance: 9, pot: 34, sponsors: 0.46, television: 0.4, gate: 1.35, staff: 0.07, upkeep: 0.1,
+    balance: 9, pot: 34, sponsors: 0.46, television: 0.4, gate: 1.35, upkeep: 0.1,
     /** Asistencia con la grada en contra y a favor, y lo que añade cada victoria seguida. */
     crowd: [0.5, 1], streak: 0.05, streakMax: 4, cupGate: 1.25,
     /** Premio por acabar primero la liga (baja hasta 0 en el último) y por ronda de copa o de Europa ganada. */

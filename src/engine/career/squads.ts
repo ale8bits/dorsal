@@ -2,6 +2,7 @@ import { ACADEMY } from '../../config/academy.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { Archetype, CareerState, Club, Mentality, PlayStyle, Position, SheetPlayer, SquadStatus, TeamSheet } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
+import { managerSheet } from '../manager/lineup.ts';
 import { FORMATIONS, lineOf, STREET_FORMATION } from '../match/formations.ts';
 import { bootBoost } from './life.ts';
 import { attributesForOverall } from './rating.ts';
@@ -18,7 +19,7 @@ export function archetypeOf(position: Position): Archetype {
   }
 }
 
-function misfit(player: Position, slot: Position): number {
+export function misfit(player: Position, slot: Position): number {
   if (player === slot) return 0;
   if (player === 'POR' || slot === 'POR') return 60;
   if (archetypeOf(player) === archetypeOf(slot)) return 2;
@@ -76,6 +77,7 @@ export function styleOf(club: Club): PlayStyle {
 
 /** Once y banquillo. El dorsal repetido con el tuyo cede. */
 export function teamSheet(st: CareerState, club: Club, role: UserRole | null, street: boolean, mentality: Mentality = club.mentality): TeamSheet {
+  if (st.manager?.clubId === club.id && !street) return managerSheet(st, club);
   const slots = street ? STREET_FORMATION : FORMATIONS[club.formation];
   const user = role && role !== 'fuera' ? userSheetPlayer(st) : null;
   const free = club.squad.map((p): SheetPlayer & { ovr: number } => ({
@@ -88,9 +90,7 @@ export function teamSheet(st: CareerState, club: Club, role: UserRole | null, st
     slots.forEach((s, i) => { if (misfit(user.position, s.position) < misfit(user.position, slots[at]!.position)) at = i; });
     chosen[at] = user;
   }
-  // Los que fija el mánager van por delante, siempre que haya un puesto para ellos.
-  const fixed = st.manager?.clubId === club.id ? st.manager.picks : [];
-  const worth = (p: SheetPlayer & { ovr: number }, slot: Position) => { const off = misfit(p.position, slot); return p.ovr - off + (off <= 4 && fixed.includes(p.id) ? 60 : 0); };
+  const worth = (p: SheetPlayer & { ovr: number }, slot: Position) => p.ovr - misfit(p.position, slot);
   slots.forEach((slot, i) => {
     if (chosen[i]) return;
     const best = free.reduce((a, b) => (worth(b, slot.position) > worth(a, slot.position) ? b : a));

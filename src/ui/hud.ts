@@ -3,7 +3,7 @@ import { btn, crest, esc } from './kit.ts';
 import { hint, isCoarse } from './touch.ts';
 import { controls } from './screens.ts';
 
-type Hud = ReturnType<typeof hudView>;
+export type Hud = ReturnType<typeof hudView>;
 
 const set = (id: string, text: string): void => { const el = document.getElementById(id); if (el && el.textContent !== text) el.textContent = text; };
 const pad = (letter: string, name: string, text: string, n = ''): string => `<button data-pad="${name}" id="pad-${name}${n}" aria-label="${letter}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ring" cx="50" cy="50" r="46"/><circle class="fill" cx="50" cy="50" r="46" pathLength="100" transform="rotate(-90 50 50)"/><path id="arc-${letter}${n}" d="M14 50a36 36 0 0 1 72 0" fill="none"/><text class="cap"><textPath href="#arc-${letter}${n}" startOffset="50%" id="cap-${name}${n}">${text}</textPath></text><text x="50" y="68" class="abc">${letter}</text></svg></button>`;

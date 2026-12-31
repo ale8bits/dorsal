@@ -3,6 +3,7 @@ import { CATALOG } from '../data/catalog.ts';
 import { DT_STYLES, FAMES, FITS, FLOWS, GOAL_KINDS, GOALS, NOTES, PRIORITIES } from '../data/manager.ts';
 import { SITUATIONS } from '../data/situation.ts';
 import { STYLES } from '../data/styles.ts';
+import { KNOCKS, STAFF } from '../data/team.ts';
 import { ageAt } from '../engine/core/calendar.ts';
 import { currentSlot } from '../engine/career/schedule.ts';
 import { styleOf, teamSheet } from '../engine/career/squads.ts';
@@ -13,10 +14,14 @@ import { billOf, crowdOf, fairWage, renewalOf, severanceOf, shareOf, splitOf, po
 import { outlook, reached } from '../engine/manager/goals.ts';
 import { fitOf } from '../engine/manager/jobs.ts';
 import { coachOf, schoolOf } from '../engine/manager/market.ts';
+import { shapeOf } from '../engine/manager/lineup.ts';
 import { nextDtFixture } from '../engine/manager/week.ts';
-import type { CareerState, Club, DtGoal, DtNote, DtStyle, FameId, FlowId, Flows } from '../types/index.ts';
+import type { CareerState, Club, DtGoal, DtNote, DtStyle, FameId, FlowId, Flows, KnockId, StaffRole } from '../types/index.ts';
 import { competitionName, euros, leagueName, roundName } from './labels.ts';
 import { reportView } from './report.ts';
+import { chatOptions, shapeView } from './dt-team.ts';
+import { pressView, unread } from './dt-press.ts';
+import { regionName } from './dt-trade.ts';
 import { clubView } from './views.ts';
 
 export interface DtDraft { name: string; nationId: string; style: DtStyle; start: FameId; seed: number; aliases: boolean; look: ManagerOptions['look']; league: string; clubId: string; jobless: boolean }
@@ -66,11 +71,11 @@ export function createView(d: DtDraft) {
 export type CreateView = ReturnType<typeof createView>;
 
 const placeText = (place: number, teams: number): string => (place === 1 ? 'Ganar la liga' : place >= teams - 1 ? 'No acabar último' : `Acabar entre los ${place} primeros`);
-const isMoney = (g: Pick<DtGoal, 'id'>): boolean => g.id === 'saldo' || g.id === 'masa';
+const isMoney = (g: Pick<DtGoal, 'id'>): boolean => g.id === 'saldo' || g.id === 'masa' || g.id === 'ventas';
 export function goalText(g: Pick<DtGoal, 'id' | 'target'>): string {
   if (g.id === 'liga' && g.target === 1) return 'Ganar la liga';
   if (g.target === 1 && (g.id === 'copa' || g.id === 'europa')) return g.id === 'copa' ? 'Pasar una ronda de copa' : 'Pasar una ronda en el torneo continental';
-  return GOALS[g.id].replace('{n}', isMoney(g) ? euros(g.target) : String(g.target)).replace('ronda(s)', 'rondas');
+  return GOALS[g.id].replace('{n}', isMoney(g) ? euros(g.target) : String(g.target)).replace('ronda(s)', 'rondas').replace('chico(s)', g.target === 1 ? 'chico' : 'chicos');
 }
 const ORDER = { critica: 0, alta: 1, media: 2, baja: 3 } as const;
 const goalView = (g: DtGoal, started: boolean) => {
@@ -78,7 +83,7 @@ const goalView = (g: DtGoal, started: boolean) => {
   const share = g.id === 'masa' ? (g.from! - g.now) / Math.max(1, g.from! - g.target) : down ? g.target / Math.max(1, g.now) : g.now / Math.max(1, g.target);
   return {
     text: goalText(g), kind: GOAL_KINDS[g.kind], priority: PRIORITIES[g.priority], level: g.priority, state: g.state, ok: g.state === 'cumplido' || (g.state === 'abierto' && started && reached(g)),
-    now: g.id === 'liga' ? (started ? `Vas ${g.now}.º` : 'Aún sin jugar') : isMoney(g) ? `Ahora, ${euros(g.now)}` : g.id === 'grada' ? `Ahora, ${g.now} %` : `Llevas ${g.now} de ${g.target}`,
+    now: g.id === 'liga' ? (started ? `Vas ${g.now}.º` : 'Aún sin jugar') : g.id === 'estrella' ? (g.now ? `Tu mejor fichaje, ${g.now}` : 'Aún sin fichar') : isMoney(g) ? `Ahora, ${euros(g.now)}` : g.id === 'grada' ? `Ahora, ${g.now} %` : `Llevas ${g.now} de ${g.target}`,
     share: Math.round(Math.max(0, Math.min(1, started || g.id !== 'liga' ? share : 0)) * 100),
   };
 };
@@ -86,10 +91,14 @@ export function noteText(st: CareerState, n: DtNote): string {
   const v: Record<string, string> = { ...n.vars };
   if (v.style) v.style = DT_STYLES[v.style as DtStyle].name;
   if (v.goal) v.goal = goalText({ id: v.goal as DtGoal['id'], target: Number(v.target) }).replace(/^./, (c) => c.toLowerCase());
+  if (v.role) v.role = STAFF[v.role as StaffRole].name.toLowerCase();
+  if (v.what && v.what in KNOCKS) v.what = KNOCKS[v.what as KnockId];
+  if (v.fee) v.fee = euros(Number(v.fee));
+  if (v.region) v.region = regionName(v.region);
   if (v.competition) v.competition = competitionName(st, v.competition);
-  return NOTES[n.id].text.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
+  return NOTES[n.id].text.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '').replace(/(\d+) nombre\(s\)/, (_, n: string) => `${n} ${n === '1' ? 'nombre' : 'nombres'}`).replace(/(\d+) (fecha|partido)\(s\)/g, (_, n: string, w: string) => `${n} ${w}${n === '1' ? '' : 's'}`);
 }
-const notesOf = (st: CareerState, only?: readonly string[]) => dt(st).notes.filter((n) => !only || only.includes(n.id)).map((n) => ({ icon: NOTES[n.id].icon, tone: NOTES[n.id].tone ?? '', text: noteText(st, n), when: `Semana ${n.date.week}` }));
+export const notesOf = (st: CareerState, only?: readonly string[]) => dt(st).notes.filter((n) => !only || only.includes(n.id)).map((n) => ({ id: n.id, icon: NOTES[n.id].icon, tone: NOTES[n.id].tone ?? '', text: noteText(st, n), when: `Semana ${n.date.week}` }));
 const COACH_NOTES = ['dt-fuera', 'dt-nuevo', 'dt-robado', 'dt-interino', 'dt-se-va'];
 const mood = (v: number): string => (v < 20 ? 'Se acabó la paciencia' : v < 35 ? 'Muy preocupada' : v < 50 ? 'Con dudas' : v < 70 ? 'Conforme' : v < 88 ? 'Contenta' : 'Encantada');
 
@@ -99,7 +108,7 @@ export function headView(st: CareerState) {
   const club = myClub(st);
   return {
     name: m.name, club: club ? clubView(club) : null, colors: clubView(club ?? clubOf(st, st.player.clubId)), style: DT_STYLES[m.style].name, fame: Math.round(m.fame), jobless: !club, look: st.player.appearance,
-    season: `${st.season.year}/${String((st.season.year + 1) % 100).padStart(2, '0')}`, cash: euros(m.money.balance), offers: m.offers.length,
+    season: `${st.season.year}/${String((st.season.year + 1) % 100).padStart(2, '0')}`, cash: euros(m.money.balance), offers: m.offers.length, buyers: m.trade.buyers.length, mail: unread(st),
   };
 }
 export function deskView(st: CareerState) {
@@ -119,7 +128,7 @@ export function deskView(st: CareerState) {
   return {
     next, progress: `${Math.min(st.season.cursor + 1, st.season.slots.length)}/${st.season.slots.length}`, board: Math.round(m.board), fans: Math.round(m.fans), boardMood: mood(m.board), fansMood: mood(m.fans),
     real: club ? realView(st, club) : null, limits: { ultimatum: MANAGER.board.ultimatum, sack: MANAGER.board.sack }, ultimatum: m.ultimatum ? { ...m.ultimatum } : null,
-    goals: [...m.goals].sort((a, b) => ORDER[a.priority] - ORDER[b.priority]).map((g) => goalView(g, started)), form: m.form.slice(0, 5).map((r) => (r > 0 ? 'V' : r < 0 ? 'D' : 'E')), notes: notesOf(st).slice(0, 7), offers: offersView(st),
+    goals: [...m.goals].sort((a, b) => ORDER[a.priority] - ORDER[b.priority]).map((g) => goalView(g, started)), form: m.form.slice(0, 5).map((r) => (r > 0 ? 'V' : r < 0 ? 'D' : 'E')), notes: notesOf(st).slice(0, 7), mail: pressView(st), offers: offersView(st),
   };
 }
 /** Un club que busca entrenador, o que te busca a ti. */
@@ -173,14 +182,14 @@ export function squadView(st: CareerState) {
   const eleven = new Set(teamSheet(st, club, null, false).starters.map((p) => p.id));
   const rows = [...club.squad].sort((a, b) => LINES.indexOf(a.position) - LINES.indexOf(b.position) || b.ovr - a.ovr).map((q) => {
     const deal = m.deals[q.id]!;
-    const ask = renewalOf(st, q.id)!;
+    const ask = renewalOf(st, q.id);
     const age = ageAt(q.birth, st.date);
     return {
-      id: q.id, name: q.name, jersey: q.jersey, position: q.position, age, ovr: q.ovr, young: age <= MANAGER.squad.youth, starts: eleven.has(q.id), pinned: m.picks.includes(q.id), wage: euros(deal.wage), until: deal.until, ending: deal.until <= st.season.year + 1,
-      value: euros(valueOf(st, q, deal.until)), dear: deal.wage > fairWage(st, q) * 1.25, out: euros(severanceOf(st, q.id)), renew: ask.until > deal.until ? { wage: euros(ask.wage), until: ask.until, fits: ask.extra <= m.money.room } : null,
+      shape: shapeView(shapeOf(m, q.id)), id: q.id, name: q.name, jersey: q.jersey, position: q.position, age, ovr: q.ovr, young: age <= MANAGER.squad.youth, starts: eleven.has(q.id), pinned: m.picks.includes(q.id), wage: euros(deal.wage), until: deal.until, ending: !deal.loan && deal.until <= st.season.year + 1, loan: deal.loan ? { from: clubOf(st, deal.loan.from).identity.name, option: euros(deal.loan.option), fits: deal.loan.option <= m.money.transfers } : null, listed: m.trade.listed[q.id] ?? null,
+      value: euros(valueOf(st, q, deal.until)), dear: deal.wage > fairWage(st, q) * 1.25, out: euros(severanceOf(st, q.id)), renew: ask && ask.until > deal.until ? { wage: euros(ask.wage), until: ask.until, fits: ask.extra <= m.money.room } : null,
     };
   });
-  return { club: clubView(club), formation: club.formation, style: DT_STYLES[m.style].name, rows, picks: m.picks.length, maxPicks: MANAGER.squad.picks, ending: rows.filter((r) => r.ending).length, bill: euros(billOf(st)) };
+  return { club: clubView(club), formation: club.formation, style: DT_STYLES[m.style].name, rows, picks: m.picks.length, maxPicks: MANAGER.squad.picks, auto: m.plan.auto, chats: chatOptions(st), ending: rows.filter((r) => r.ending).length, bill: euros(billOf(st)) };
 }
 
 const signed = (v: number): string => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(Math.abs(v) < 10 ? 1 : 0).replace('.', ',')}`;
@@ -189,7 +198,7 @@ export function dtReportView(st: CareerState) {
   const r = reportView(st);
   if (!r) return null;
   const s = m.swing;
-  return { report: r, board: Math.round(m.board), fans: Math.round(m.fans), swing: s ? { board: signed(s.board), boardUp: s.board >= 0, fans: signed(s.fans), fansUp: s.fans >= 0, money: `${s.money >= 0 ? '+' : '−'}${euros(Math.abs(s.money))}`, moneyUp: s.money >= 0 } : null, notes: notesOf(st).filter((n, i) => i < 4 && n.when === `Semana ${st.date.week}`) , ultimatum: m.ultimatum };
+  return { report: r, board: Math.round(m.board), fans: Math.round(m.fans), swing: s ? { board: signed(s.board), boardUp: s.board >= 0, fans: signed(s.fans), fansUp: s.fans >= 0, money: `${s.money >= 0 ? '+' : '−'}${euros(Math.abs(s.money))}`, moneyUp: s.money >= 0 } : null, notes: notesOf(st).filter((n, i) => i < 4 && n.when === `Semana ${st.date.week}`) , ultimatum: m.ultimatum, press: pressView(st).press };
 }
 export function dtReviewView(st: CareerState) {
   const m = dt(st);

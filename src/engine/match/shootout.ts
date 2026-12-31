@@ -24,6 +24,8 @@ export function createShootout(played: MatchState): Shootout {
   const m = structuredClone(played);
   const order = (side: Side) => {
     const list = m.players.filter((p) => p.side === side && !isKeeper(p) && !p.sentOff).sort((a, b) => b.skill.setPieces + b.skill.finishing - a.skill.setPieces - a.skill.finishing).map((p) => p.id);
+    const first = m.teams[side].takers?.penalty;
+    if (first && list.includes(first)) list.unshift(...list.splice(list.indexOf(first), 1));
     // Tú tiras el tercero: siempre te toca, y casi nunca está decidido.
     if (m.userId && list.includes(m.userId)) { list.splice(list.indexOf(m.userId), 1); list.splice(2, 0, m.userId); }
     return list;

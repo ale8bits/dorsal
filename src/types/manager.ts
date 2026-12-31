@@ -1,5 +1,8 @@
 import type { ClubId, Euros, Formation, GameDate, Mentality, Percent, PlayerId } from './common.ts';
 import type { PlayStyle } from './match.ts';
+import type { Plan, Shape, StaffMember } from './team.ts';
+import type { PressState } from './press.ts';
+import type { Academy, TradeState } from './trade.ts';
 
 /** Cómo quiere jugar un DT: Gegenpressing, Tiki-Taka, Contraataque, Autobús o Juego por Bandas. */
 export type DtStyle = 'gegen' | 'tiki' | 'contra' | 'autobus' | 'bandas';
@@ -25,7 +28,7 @@ export interface JobOffer { clubId: ClubId; left: number }
 
 export type GoalKind = 'deportivo' | 'financiero' | 'cantera' | 'aficion';
 export type GoalPriority = 'critica' | 'alta' | 'media' | 'baja';
-export type DtGoalId = 'liga' | 'copa' | 'europa' | 'saldo' | 'masa' | 'jovenes' | 'racha-casa' | 'grada';
+export type DtGoalId = 'liga' | 'copa' | 'europa' | 'saldo' | 'masa' | 'jovenes' | 'racha-casa' | 'grada' | 'ventas' | 'estrella' | 'subir';
 export interface DtGoal {
   id: DtGoalId; kind: GoalKind; priority: GoalPriority;
   target: number; now: number;
@@ -34,7 +37,7 @@ export interface DtGoal {
   state: 'abierto' | 'cumplido' | 'fallido';
 }
 
-export type FlowId = 'taquilla' | 'patrocinio' | 'television' | 'premios' | 'sueldos' | 'cuerpo-tecnico' | 'instalaciones';
+export type FlowId = 'taquilla' | 'patrocinio' | 'television' | 'premios' | 'sueldos' | 'cuerpo-tecnico' | 'instalaciones' | 'ventas' | 'cantera' | 'imprevistos';
 export type Flows = Partial<Record<FlowId, Euros>>;
 export interface Money {
   /** Saldo del club: con él se pagan los sueldos y los gastos. */
@@ -50,11 +53,14 @@ export interface Money {
   sheets: { date: GameDate; flows: Flows; total: Euros }[];
 }
 /** Contrato de un jugador de tu plantilla: sueldo semanal y verano en el que acaba. */
-export interface Deal { wage: Euros; until: number }
+export interface Deal { wage: Euros; until: number; /** Cedido por otro club; `option`: lo que cuesta quedárselo. */ loan?: { from: ClubId; option: Euros } }
 
 export type NoteId =
   | 'fichado' | 'despedido' | 'dimites' | 'ultimatum' | 'ultimatum-ok' | 'dt-fuera' | 'dt-nuevo' | 'dt-robado' | 'dt-interino' | 'dt-se-va'
-  | 'oferta' | 'solicitud' | 'solicitud-no' | 'caja-roja' | 'meta-ok' | 'baja' | 'renovado' | 'se-van' | 'titulo';
+  | 'oferta' | 'solicitud' | 'solicitud-no' | 'caja-roja' | 'meta-ok' | 'baja' | 'renovado' | 'se-van' | 'titulo'
+  | 'ayudante' | 'lesion' | 'alta' | 'sancion' | 'molesto' | 'promesa-rota' | 'charla' | 'charla-mal' | 'crece'
+  | 'llega' | 'llega-cedido' | 'se-queda' | 'vendido' | 'sale-cedido' | 'interes' | 'comprador-fuera' | 'trato-roto' | 'trato-no' | 'mercado-abre' | 'mercado-cierra'
+  | 'hornada' | 'sube' | 'obras' | 'informe' | 'informe-vacio' | 'vuelven';
 /** Noticia: el texto vive en /data; aquí van los nombres y números. */
 export interface DtNote { id: NoteId; date: GameDate; vars: Record<string, string> }
 
@@ -90,6 +96,16 @@ export interface ManagerState {
   deals: Record<PlayerId, Deal>;
   /** Titulares que pones tú pase lo que pase. */
   picks: PlayerId[];
+  /** Tu pizarra, cómo está cada jugador, tus ayudantes y los que puedes contratar. */
+  plan: Plan;
+  shape: Record<PlayerId, Shape>;
+  staff: StaffMember[];
+  hire: StaffMember[];
+  /** Charlas a solas de esta semana. */
+  talks: number;
+  trade: TradeState;
+  academy: Academy;
+  press: PressState;
   /** Resultados seguidos: 1 gana, 0 empata, −1 pierde; el más reciente, primero. */
   form: number[];
   /** Victorias seguidas en casa. */

@@ -3,6 +3,7 @@ import type { ClubId, CompetitionId, Formation, Mentality, Percent, PlayerId } f
 import type { Attributes, Position } from './player.ts';
 import type { Flow, PlotLive } from './plot.ts';
 import type { SkillId } from './skills.ts';
+import type { TakerId, Tweak } from './team.ts';
 
 /**
  * Unidades SI: metros, segundos, m/s. El render convierte a píxeles.
@@ -134,6 +135,10 @@ export interface TeamSheet {
   /** En el orden de los puestos de la formación; el primero es el portero. */
   starters: SheetPlayer[];
   bench: SheetPlayer[];
+  /** Equipo de un mánager: retoques de la pizarra, quién manda y quién tira, y sin cambios automáticos. */
+  tweak?: Tweak;
+  takers?: Record<TakerId, PlayerId>;
+  manual?: true;
 }
 
 export type PlayStyle = 'presion' | 'cierre' | 'contra' | 'posesion' | 'directo' | 'bandas' | 'equilibrio';
@@ -150,6 +155,11 @@ export interface TeamMatchState {
   bench: MatchPlayer[];
   /** Los que ya salieron, para el resumen. */
   replaced: MatchPlayer[];
+  tweak?: Tweak;
+  takers?: Record<TakerId, PlayerId>;
+  /** Los cambios los pide el DT; `orders`, los que esperan a que se pare el juego. */
+  manual?: true;
+  orders?: { outId: PlayerId; inId: PlayerId }[];
   stats: {
     shots: number;
     shotsOnTarget: number;
@@ -289,6 +299,8 @@ export interface MatchState {
   controlledPlayerId: PlayerId | null;
   /** Partido rápido: lados que lleva una persona, y a quién mueve la segunda. */
   humans?: Side[];
+  /** Un DT lo mira desde la banda. */
+  watched?: true;
   secondPlayerId?: PlayerId | null;
   /** Receptor previsto y riesgo 0–1 de la línea de pase, para el indicador de la UI. */
   passTarget: { playerId: PlayerId; risk: number; /** Tramo de la barra que sale perfecto. */ sweet: [from: number, to: number] } | null;

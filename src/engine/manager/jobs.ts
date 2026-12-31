@@ -3,10 +3,16 @@ import type { CareerState, Club } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
 import type { Rng } from '../core/rng.ts';
 import { clubOf } from '../career/world.ts';
+import { emptyAcademy, openAcademy } from './academy.ts';
 import { benches, dt, imprint, myClub, nameOf, note, pct } from './core.ts';
 import { moneyFor, signSquad } from './finance.ts';
 import { openGoals, trackGoals } from './goals.ts';
 import { schoolOf, vacate } from './market.ts';
+import { syncShape } from './shape.ts';
+import { openStaff } from './staff.ts';
+import { letter } from './events.ts';
+import { newPlan } from './tactics.ts';
+import { endLoans, newTrade } from './trade.ts';
 
 const J = MANAGER.jobs;
 export type FitReason = 'fama' | 'fama-corta' | 'estilo' | 'estilo-no' | 'pais' | 'directiva' | 'directiva-mal' | 'titulos';
@@ -34,7 +40,7 @@ export function takeJob(st: CareerState, clubId: string, rng: Rng): void {
   const m = dt(st);
   const club = clubOf(st, clubId);
   const old = myClub(st);
-  if (old) { endStint(st, 'otro-club'); vacate(st, old, rng); }
+  if (old) { endLoans(st, rng); endStint(st, 'otro-club'); vacate(st, old, rng); }
   // Quien estaba queda libre, o se va si era el interino.
   m.coaches = m.coaches.filter((c) => !(c.clubId === clubId && c.interim));
   for (const c of m.coaches) if (c.clubId === clubId) Object.assign(c, { clubId: null, security: 50, since: m.clock });
@@ -46,9 +52,17 @@ export function takeJob(st: CareerState, clubId: string, rng: Rng): void {
   m.stints.push({ clubId, from: { ...st.date }, to: null, played: 0, won: 0, drawn: 0, lost: 0, titles: 0 });
   st.player.clubId = clubId;
   imprint(club, { name: m.name, style: m.style });
+  m.plan = newPlan(m.style);
+  m.shape = {};
   signSquad(st, club);
+  syncShape(st);
+  openStaff(st, club, rng);
+  m.trade = { ...newTrade(), free: m.trade.free };
+  openAcademy(st, club, rng);
   openGoals(st);
   trackGoals(st);
+  Object.assign(m.press, { press: null, vow: null, inbox: [], feed: [] });
+  letter(st, 'bienvenida', { club: club.identity.name });
   note(st, 'fichado', { who: m.name, club: club.identity.name, style: m.style });
 }
 export function endStint(st: CareerState, why: 'despedido' | 'dimision' | 'otro-club'): void {
@@ -60,10 +74,14 @@ export function leaveClub(st: CareerState, why: 'despedido' | 'dimision', rng: R
   const m = dt(st);
   const club = myClub(st);
   if (!club) return;
+  endLoans(st, rng);
+  m.trade = { ...newTrade(), free: m.trade.free };
+  m.academy = emptyAcademy();
+  Object.assign(m.press, { press: null, vow: null, inbox: [] });
   endStint(st, why);
   note(st, why === 'despedido' ? 'despedido' : 'dimites', { club: club.identity.name });
   if (why === 'despedido') m.fame = Math.max(MANAGER.fameMoves.floor, m.fame + MANAGER.fameMoves.sacked);
-  Object.assign(m, { clubId: null, ultimatum: null, goals: [], deals: {}, picks: [], form: [], homeRun: 0, applied: [], offers: [], swing: null, phase: why === 'despedido' ? 'despido' : 'despacho' });
+  Object.assign(m, { clubId: null, ultimatum: null, goals: [], deals: {}, picks: [], shape: {}, staff: [], hire: [], form: [], homeRun: 0, applied: [], offers: [], swing: null, phase: why === 'despedido' ? 'despido' : 'despacho' });
   vacate(st, club, rng);
   rescue(st, rng, club.reputation);
 }

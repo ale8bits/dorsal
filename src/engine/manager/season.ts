@@ -11,6 +11,12 @@ import { book, moneyFor, signSquad, splitOf, shareOf, potOf, weeklyFlows } from 
 import { closeGoals, openGoals, trackGoals } from './goals.ts';
 import { summerMarket } from './market.ts';
 import { verdict } from './board.ts';
+import { resetShape, syncShape } from './shape.ts';
+import { freshCandidates } from './staff.ts';
+import { letter } from './events.ts';
+import { post, tell } from './social.ts';
+import { summerAcademy } from './academy.ts';
+import { endLoans, part, stockFree, toFree } from './trade.ts';
 
 
 /** Cubre los huecos de la plantilla con chicos del club, en los puestos que más faltan. */
@@ -48,6 +54,7 @@ export function finishDt(st: CareerState): void {
   for (const id of new Set(m.coaches.filter((c) => c.clubId).map((c) => clubOf(st, c.clubId!).competitionId))) {
     const rows = standings(st, id);
     rows.forEach((r, i) => places.set(r.clubId, { position: i + 1, teams: rows.length }));
+    if (rows[0] && clubOf(st, rows[0].clubId).tier <= 2) tell(st, 'campeon', rows[0].clubId, { club: clubOf(st, rows[0].clubId).identity.name, competition: id });
   }
   let prize = 0;
   let goals = m.goals;
@@ -75,6 +82,12 @@ export function finishDt(st: CareerState): void {
   st.date = { year: year + 1, week: 30 };
   qualifyEurope(st);
   notes.push(...promoteAndRelegate(st, club ?? st.clubs[0]!).filter(() => club !== null));
+  // Los cedidos vuelven antes de hacer cuentas, y lo que hayas fichado cuenta como el nivel del club.
+  if (club) {
+    const back = endLoans(st, rng);
+    if (back.length) note(st, 'vuelven', { list: back.join(', ') });
+    club.baseOvr = clamp(Math.round(club.baseOvr + (club.ovr - club.baseOvr) * 0.7), 50, 94);
+  }
   const keep = new Map(club?.squad.map((q) => [q.id, q.name]) ?? []);
   ageClubs(st);
   const leavers: string[] = [];
@@ -86,12 +99,16 @@ export function finishDt(st: CareerState): void {
     const ended = club.squad.filter((q) => m.deals[q.id] && m.deals[q.id]!.until <= st.date.year);
     leavers.push(...[...keep].filter(([id]) => !club.squad.some((q) => q.id === id)).map(([, name]) => `${name} (se retira)`));
     for (const q of ended) {
-      club.squad = club.squad.filter((x) => x.id !== q.id);
+      toFree(st, part(st, q.id));
       leavers.push(q.name);
     }
     if (leavers.length) note(st, 'se-van', { list: leavers.slice(0, 3).join(', '), n: String(leavers.length) });
     fillSquad(st, club);
     signSquad(st, club);
+    syncShape(st);
+    resetShape(st);
+    freshCandidates(st, rng);
+    leavers.push(...summerAcademy(st, rng).map((name) => `${name} (cantera)`));
     grant = newBudget(st, club);
   }
   m.review = { year, clubId: club?.id ?? '', competitionId, position, goals, board: Math.round(board), fans: Math.round(fans), fame: [Math.round(fameBefore), Math.round(m.fame)], prize, flows, notes, leavers, grant };
@@ -121,6 +138,8 @@ export function lift(st: CareerState, type: Honour['type'], competitionId: strin
   m.fans = pct(m.fans + 8);
   m.board = pct(m.board + 6);
   m.stints.at(-1)!.titles++;
+  post(st, 'titulo', {}, dice(st));
+  letter(st, 'campeon', { club: clubOf(st, m.clubId).identity.name });
   note(st, 'titulo', { competition: competitionId, club: clubOf(st, m.clubId).identity.name });
 }
 
@@ -138,6 +157,9 @@ export function openDt(st: CareerState): void {
   const settle = MANAGER.board.settle;
   m.board += (MANAGER.board.start - m.board) * settle;
   m.fans += (MANAGER.board.fansStart - m.fans) * settle;
+  Object.assign(m.trade, { bids: [], buyers: [], shut: {}, sold: 0, spent: 0 });
+  Object.assign(m.press, { press: null, vow: null, leaders: {} });
+  stockFree(st, dice(st));
   openGoals(st);
   trackGoals(st);
   m.phase = 'despacho';

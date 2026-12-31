@@ -138,10 +138,11 @@ function simulatedHook(st: CareerState, rng: Rng, day: number): { minutes: numbe
   return hook ? { minutes: H.rest.from + Math.floor(rng() * (H.rest.to - H.rest.from)), hook } : { minutes: 90 };
 }
 
-export function simulateScore(rng: Rng, home: number, away: number): [number, number] {
+/** `open`: partido más abierto (más de 1) o más cerrado. */
+export function simulateScore(rng: Rng, home: number, away: number, open = 1): [number, number] {
   const c = B.season.sim;
   const gap = (home - away) * c.perOvr;
-  return [count(rng, c.homeGoals * Math.exp(gap), 9), count(rng, c.awayGoals * Math.exp(-gap), 9)];
+  return [count(rng, c.homeGoals * open * Math.exp(gap), 9), count(rng, c.awayGoals * open * Math.exp(-gap), 9)];
 }
 
 /** Lo que harías tú en un partido simulado, según tu nivel frente al rival. */

@@ -75,6 +75,7 @@ function findCorruption(data: Json): string | null {
   if (m !== undefined) {
     if (!isObject(m) || !isObject(m.money) || !isObject(m.deals)) return 'manager incompleto';
     if (!['coaches', 'openings', 'offers', 'applied', 'goals', 'notes', 'stints', 'picks', 'form'].every((k) => Array.isArray(m[k]))) return 'manager incompleto';
+    if (['plan', 'shape', 'trade', 'academy', 'press'].some((k) => m[k] !== undefined && !isObject(m[k]))) return 'manager incompleto';
     if (![m.board, m.fans, m.fame, m.money.balance, m.money.transfers, m.money.room].every((v) => Number.isFinite(v))) return 'manager no numérico';
     if (m.clubId !== null && m.clubId !== player.clubId) return 'el club del mánager no existe';
   }

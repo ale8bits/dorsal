@@ -19,6 +19,8 @@ function chooseTaker(s: MatchState, sp: SetPiece, team: MatchPlayer[], shootable
   const field = team.filter((p) => !isKeeper(p));
   if (!shootable) return [...field].sort((a, b) => dist(a.pos, sp.at) - dist(b.pos, sp.at))[0] ?? team[0];
   const best = [...field].sort((a, b) => b.skill.setPieces - a.skill.setPieces)[0];
+  const asked = field.find((p) => p.id === s.teams[p.side].takers?.[sp.type === 'penalti' ? 'penalty' : 'freeKick']);
+  if (asked) return asked;
   // Si eres de los buenos a balón parado, la pelota es tuya.
   const user = field.find((p) => p.id === s.userId);
   return (user && best && (has(s, user, 'lanzador') || user.skill.setPieces >= best.skill.setPieces - 8) ? user : best) ?? team[0];

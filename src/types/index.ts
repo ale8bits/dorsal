@@ -23,3 +23,6 @@ export type * from './plot.ts';
 export type * from './origin.ts';
 export type * from './role.ts';
 export type * from './manager.ts';
+export type * from './team.ts';
+export type * from './trade.ts';
+export type * from './press.ts';

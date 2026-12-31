@@ -178,9 +178,10 @@ const room = new Room({
 });
 const go = (to: typeof screen) => { screen = to; tab = 'semana'; game.talk = null; resting = parking = false; window.scrollTo(0, 0); };
 
-const desk = new DtDesk({ game, seed, go, settings, nations: options.nations, look: draft.look });
+const desk = new DtDesk({ game, seed, go, settings, nations: options.nations, look: draft.look, mount: (m) => enter(m), live: () => live });
 const commands: Record<string, (arg: string) => void> = {
-  ...desk.commands,
+  ...desk.commands, ...desk.team, ...desk.trade.commands,
+  'dt-watch': () => { if (game.play(true)) desk.enter(new LiveMatch(game, controls, sound), true); },
   title: () => { game.closeQuick(); go('title'); },
   careers: () => go('careers'),
   slot: (n) => { if (game.openSlot(Number(n))) go('career'); },
@@ -253,7 +254,7 @@ const commands: Record<string, (arg: string) => void> = {
   'p-exit': () => leaveMatch(),
   'drill-end': () => { leaveMatch(); game.finishDrill(); },
   moment: () => { game.dismissMoment(); window.scrollTo(0, 0); },
-  play: () => { if (game.play()) enter(new LiveMatch(game, controls, sound, guest())); },
+  play: () => { if (game.dt.on) { if (game.play()) desk.enter(new LiveMatch(game, controls, sound), false); } else if (game.play()) enter(new LiveMatch(game, controls, sound, guest())); },
   quick: () => go('rapido'),
   room: () => { room.name ||= storage.read('ballszn_fc_nombre') ?? game.state?.player.name ?? ''; go('sala'); },
   'room-create': () => room.create(),

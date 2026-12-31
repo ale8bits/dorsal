@@ -37,7 +37,7 @@ Botones, como en DLS: **B** pasa (cuanto más lo aprietas, más lejos; a tope, a
 
 Ahí llevas a todo el equipo: sin balón cambias de jugador con **Q** (**U** el segundo jugador, **LB** en el mando, **C** en el celular). En la carrera de jugador solo llevas al tuyo; en el Modo Mánager, a todos.
 
-**Modo Mánager** (fase 1): al empezar una carrera eliges si juegas o diriges. Llevas las cuentas, los contratos y la relación con la directiva y la afición de un club que parte de su situación real a 31-12-2026.
+**Modo Mánager**: al empezar una carrera eliges si juegas o diriges. Llevas la pizarra, el vestuario, los fichajes, la cantera, las cuentas, la prensa y la relación con la directiva y la afición de un club que parte de su situación real a 31-12-2026. Cada partido lo puedes jugar, dirigir desde la banda o simular.
 
 ## Desarrollo
 

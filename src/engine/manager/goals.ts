@@ -3,8 +3,11 @@ import type { CareerState, Club, DtGoal, DtGoalId, GoalKind, GoalPriority } from
 import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { CONTINENTAL, standings } from '../career/schedule.ts';
-import { dice, dt, myClub, note, rankOf } from './core.ts';
-import { billOf, moneyFor } from './finance.ts';
+import { TRADE } from '../../config/trade.ts';
+import { tidy } from './bids.ts';
+import { benches, dice, dt, myClub, note, rankOf } from './core.ts';
+import { interestOf, priceOf } from './trade.ts';
+import { billOf, moneyFor, valueOf } from './finance.ts';
 
 const G = MANAGER.goals;
 const between = (rng: () => number, [lo, hi]: readonly [number, number]): number => lo + rng() * (hi - lo);
@@ -17,12 +20,18 @@ export function targetPlace(st: CareerState, club: Club): number {
   const now = Math.round((club.now?.mood ?? 0) * G.now);
   return rank === 1 ? 1 : clamp(rank + (rank > 2 ? G.slack : 0) - now, rank > 2 ? 2 : 1, teams - 1);
 }
-const KIND: Record<DtGoalId, GoalKind> = { liga: 'deportivo', copa: 'deportivo', europa: 'deportivo', saldo: 'financiero', masa: 'financiero', jovenes: 'cantera', 'racha-casa': 'aficion', grada: 'aficion' };
+const KIND: Record<DtGoalId, GoalKind> = { liga: 'deportivo', copa: 'deportivo', europa: 'deportivo', saldo: 'financiero', masa: 'financiero', jovenes: 'cantera', ventas: 'financiero', estrella: 'deportivo', subir: 'cantera', 'racha-casa': 'aficion', grada: 'aficion' };
 const goal = (id: DtGoalId, priority: GoalPriority, target: number, now = 0, from?: number): DtGoal =>
   ({ id, kind: KIND[id], priority, target, now, ...(from === undefined ? {} : { from }), state: 'abierto' });
 const isYoung = (st: CareerState, birth: Club['squad'][number]['birth']): boolean => ageAt(birth, st.date) <= MANAGER.squad.youth;
 export const youngsters = (st: CareerState, club: Club) => club.squad.filter((q) => isYoung(st, q.birth));
 
+/** El mejor nivel que puedes traer con lo que hay. */
+function reachable(st: CareerState, club: Club): number {
+  const cash = dt(st).money.transfers;
+  const can = benches(st).filter((c) => c.id !== club.id).flatMap((from) => from.squad.filter((q) => q.ovr >= club.ovr - 3 && priceOf(st, from, q) <= cash * 0.8 && interestOf(st, { q, club: from }) > -8).map((q) => q.ovr)).sort((a, b) => b - a);
+  return clamp(can[Math.min(4, can.length - 1)] ?? club.ovr - 2, club.ovr - 3, club.ovr + 4);
+}
 /** Lo que te pide la directiva este curso, de lo imprescindible a lo que suma. */
 export function openGoals(st: CareerState): void {
   const m = dt(st);
@@ -37,7 +46,11 @@ export function openGoals(st: CareerState): void {
   // Los que gastan de más tienen que recortar; a los demás se les pide no quemar la caja.
   if (rng() < 0.35) list.push(goal('masa', 'media', Math.round(billOf(st) * (1 - between(rng, G.trim))), billOf(st), billOf(st)));
   else list.push(goal('saldo', 'alta', Math.round(Math.max(0, m.money.balance) * 0.9), m.money.balance, m.money.balance));
-  if (youngsters(st, club).length) list.push(goal('jovenes', rank > 4 ? 'media' : 'baja', Math.round(between(rng, G.youth))));
+  const wealth = club.squad.reduce((sum, q) => sum + valueOf(st, q, m.deals[q.id]?.until ?? st.date.year + 2), 0);
+  if (rng() < 0.35) list.push(goal('ventas', 'media', tidy(wealth * TRADE.goals.sales)));
+  else if (rank <= 4 && rng() < 0.5) list.push(goal('estrella', 'media', reachable(st, club)));
+  if (m.academy.kids.length && rng() < 0.45) list.push(goal('subir', 'media', Math.round(between(rng, TRADE.goals.raise))));
+  else if (youngsters(st, club).length) list.push(goal('jovenes', rank > 4 ? 'media' : 'baja', Math.round(between(rng, G.youth))));
   const crowd = [goal('racha-casa', 'baja', Math.round(between(rng, G.homeRun))), goal('grada', 'baja', G.fans, Math.round(m.fans))];
   if (rng() < 0.5) crowd.reverse();
   // Quien no juega copas ni tiene chicos recibe las dos de la grada: siempre hay al menos cuatro.
@@ -56,7 +69,7 @@ export function trackGoals(st: CareerState): void {
     if (g.id === 'grada') g.now = Math.round(m.fans);
     if (g.id === 'racha-casa') g.now = Math.max(g.now, m.homeRun);
     // Estos ya no se pueden perder.
-    if (g.state === 'abierto' && ['copa', 'europa', 'jovenes', 'racha-casa'].includes(g.id) && g.now >= g.target) { g.state = 'cumplido'; note(st, 'meta-ok', { goal: g.id, target: String(g.target) }); }
+    if (g.state === 'abierto' && ['copa', 'europa', 'jovenes', 'racha-casa', 'ventas', 'estrella', 'subir'].includes(g.id) && g.now >= g.target) { g.state = 'cumplido'; note(st, 'meta-ok', { goal: g.id, target: String(g.target) }); }
   }
 }
 /** Suma una ronda ganada en copa o en Europa. */

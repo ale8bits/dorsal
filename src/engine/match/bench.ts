@@ -5,12 +5,14 @@ import { lineOf } from './formations.ts';
 import { isKeeper } from './geometry.ts';
 import { minuteOf } from './kicks.ts';
 import { substitute } from './setup.ts';
+import { applyOrders } from './touchline.ts';
 
 const M = BALANCE_CONFIG.match;
 
 /** Cambios de la IA. Solo con el juego parado: así se ven entrar y salir. */
 export function aiSubstitutions(s: MatchState): void {
   const minute = minuteOf(s);
+  applyOrders(s);
   hookUser(s, minute);
   for (const p of s.players.filter((o) => o.hurt && !o.sentOff && o.id !== s.userId)) {
     // Primero, quien se ha lesionado: si no hay nadie de su línea, entra cualquiera menos el portero.
@@ -21,6 +23,7 @@ export function aiSubstitutions(s: MatchState): void {
   }
   for (const side of ['local', 'visitante'] as const) {
     const t = s.teams[side];
+    if (t.manual) continue;
     const used = M.substitutions - t.substitutionsLeft;
     const due = M.aiSubMinutes[used];
     if (due === undefined || minute < due || s.pitch.boundary === 'muros') continue;

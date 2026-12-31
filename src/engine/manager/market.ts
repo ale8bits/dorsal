@@ -4,6 +4,7 @@ import type { Rng } from '../core/rng.ts';
 import { styleOf } from '../career/squads.ts';
 import { clubOf, pick } from '../career/world.ts';
 import { benches, dt, expected, imprint, nameOf, note, pct } from './core.ts';
+import { tell } from './social.ts';
 
 const K = MANAGER.market;
 const STYLES = Object.keys(MANAGER.styles) as DtStyle[];
@@ -85,6 +86,7 @@ function hire(st: CareerState, club: Club, rng: Rng): void {
   if (from) vacate(st, from, rng);
   Object.assign(c, { clubId: club.id, security: spread(rng, K.start), since: m.clock });
   imprint(club, c);
+  tell(st, 'banquillo', club.id, { who: c.name, club: club.identity.name });
   if (from) note(st, 'dt-robado', { who: c.name, club: club.identity.name, from: from.identity.name });
   else note(st, 'dt-nuevo', { who: c.name, club: club.identity.name, style: c.style });
 }

@@ -1,10 +1,14 @@
 import { MANAGER } from '../../config/manager.ts';
+import { TEAM } from '../../config/team.ts';
+import { TRADE } from '../../config/trade.ts';
 import type { CareerState, Club, Deal, Euros, FlowId, Flows, Money, SquadPlayer } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
 import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { marketValue, weeklyWage } from '../career/market.ts';
 import { dice, dt, myClub, note, pct } from './core.ts';
+import { staffBill } from './staff.ts';
+import { part, stuck, toFree } from './trade.ts';
 
 const F = MANAGER.money;
 const Q = MANAGER.squad;
@@ -80,7 +84,7 @@ export function weeklyFlows(st: CareerState, weeks: number): Flows {
   const { money, fans } = dt(st);
   return {
     patrocinio: money.scale * F.sponsors * (0.85 + fans / 100 * 0.3) * weeks, television: money.scale * F.television * weeks,
-    sueldos: -billOf(st) * weeks, 'cuerpo-tecnico': -money.scale * F.staff * weeks, instalaciones: -money.scale * F.upkeep * weeks,
+    sueldos: -billOf(st) * weeks, 'cuerpo-tecnico': -(money.scale * TEAM.staff.base + staffBill(st)) * weeks, instalaciones: -money.scale * F.upkeep * weeks, cantera: -money.scale * TRADE.academy.keep * dt(st).academy.level * weeks,
   };
 }
 export const gateFor = (st: CareerState, cup: boolean): Euros => dt(st).money.scale * F.gate * crowdOf(st) * (cup ? F.cupGate : 1);
@@ -96,15 +100,14 @@ export function release(st: CareerState, id: string): OfferResult {
   const club = myClub(st);
   const q = find(st, id);
   if (!club || !q) return { ok: false, reason: 'Ese jugador no está en tu plantilla.' };
-  if (club.squad.length <= Q.min) return { ok: false, reason: `La plantilla no puede bajar de ${Q.min} jugadores.` };
-  if (q.position === 'POR' && club.squad.filter((x) => x.position === 'POR').length <= Q.keepers) return { ok: false, reason: 'Necesitas dos porteros.' };
+  const why = stuck(st, id);
+  if (why) return { ok: false, reason: why };
   const cost = severanceOf(st, id);
   if (cost > m.money.transfers) return { ok: false, reason: 'No te alcanza el presupuesto de traspasos para pagarle la salida.' };
   const star = [...club.squad].sort((a, b) => b.ovr - a.ovr).findIndex((x) => x.id === id) < 4;
   m.money.transfers -= cost;
-  club.squad = club.squad.filter((x) => x.id !== id);
-  delete m.deals[id];
-  m.picks = m.picks.filter((x) => x !== id);
+  m.money.room += m.deals[id]!.wage;
+  toFree(st, part(st, id));
   if (star) m.fans = pct(m.fans + Q.starFans);
   note(st, 'baja', { who: q.name });
   return { ok: true };
@@ -113,14 +116,14 @@ export function release(st: CareerState, id: string): OfferResult {
 export function renewalOf(st: CareerState, id: string): { wage: Euros; extra: Euros; until: number } | null {
   const q = find(st, id);
   const deal = dt(st).deals[id];
-  if (!q || !deal) return null;
+  if (!q || !deal || deal.loan) return null;
   const wage = Math.max(deal.wage, Math.round(fairWage(st, q) * Q.renew));
   return { wage, extra: wage - deal.wage, until: st.date.year + Q.years };
 }
 export function renew(st: CareerState, id: string): OfferResult {
   const m = dt(st);
   const ask = renewalOf(st, id);
-  if (!ask) return { ok: false, reason: 'Ese jugador no está en tu plantilla.' };
+  if (!ask) return { ok: false, reason: 'No puedes renovar a ese jugador.' };
   if (ask.until <= m.deals[id]!.until) return { ok: false, reason: 'Ya tiene contrato hasta esa fecha o más.' };
   if (ask.extra > m.money.room) return { ok: false, reason: 'No cabe en tu presupuesto salarial. Mueve fondos hacia sueldos en Finanzas.' };
   m.money.room -= ask.extra;

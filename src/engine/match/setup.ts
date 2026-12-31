@@ -81,7 +81,7 @@ function team(sheet: TeamSheet, side: Side): TeamMatchState {
   return {
     style: sheet.style ?? 'equilibrio', clubId: sheet.clubId, formation: sheet.formation, mentality: sheet.mentality, goals: 0,
     pressing: M.mentalities[sheet.mentality].pressing * 100, substitutionsLeft: M.substitutions,
-    bench: sheet.bench.map((p) => toMatchPlayer(p, side, { position: p.position, x: 0, y: 0 }, null)), replaced: [],
+    bench: sheet.bench.map((p) => toMatchPlayer(p, side, { position: p.position, x: 0, y: 0 }, null)), replaced: [], ...(sheet.tweak ? { tweak: sheet.tweak } : {}), ...(sheet.takers ? { takers: sheet.takers } : {}), ...(sheet.manual ? { manual: true as const } : {}),
     stats: { shots: 0, shotsOnTarget: 0, xg: 0, possessionSeconds: 0, passes: 0, passesCompleted: 0, fouls: 0, corners: 0 },
   };
 }
