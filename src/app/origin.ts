@@ -59,7 +59,7 @@ export function startView(d: Base) {
   const groups = leagues.map((l) => ({ league: l.name, clubs: l.clubs.map((c) => ({ id: c.id, name: view(c, aliases).name })) }));
   const shared = { ...base, groups, club: view(seed, aliases), league: '' };
   if (real) {
-    const squad = (CATALOG.rosters[seed.id]?.players ?? []).slice(0, 20).map((p, i) => ({ ...p, id: `${seed.id}-${i}` })).filter((p) => 2026 - p.birth.year >= 18);
+    const squad = (CATALOG.rosters[seed.id]?.players ?? []).map((p, i) => ({ ...p, id: `${seed.id}-${i}` })).filter((p) => 2026 - p.birth.year >= 18);
     const p = squad.find((q) => q.id === s.real) ?? [...squad].sort((a, b) => b.ovr - a.ovr)[0]!;
     const home = leagues.find((l) => l.clubs.includes(seed))!.country.toLowerCase();
     return {

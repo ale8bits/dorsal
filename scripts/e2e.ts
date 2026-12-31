@@ -1039,6 +1039,20 @@ try {
     console.log(JSON.stringify({ errores: errors }));
     throw null;
   }
+  if (process.argv[3] === 'zwolle') {
+    // Duke Verduin en el PEC Zwolle: está en la plantilla y puede ser titular.
+    if (process.argv[4] === 'cel') await send('Emulation.setDeviceMetricsOverride', { width: 892, height: 412, deviceScaleFactor: 2, mobile: true });
+    await send('Page.reload'); await wait(1200); await press('create'); await press('mode', 'manager'); await wait(200);
+    await js(`const q=(s)=>{const e=document.querySelector(s); if(!e) throw new Error('Falta '+s); return e;}; const l=q('#dt-league'); l.value=[...l.options].find(o=>o.text.includes('Eredivisie')).value; l.dispatchEvent(new Event('change',{bubbles:true})); return 1`); await wait(200);
+    await press('dt-club', 'pec'); await press('dt-start'); await press('tab', 'plantilla'); await wait(300);
+    const duke = await js(`return ballszn.game.state.clubs.find(c=>c.id==='pec').squad.find(q=>q.name==='Duke Verduin')?.id??''`);
+    if (!duke) errors.push('Falta Duke Verduin');
+    else { await press('dt-row', duke); await js(`[...document.querySelectorAll('[data-arg="${duke}"]')][0].scrollIntoView({block:'start'}); return 1`); await wait(300); await shot('duke-plantilla'); }
+    await press('tab', 'tactica'); await press('dt-slot', '0'); await press('dt-place', duke); await js(`document.querySelector('[data-cmd=dt-slot][data-arg="0"]').scrollIntoView({block:'center'}); return 1`); await wait(300); await shot('duke-once');
+    await press('tab', 'semana'); await press('dt-watch'); await wait(900); await shot('duke-alineaciones'); await kick(); await wait(1500);
+    if (!await js(`return ballszn.game.match.players.some(p=>p.id==='${duke}')`)) errors.push('Duke Verduin no sale de titular');
+    await shot('duke-partido'); console.log(JSON.stringify({ errores: errors })); throw null;
+  }
   if (process.argv[3] === 'manager') {
     // Modo Mánager entero: elegir modo, crear al DT, despacho, reparto de fondos, plantilla, partido, ultimátum, despido, ofertas y cierre. `manager pc` o `manager cel`.
     const cel = process.argv[4] === 'cel', tag = cel ? 'c' : 'p';

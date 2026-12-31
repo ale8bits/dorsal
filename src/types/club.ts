@@ -54,6 +54,8 @@ export interface Situation { league: string; place: number; teams: number; playe
 export interface Catalog {
   /** Situación real por club, para el Modo Mánager. */
   situations?: Record<ClubId, Situation>;
+  /** Quienes van además de las 20 fichas; ya están incluidos en `rosters`. */
+  extras?: Record<ClubId, RosterSeed['players']>;
   /** Por id de club; las selecciones van como `nat-xx`. */
   rosters: Record<ClubId, RosterSeed>;
   leagues: LeagueSeed[];

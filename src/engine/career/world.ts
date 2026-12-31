@@ -48,7 +48,7 @@ function makeSquad(clubId: string, ovr: number, [from, to]: readonly [number, nu
 
 /** Los reales primero; los huecos se cubren con juveniles inventados en los puestos que más faltan. */
 function realSquad(clubId: string, ovr: number, roster: RosterSeed, year: number, names: Names, rng: Rng): SquadPlayer[] {
-  const squad = roster.players.slice(0, SQUAD.length).map((p, i): SquadPlayer => ({
+  const squad = roster.players.map((p, i): SquadPlayer => ({
     id: `${clubId}-${i}`, name: p.name, birth: { ...p.birth }, position: p.position, jersey: p.jersey, ovr: p.ovr, ...(p.look ? { look: p.look } : {}),
     potential: clamp(p.ovr + Math.round(Math.max(0, 25 - (year - p.birth.year)) * (0.5 + rng()) * 0.9), p.ovr, 97),
   }));
@@ -92,6 +92,7 @@ export function europeanSpots(order: (league: string) => string[]) {
   const { europeanPlaces: ucl, uelPlaces: uel, ueclPlaces: uecl } = B.season;
   return { european: take(ucl, []), europeMinor: { uel: take(uel, [ucl]), uecl: take(uecl, [ucl, uel]) } };
 }
+export const extraNames = (catalog: Catalog): string[] => Object.values(catalog.extras ?? {}).flat().map((p) => p.name);
 export const nationClubId = (id: string): string => `nat-${id}`;
 
 export function buildClubs(catalog: Catalog, seed: number, year: number, aliases: boolean): Club[] {
@@ -141,7 +142,7 @@ export function createCareer(catalog: Catalog, o: CareerOptions, world?: { year:
     season: { year, slots: [], cursor: 0, fixtures: [], actionsLeft: 0, renegotiated: false, teamMatches: 0 },
     ...europeanSpots((id) => clubs.filter((c) => c.competitionId === id).sort((a, b) => b.ovr - a.ovr).map((c) => c.id)),
     offers: [], mustSign: false, pendingDecision: null, lastReport: null, lastReview: null, dramaCooldown: 2,
-    history: [], honours: [], highestClausePaid: 0, careerEarnings: 0, retirement: null, log: [], needsHydration: false,
+    history: [], honours: [], highestClausePaid: 0, careerEarnings: 0, retirement: null, log: [], needsHydration: false, met: extraNames(catalog),
   };
 }
 

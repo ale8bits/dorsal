@@ -147,6 +147,8 @@ export interface CareerState {
   log: string[];
   /** true tras migrar de v5: falta generar el mundo desde el catálogo. */
   needsHydration: boolean;
+  /** Jugadores añadidos al juego después que esta partida ya tuvo en cuenta: no vuelven si se retiran o se van. */
+  met?: string[];
   /** Falta en guardados anteriores: `storyOf` la crea. */
   story?: Story;
   journey?: Journey;

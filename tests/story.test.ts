@@ -54,7 +54,7 @@ test('el rival acompaña toda la carrera y la prensa siempre tiene texto', () =>
       const homes = st.clubs.filter((c) => c.squad.some((q) => q.id === NEMESIS_ID));
       assert.equal(homes.length, n.retired ? 0 : 1);
       if (!n.retired) { assert.equal(homes[0]!.id, n.clubId); clubs.add(n.clubId); }
-      assert.ok(st.clubs.every((c) => c.squad.length === B.season.squadSize));
+      assert.ok(st.clubs.every((c) => c.squad.length === B.season.squadSize + (CATALOG.extras?.[c.id]?.length ?? 0)));
       assert.ok(st.story!.moments.length <= B.story.momentLimit);
       if (st.phase !== 'informe') while (st.story!.moments.length) { const v = momentView(st)!; assert.ok(v.title && !/\{|undefined/.test(v.title + v.text + v.kicker)); moments.add(v.type); dismissMoment(st); }
       if (st.phase === 'semana') settleMatchday(st, null);

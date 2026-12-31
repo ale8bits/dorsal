@@ -58,7 +58,7 @@ function checkState(st: CareerState): void {
   assert.ok(Number.isSafeInteger(p.bank) && p.bank >= 0, `caja ${p.bank}`);
   assert.ok(p.form >= -1 && p.form <= 1);
   assert.ok(st.clubs.some((c) => c.id === p.clubId));
-  assert.ok(st.clubs.every((c) => c.squad.length === B.season.squadSize && c.ovr >= 50 && c.ovr <= 97));
+  assert.ok(st.clubs.every((c) => c.squad.length === B.season.squadSize + (CATALOG.extras?.[c.id]?.length ?? 0) && c.ovr >= 50 && c.ovr <= 97));
 }
 
 test('24 carreras completas, de los 15 al retiro, sin bloqueos ni estados inválidos', () => {

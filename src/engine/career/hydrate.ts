@@ -2,7 +2,8 @@ import type { Catalog, CareerState } from '../../types/index.ts';
 import { startSeason } from './season.ts';
 import { joinHome } from './homeland.ts';
 import { joinGuests } from './libertadores.ts';
-import { buildClubs, FIRST_YEAR, homeMaker, inLeague, nationClubId } from './world.ts';
+import { ageAt } from '../core/calendar.ts';
+import { buildClubs, extraNames, FIRST_YEAR, homeMaker, inLeague, nationClubId } from './world.ts';
 
 /** Da mundo a una partida migrada de v5: clubes del catálogo, plantillas y temporada nueva. */
 export function hydrateCareer(st: CareerState, catalog: Catalog): void {
@@ -33,4 +34,21 @@ export function completeWorld(st: CareerState, catalog: Catalog): void {
   st.clubs.push(...missing);
   const make = homeMaker(catalog, st.seed, st.date.year, aliases);
   st.clubs = joinGuests(joinHome(st.clubs, catalog, st.player.nationality, aliases, make), catalog, aliases, make);
+  if (!aliases) meetExtras(st, catalog);
+}
+
+/** Los que se añadieron al juego con la partida ya empezada llegan a su club una sola vez. */
+function meetExtras(st: CareerState, catalog: Catalog): void {
+  const here = new Set([st.player.name, ...st.clubs.flatMap((c) => c.squad.map((q) => q.name))]);
+  for (const [clubId, men] of Object.entries(catalog.extras ?? {})) {
+    const club = st.clubs.find((c) => c.id === clubId);
+    for (const p of men) {
+      if (!club || st.met?.includes(p.name) || here.has(p.name) || ageAt(p.birth, st.date) > 33) continue;
+      const worn = new Set([...club.squad.map((q) => q.jersey), ...(st.player.clubId === clubId ? [st.player.jersey] : [])]);
+      let { jersey } = p;
+      while (worn.has(jersey)) jersey++;
+      club.squad.push({ id: `${clubId}-e${jersey}`, name: p.name, birth: { ...p.birth }, position: p.position, jersey, ovr: p.ovr, potential: p.ovr + 4, ...(p.look ? { look: p.look } : {}) });
+    }
+  }
+  st.met = extraNames(catalog);
 }
