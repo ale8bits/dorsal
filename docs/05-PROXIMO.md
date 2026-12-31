@@ -12,6 +12,8 @@ La tanda anterior (gala, defensas, regate y el toque largo al deslizar) está he
 
 5. **Modo Mánager:** las cuatro fases están hechas (v24). Falta la opinión de jugarlo unas temporadas: sobre todo si el dinero, los precios y la frecuencia de imprevistos se sienten bien (`config/trade.ts`, `config/press.ts`). Los datos de `data/situation.ts` son del 31-12-2026.
 
+6. **Escenas (v25):** falta la opinión de jugarlas: si son muchas, si alguna se repite demasiado y si el Despacho nuevo se entiende. La frecuencia de las charlas tras simular está en `config/scenes.ts` (`REMARK_EVERY`).
+
 ## Cómo funciona «Dos celulares»
 
 - Uno crea la partida y el otro la busca; si no aparece, se escribe la dirección. Mismo wifi, o uno conectado a la zona wifi del otro.

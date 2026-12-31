@@ -141,3 +141,9 @@ El juego es solo modo carrera: empieza a los 15 años y termina en el retiro, co
   - Imprevistos, prensa, redes y noticias (`types|config|data/press.ts`, `engine/manager/{events,press,social}.ts`, `app|ui/dt-press.ts`): 26 imprevistos con decisiones, 18 preguntas de prensa, buzón y noticias del mundo. Lo que no contestas en dos fechas se decide solo. Lo que dices antes de un partido se mide después.
   - Pruebas: `tests/manager-{team,trade,press}.test.ts` y `node scripts/e2e.ts <carpeta> manager2|manager3|manager4 pc|cel`.
 - v24.1 · Duke Verduin (portero, 41) en el PEC Zwolle. `rosters.ts` solo guarda 20 fichas y dos porteros por club; quien falte se añade a mano en `src/data/extras.ts`, que el script de plantillas no toca. También llega, una sola vez, a las partidas ya empezadas. Pruebas: `tests/extras.test.ts` y `e2e.ts <carpeta> zwolle pc|cel`.
+- v25 · Escenas con diálogo en las dos carreras y menú del mánager nuevo.
+  - Guiones en `data/scenes.ts` (jugador) y `data/scenes-dt.ts` (mánager). `app/stage.ts` los convierte en planos; `app/director.ts` mira la partida antes y después de cada orden y decide qué se enseña (`app/scenes.ts`, `app/scenes-dt.ts`). El juego no sabe que las escenas existen: con y sin ellas la partida es la misma, salvo lo que contestas dentro.
+  - 14 decorados en perspectiva dibujados por código (`render/space.ts`, `render/sets/`), con cámara general, media y cerca (`render/stage.ts`). Los reproduce `main/scene.ts`: 30 dibujos por segundo en el celular.
+  - Ajuste «Escenas»: todas, solo las importantes o ninguna. Siempre se pueden saltar; si hay algo que decidir, «Saltar» lleva a la pregunta.
+  - Modo Mánager: de diez pestañas a cuatro y los ajustes. El Despacho enseña el partido, lo que te espera antes y una sola ficha abierta.
+  - Pruebas: `tests/scenes.test.ts` y `node scripts/e2e.ts <carpeta> vida pc|cel`. Los demás recorridos van sin escenas.

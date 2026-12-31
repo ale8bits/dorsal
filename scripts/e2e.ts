@@ -35,7 +35,9 @@ const js = async (expression: string): Promise<any> => {
   return r.result.value;
 };
 const shot = async (name: string) => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 }); writeFileSync(join(outDir, `${name}.jpg`), Buffer.from(r.data, 'base64')); };
-const press = (cmd: string, arg?: string) => js(`const b=document.querySelector('[data-cmd="${cmd}"]${arg ? `[data-arg="${arg}"]` : ''}'); if(!b||b.disabled) throw new Error('Falta el botón ${cmd} ${arg ?? ''}'); b.click();`);
+/** Los apartados del mánager que cuelgan de otra pestaña. */
+const UNDER: Record<string, string> = { tactica: 'plantilla', ayudantes: 'plantilla', club: 'finanzas', tabla: 'finanzas', banquillos: 'finanzas', mensajes: 'semana' };
+const press = (cmd: string, arg?: string) => js(`${cmd === 'tab' && arg && UNDER[arg] ? `if(!document.querySelector('[data-cmd=tab][data-arg="${arg}"]')) document.querySelector('.dt-top [data-cmd=tab][data-arg="${UNDER[arg]}"]')?.click();` : ''}const b=document.querySelector('[data-cmd="${cmd}"]${arg ? `[data-arg="${arg}"]` : ''}'); if(!b||b.disabled) throw new Error('Falta el botón ${cmd} ${arg ?? ''}'); b.click();`);
 /** «Nueva carrera» pregunta antes si juegas o diriges: aquí, salvo que se diga, se juega. */
 const click = async (cmd: string, arg?: string) => { if (cmd === 'create' && !await js(`return !!document.querySelector('[data-cmd=create]')`)) await press('careers'); const r = await press(cmd, arg); if (cmd === 'create') await press('mode', 'jugador'); return r; };
 /** De las alineaciones, directo al saque. */
@@ -48,6 +50,8 @@ const advance = (until: string) => js(`const g=ballszn.game; for(let i=0;i<6000;
 try {
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+  // Las escenas tienen su prueba (`vida`); las demás van directas a lo suyo, también tras recargar.
+  if (!process.argv[3]?.startsWith('vida')) await send('Page.addScriptToEvaluateOnNewDocument', { source: `let it; Object.defineProperty(window,'ballszn',{configurable:true,get:()=>it,set:(v)=>{it=v; if(v.director) v.director.level='no';}});` });
   await send('Page.navigate', { url: pathToFileURL(resolve(process.env.JUEGO ?? 'jugable/index.html')).href });
   for (let i = 0; i < 40 && !await js(`return !!window.ballszn`); i++) await wait(100);
   await wait(500); await shot('01-titulo');
@@ -92,9 +96,11 @@ try {
     await new Promise((r) => top.addEventListener('open', r));
     const used = () => new Promise<Record<string, number>>((r) => { top.addEventListener('message', (e) => { const sum: Record<string, number> = {}; for (const p of JSON.parse(String(e.data)).result.processInfo) sum[p.type] = (sum[p.type] ?? 0) + p.cpuTime; r(sum); }, { once: true }); top.send(JSON.stringify({ id: 1, method: 'SystemInfo.getProcessInfo' })); });
     const out: Record<string, string> = {};
-    const measure = async (name: string, seconds = 5) => { await wait(1200); await shot(`g-${name}`); await wait(300); const [a, t] = [await used(), performance.now()]; await wait(seconds * 1000); const b = await used(); const s = (performance.now() - t) / 1000; const of = (k: string) => (((b[k] ?? 0) - (a[k] ?? 0)) / s * 100).toFixed(0); out[name] = `página ${of('renderer')}  gráfica ${of('GPU')}`; };
+    const measure = async (name: string, seconds = 5) => { await wait(1200); await shot(`g-${name}`); await wait(300); const busy = async () => { await send('Performance.enable'); return ((await send('Performance.getMetrics')) as { metrics: { name: string; value: number }[] }).metrics.find((m) => m.name === 'TaskDuration')!.value; }; const b0 = await busy(); const [a, t] = [await used(), performance.now()]; await wait(seconds * 1000); const b = await used(); const s = (performance.now() - t) / 1000; console.log(`${name}: trabajo de la página ${((await busy() - b0) / s * 100).toFixed(1)} %`); const of = (k: string) => (((b[k] ?? 0) - (a[k] ?? 0)) / s * 100).toFixed(0); out[name] = `página ${of('renderer')}  gráfica ${of('GPU')}`; };
     await send('Emulation.setDeviceMetricsOverride', { width: 892, height: 412, deviceScaleFactor: 2.625, mobile: true }); await wait(300);
     await measure('portada');
+    // Una escena parada, con el lienzo dibujando sin parar (solo si esta versión las tiene).
+    if (!process.env.SIN_ESCENA && await js(`return Boolean(ballszn.director)`)) { await js(`ballszn.director.level='todas'; const b=(c)=>document.querySelector(c).click(); b('[data-cmd=create]'); b('[data-cmd=mode][data-arg=manager]'); b('[data-cmd=dt-start]'); return 1`); await measure('escena'); await js(`ballszn.director.level='no'; ballszn.director.clear(); localStorage.clear(); return 1`); await send('Page.reload'); await wait(1200); }
     await js(`const g=ballszn.game; g.start({name:'Leo Prueba',nationId:'es',archetype:'DC',position:'DC',jersey:9,seed:5,clubId:'rmadrid',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}}); g.state.story.moments=[]; for(const k in g.state.player.attributes) g.state.player.attributes[k]=90; g.state.player.squadStatus='estrella'; g.persist(); ballszn.render(); return 1`); await click('resume'); await measure('semana');
     await js(`const v=ballszn.start().visuals; v.light='noche'; ${process.env.APOYO ? "v.support={banners:['LEO','LEO ES DE AQUÍ'],mosaic:'LEO 9',flares:true};" : ''} return 1`); await measure('alineaciones'); await kick(); await wait(1500); await send('Profiler.enable'); await send('Profiler.start'); await measure('partido', 9); const { profile: cpu } = await send('Profiler.stop'); const self = new Map<string, number>(); const ms = cpu.timeDeltas as number[]; const byId = new Map(cpu.nodes.map((n: any) => [n.id, n.callFrame.functionName || '(sin nombre)'])); (cpu.samples as number[]).forEach((id, i) => { const n = byId.get(id) as string; self.set(n, (self.get(n) ?? 0) + ms[i]! / 1000); }); const total = cpu.endTime / 1000 - cpu.startTime / 1000; out.perfil = [...self].sort((a, b) => b[1] - a[1]).slice(0, 16).map(([n, t]) => `${n} ${(t / total * 100).toFixed(1)}`).join(', ');
     await js(`ballszn.live().setPaused(true); return 1`); await measure('pausa');
@@ -1053,6 +1059,54 @@ try {
     if (!await js(`return ballszn.game.match.players.some(p=>p.id==='${duke}')`)) errors.push('Duke Verduin no sale de titular');
     await shot('duke-partido'); console.log(JSON.stringify({ errores: errors })); throw null;
   }
+  if (process.argv[3] === 'vida') {
+    // Las escenas de verdad, con toques: llegada del mánager, prensa, partido y noticias; y el principio de una carrera. `vida pc` o `vida cel`.
+    const cel = process.argv[4] === 'cel', tag = cel ? 'c' : 'p';
+    await send('Emulation.setDeviceMetricsOverride', { width: cel ? 892 : 1280, height: cel ? 412 : 720, deviceScaleFactor: cel ? 2 : 1, mobile: cel, ...(cel ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) });
+    if (cel) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    const on = () => js(`return Boolean(document.querySelector('.cine'))`) as Promise<boolean>;
+    const seen: string[] = [];
+    /** Mira la escena entera a toques, contestando con la respuesta `pick`, y vigila que nada se salga ni se tape. */
+    const watch = async (name: string, pick = 0) => {
+      let n = 0;
+      if (!await on()) { errors.push(`${name}: no hay escena`); return; }
+      for (; n < 60 && await on(); n++) {
+        await wait(n ? 130 : 700);
+        await js(`document.querySelector('#cine-stage').click(); return 1`); await wait(90);
+        const bad = await js(`const b=document.querySelector('.cine .speech')?.getBoundingClientRect(); if(!b) return ''; const out=[]; if(b.bottom>innerHeight+1||b.right>innerWidth+1||b.left<-1) out.push('el diálogo se sale'); for(const e of document.querySelectorAll('.cine .replies .btn')){ const r=e.getBoundingClientRect(); if(r.bottom>innerHeight+1||r.right>innerWidth+1) out.push('respuesta fuera'); if(r.height<40) out.push('respuesta pequeña'); if(e.scrollWidth>e.clientWidth+1) out.push('respuesta cortada'); } const t=document.querySelector('.ticker')?.getBoundingClientRect(), k=document.querySelector('#cine-skip')?.getBoundingClientRect(); if(t&&t.bottom>b.top+1) out.push('marcador sobre el diálogo'); if(t&&k&&t.right>k.left&&t.left<k.right&&t.top<k.bottom&&t.bottom>k.top) out.push('marcador sobre Saltar'); if(!document.querySelector('#cine-text').textContent.trim()) out.push('sin texto'); const h=document.querySelector('.cine .speech>small'), rg=document.createRange(); rg.selectNodeContents(document.querySelector('#cine-text')); const hr=document.createRange(); if(h) hr.selectNodeContents(h); const hb=h&&hr.getBoundingClientRect(); if(hb?.width&&getComputedStyle(h).visibility!=='hidden'&&!document.querySelector('.cine .replies .btn')&&[...rg.getClientRects()].some(r=>r.right>hb.left+2&&r.left<hb.right&&r.bottom>hb.top+4&&r.top<hb.bottom-4)) out.push('texto bajo el aviso'); return out.join(', ')`);
+        if (bad) errors.push(`${name} ${n}: ${bad}`);
+        const file = `${tag}-${name}-${String(n).padStart(2, '0')}`; await shot(file); seen.push(file);
+        await js(`const r=document.querySelectorAll('.cine [data-say]'); if(r.length) r[${pick}%r.length].click(); else document.querySelector('#cine-stage')?.click(); return 1`);
+      }
+      if (n >= 60) errors.push(`${name}: no acaba`);
+    };
+    const fits = async (name: string) => { await wait(300); const over = await js(`return document.scrollingElement.scrollWidth-innerWidth`); if (over > 1) errors.push(`${name}: se sale ${over}px`); await shot(`${tag}-${name}`); };
+    await js(`window.confirm=()=>true; return 1`);
+    await press('create'); await press('mode', 'manager'); await press('dt-start'); await watch('dt-llegada', 1); await fits('dt-despacho');
+    for (const t of ['plantilla', 'tactica', 'ayudantes', 'fichajes', 'finanzas', 'club', 'tabla', 'banquillos', 'mensajes', 'ajustes', 'semana']) { await press('tab', t); await fits(`dt-menu-${t}`); if (await js(`const s=document.querySelector('.subnav .switch')?.getBoundingClientRect(), t=document.querySelector('.dt-top').getBoundingClientRect(); return Boolean(s)&&s.left<t.right&&s.top<t.bottom`)) errors.push(`${t}: apartados bajo la barra`); }
+    for (const c of ['metas', 'noticias', 'puesto']) await press('dt-sheet', c);
+    if (await js(`return document.querySelectorAll('.sheet-open').length`) !== 1) errors.push('Más de una ficha abierta');
+    await press('dt-sim'); await wait(2200); if (await on()) await shot(`${tag}-dt-radio`); await watch('dt-partido'); await fits('dt-informe');
+    let press1 = false, event = false;
+    for (let i = 0; i < 14 && !(press1 && event); i++) {
+      if (!press1 && await js(`return Boolean(document.querySelector('[data-cmd=pr-room]'))`)) { await press('pr-room'); await watch('dt-prensa', 2); press1 = true; }
+      if (await js(`return ballszn.game.state.manager.phase==='informe'`)) { await press('dt-next'); if (await on()) await watch(`dt-sigue${i}`); }
+      if (!event && await js(`return Boolean(document.querySelector('[data-cmd=ml-scene]'))`)) { await js(`document.querySelector('[data-cmd=ml-scene]').click(); return 1`); await watch('dt-imprevisto'); event = true; }
+      if (await js(`return Boolean(document.querySelector('[data-cmd=dt-sim]'))`)) { await press('dt-sim'); if (await on()) { await wait(400); await js(`document.querySelector('#cine-skip').click(); return 1`); await wait(200); while (await on()) await watch(`dt-tras${i}`); } }
+    }
+    // Los imprevistos salen por azar: se avanza sin escenas hasta que haya uno.
+    if (!event) { await js(`const g=ballszn.game, m=()=>g.state.manager, d=ballszn.director; d.level='no'; for(let i=0;i<60&&!document.querySelector('[data-cmd=ml-scene]');i++){ if(m().phase==='informe') g.dt.next(); else if(m().phase==='despacho'&&m().clubId) g.dt.simulate(); else break; if(m().phase==='informe') g.dt.next(); d.level='todas'; ballszn.render(); } d.level='todas'; d.clear(); ballszn.render(); document.querySelector('[data-cmd=ml-scene]')?.click(); return 1`); if (await on()) { await watch('dt-imprevisto'); event = true; } }
+    if (!press1) errors.push('Nunca hubo rueda de prensa'); if (!event) errors.push('Nunca hubo imprevisto');
+    if (await js(`return ballszn.game.state.manager.phase==='informe'`)) { await press('dt-next'); if (await on()) await watch('dt-luego'); }
+    if (await js(`return Boolean(document.querySelector('[data-cmd=dt-skip]'))`)) { await press('dt-skip'); if (await on()) await watch('dt-viaje'); }
+    await js(`ballszn.game.dt.resign(); ballszn.render(); return 1`);
+    await js(`localStorage.clear(); return 1`); await send('Page.reload'); await wait(1200); await js(`window.confirm=()=>true; return 1`);
+    await press('create'); await press('mode', 'jugador').catch(() => 0); await press('start'); await watch('yo-inicio'); await fits('yo-semana');
+    await press('act', 'hablar-dt'); if (await on()) await watch('yo-charla', 1); await press('sim'); await wait(1500); if (await on()) await shot(`${tag}-yo-radio`); if (await on()) await watch('yo-partido');
+    for (let i = 0; i < 6; i++) { if (await js(`return ballszn.game.state.phase==='informe'`)) await press('next'); if (await on()) await watch(`yo-sigue${i}`); if (await js(`return Boolean(document.querySelector('[data-cmd=sim]'))`)) { await press('sim'); if (await on()) await watch(`yo-juega${i}`); } }
+    await press('tab', 'ajustes').catch(() => 0); await fits('yo-ajustes');
+    console.log(JSON.stringify({ planos: seen.length, errores: errors })); throw null;
+  }
   if (process.argv[3] === 'manager') {
     // Modo Mánager entero: elegir modo, crear al DT, despacho, reparto de fondos, plantilla, partido, ultimátum, despido, ofertas y cierre. `manager pc` o `manager cel`.
     const cel = process.argv[4] === 'cel', tag = cel ? 'c' : 'p';
@@ -1145,7 +1199,6 @@ try {
     await press('tab', 'semana'); await look('01-despacho'); await press('tab', 'mensajes'); await look('02-mensajes');
     await tap('[data-cmd=ml-pick]'); await check('decidido', "m.press.inbox[0].choice===0"); await look('03-decidido'); await tap('[data-cmd=pr-say][data-arg=pulla]'); await check('dicho', "m.press.vow?.tone==='pulla'&&!m.press.press"); await look('04-redes');
     await press('tab', 'semana'); await press('dt-sim'); await look('05-informe'); await tap('[data-cmd=pr-say]'); for (let i = 0; i < 8; i++) await js(`const d=ballszn.game.dt; d.next(); d.simulate(); return 1`); await press('dt-next'); await press('tab', 'mensajes'); await look('06-buzon'); await press('ml-part', 'mundo'); await look('07-noticias'); await press('tab', 'fichajes'); await press('tr-part', 'tratos'); await look('08-tratos'); await press('tab', 'tabla'); await look('09-tabla');
-    if (cel) { await js(`document.querySelector('.more').click(); return 1`); await look('10-mas'); }
     console.log(JSON.stringify({ errores: errors })); throw null;
   }
   if (process.argv[3] === 'celular') {

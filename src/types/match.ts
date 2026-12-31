@@ -66,6 +66,8 @@ export type Gesture = 'tarjeta' | 'tabla' | 'firme' | 'saludo' | 'aplaude' | 'pa
 export interface Penalty { stage: 'apunta' | 'carrera' | 'tirado'; timer: number; wait: number; takerId: PlayerId; keeperId: PlayerId; spot: Vec2; aim: number; dive: number; power: number; /** Botón con que se tira: tiro, pase a colocar o toque picado. */ style: 'fuerte' | 'raso' | 'picado' }
 
 export interface MatchPlayer {
+  /** Sin barba, le toque o no. */
+  shaved?: true;
   celebration?: Celebration;
   mood?: { kind: Mood; left: number } | null;
   /** Cómo para el portero esta vez. */

@@ -5,9 +5,10 @@ import { keyboard, keyText, layout, LAYOUT_NAMES } from './keys.ts';
 import { isCoarse, TOUCH_KEYS } from './touch.ts';
 import { museum } from './museum.ts';
 import { agentPanel, numberPanel } from './journey.ts';
-import type { CareerState, Difficulty } from '../types/index.ts';
+import type { CareerState, Difficulty, SceneLevel } from '../types/index.ts';
 import { logo } from './logo.ts';
 import { playButtons } from './week.ts';
+import { levelPicker } from './scene.ts';
 import { bar, btn, crest, esc } from './kit.ts';
 
 
@@ -87,9 +88,9 @@ export const trophies = (h: ReturnType<typeof V.honoursView>): string =>
   h.map((x) => `<p class="trophy ${x.individual ? 'solo' : ''}"><b>${esc(x.name)}</b><small>${x.year}${x.club ? ` · ${esc(x.club)}` : ''}</small></p>`).join('') || '<p>La vitrina espera.</p>';
 
 const LEVELS: [Difficulty, string][] = [['auto', 'Se adapta'], ['facil', 'Fácil'], ['normal', 'Normal'], ['dificil', 'Difícil'], ['leyenda', 'Leyenda']];
-export const settings = (half: number, muted: boolean, offside: boolean, difficulty: Difficulty, music: boolean): string => `<section class="panel"><h3>Partido</h3><p>Duración de cada parte</p><div class="chips">${[60, 90, 120, 180].map((s) => `<button class="chip ${s === half ? 'on' : ''}" data-cmd="half" data-arg="${s}">${s / 60} min</button>`).join('')}</div>
+export const settings = (half: number, muted: boolean, offside: boolean, difficulty: Difficulty, music: boolean, scenes: SceneLevel): string => `<section class="panel"><h3>Partido</h3><p>Duración de cada parte</p><div class="chips">${[60, 90, 120, 180].map((s) => `<button class="chip ${s === half ? 'on' : ''}" data-cmd="half" data-arg="${s}">${s / 60} min</button>`).join('')}</div>
   <p>Dificultad</p><div class="chips">${LEVELS.map(([id, name]) => `<button class="chip ${id === difficulty ? 'on' : ''}" data-cmd="difficulty" data-arg="${id}">${name}</button>`).join('')}</div><p class="fine">«Se adapta» mide cómo te va en los partidos que juegas y ajusta al rival.</p>
-  <p>Encender o apagar</p><div class="chips">${([['mute', 'Sonido', !muted], ['music', 'Música', music], ['offside', 'Fuera de juego', offside]] as const).map(([cmd, name, on]) => `<button class="chip ${on ? 'on' : ''}" data-cmd="${cmd}" aria-pressed="${on}">${name}: ${on ? 'sí' : 'no'}</button>`).join('')}</div></section>
+  ${levelPicker(scenes)}<p>Encender o apagar</p><div class="chips">${([['mute', 'Sonido', !muted], ['music', 'Música', music], ['offside', 'Fuera de juego', offside]] as const).map(([cmd, name, on]) => `<button class="chip ${on ? 'on' : ''}" data-cmd="${cmd}" aria-pressed="${on}">${name}: ${on ? 'sí' : 'no'}</button>`).join('')}</div></section>
   <section class="panel"><h3>Partida</h3><p>Se guarda sola en su espacio, hasta cinco carreras. Exporta una copia para no perderla o pasarla a otro.</p><div class="stack">${btn('careers', 'Mis carreras')}${btn('export', 'Exportar partida')}${btn('import', 'Importar partida')}${btn('title', 'Volver a la portada')}</div></section>
   <section class="panel wide"><h3>Controles</h3>${isCoarse() ? '' : keyChoice()}${controls()}<div class="actions">${btn('tutorial', 'Repetir el tutorial')}</div></section>`;
 

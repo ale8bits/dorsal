@@ -158,7 +158,7 @@ export function drawPlayer(ctx: Ctx, px: number, py: number, u: number, p: Match
   if (captain) r(3.2 - swing * 0.6, -13.6, 1.8, 1, '#ffd23f');
 
   const mood = p.action === 'celebra' ? 'alegre' : p.mood?.kind === 'protesta' || p.mood?.kind === 'cesped' || p.gesture === 'anima' || p.gesture === 'encara' || p.gesture === 'empuja' ? 'grita' : tired ? 'cansado' : 'normal';
-  head(r, box, p.look.hair, skin, hair, away, tired, Math.sin(pose.time * 1.1 + p.jersey * 2) > 0.992, fine, mood, p.id !== 'user' && !p.referee && (p.jersey * 7 + p.look.skin * 3 + p.look.hairColor) % 4 === 0, swing);
+  head(r, box, p.look.hair, skin, hair, away, tired, Math.sin(pose.time * 1.1 + p.jersey * 2) > 0.992, fine, mood, p.id !== 'user' && !p.shaved && !p.referee && (p.jersey * 7 + p.look.skin * 3 + p.look.hairColor) % 4 === 0, swing);
   if (p.prop?.kind === 'tabla') board(ctx, u, flip, p.prop.out, p.prop.in);
   if (shape?.heart) for (const [x, y, w, h] of [[-2, -29, 1.7, 2], [0.3, -29, 1.7, 2], [-2, -28, 4, 1.6], [-1.2, -26.6, 2.4, 1], [-0.5, -25.8, 1, 0.8]] as const) r(x, y, w, h, '#ff4d6d');
   ctx.restore();

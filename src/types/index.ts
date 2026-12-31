@@ -26,3 +26,4 @@ export type * from './manager.ts';
 export type * from './team.ts';
 export type * from './trade.ts';
 export type * from './press.ts';
+export type * from './scene.ts';

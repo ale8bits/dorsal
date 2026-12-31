@@ -7,9 +7,9 @@ import { createDt, mode } from '../ui/dt-create.ts';
 import { benchPanel, openSlot, pickSlot } from '../ui/dt-team.ts';
 import { TradeDesk } from './dt-trade.ts';
 import type { LiveMatch } from './live.ts';
-import { dtFired, dtReport, dtReview, dtShell, toggleRow } from '../ui/dt.ts';
+import { dtFired, dtReport, dtReview, dtShell, toggleRow, toggleSheet } from '../ui/dt.ts';
 
-interface Host { game: Game; seed(): number; go(to: 'modo' | 'dt' | 'create' | 'career'): void; settings(): string; mount(live: LiveMatch): void; live(): unknown; nations: { id: string; name: string }[]; look: DtDraft['look'] }
+interface Host { game: Game; /** Los micrófonos y las decisiones se viven en escenas. */ full(): boolean; seed(): number; go(to: 'modo' | 'dt' | 'create' | 'career'): void; settings(): string; mount(live: LiveMatch): void; live(): unknown; nations: { id: string; name: string }[]; look: DtDraft['look'] }
 
 /** El Modo Mánager en pantalla: el borrador del DT y las órdenes de sus botones. */
 export class DtDesk {
@@ -49,10 +49,10 @@ export class DtDesk {
   create(): string { return createDt(this.draft, this.host.nations, createView(this.draft)); }
   screen(st: CareerState, tab: string): string {
     const { phase } = st.manager!;
-    if (phase === 'informe') return dtReport(st);
+    if (phase === 'informe') return dtReport(st, this.host.full());
     if (phase === 'despido') return dtFired(st);
     if (phase === 'cierre') return dtReview(st);
-    return dtShell(st, tab, () => this.host.settings());
+    return dtShell(st, tab, () => this.host.settings(), this.host.full());
   }
   /** Nuevo DT, con un mundo nuevo. */
   open(): void { Object.assign(this.draft, { seed: this.host.seed(), clubId: '' }); this.host.go('dt'); }
@@ -67,6 +67,7 @@ export class DtDesk {
     'dt-skip': () => { this.host.game.dt.skip(5); window.scrollTo(0, 0); },
     'dt-next': () => { this.host.game.dt.next(); window.scrollTo(0, 0); },
     'dt-row': (id) => toggleRow(id),
+    'dt-sheet': (id) => toggleSheet(id),
     'dt-pin': (id) => { this.host.game.dt.pin(id); },
     'dt-renew': (id) => { this.host.game.dt.renew(id); },
     'dt-release': (id) => { if (confirm('¿Rescindir su contrato? Se va del club y no se puede deshacer.')) this.host.game.dt.release(id); },

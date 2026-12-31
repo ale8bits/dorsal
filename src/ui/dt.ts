@@ -7,20 +7,33 @@ import { realLine, stars } from './dt-create.ts';
 import { energyBar, staff, tactics } from './dt-team.ts';
 import { academy, trade } from './dt-trade.ts';
 import { inbox, pressCard, urgentCard } from './dt-press.ts';
+import { pressDoor } from './scene.ts';
 import { table } from './screens.ts';
 
-const TABS = [['semana', 'Despacho'], ['plantilla', 'Plantilla'], ['tactica', 'Táctica'], ['fichajes', 'Fichajes'], ['mensajes', 'Mensajes'], ['club', 'Club'], ['finanzas', 'Finanzas'], ['banquillos', 'Ofertas'], ['tabla', 'Tabla'], ['ajustes', 'Ajustes']] as const;
-const MAIN_TABS = 4;
+/** Cuatro sitios y los ajustes. Dentro de cada uno, como mucho cuatro apartados, siempre a la vista. */
+const TABS = [['semana', 'Despacho'], ['plantilla', 'Equipo'], ['fichajes', 'Fichajes'], ['finanzas', 'Club'], ['ajustes', 'Ajustes']] as const;
+const PARTS: Record<string, readonly (readonly [string, string])[]> = {
+  plantilla: [['plantilla', 'Jugadores'], ['tactica', 'Pizarra'], ['ayudantes', 'Ayudantes']], finanzas: [['finanzas', 'Dinero'], ['club', 'Cantera'], ['tabla', 'Liga'], ['banquillos', 'Banquillos']],
+};
+const homeOf = (tab: string): string => (tab === 'mensajes' ? 'semana' : Object.keys(PARTS).find((k) => PARTS[k]!.some(([id]) => id === tab)) ?? tab);
 const hex = (v: string): string => (/^#[0-9a-f]{3,8}$/i.test(v) ? v : '#888888');
+const dot = (n: number): string => (n ? `<i class="dot-n">${n}</i>` : '');
 
-export function dtShell(st: CareerState, tab: string, settings: () => string): string {
+export function dtShell(st: CareerState, tab: string, settings: () => string, full: boolean): string {
   const h = D.headView(st);
-  const more = TABS.findIndex(([id]) => id === tab) >= MAIN_TABS;
-  const body = { semana: desk, mensajes: (s: CareerState) => inbox(s), finanzas: money, plantilla: squad, banquillos: market, tabla: table, tactica: (s: CareerState) => tactics(s) || none('Cuando firmes por un club tendrás aquí tu pizarra.'), club: (s: CareerState) => (D.headView(s).jobless ? none('Cuando firmes por un club verás aquí la cantera y a tus ayudantes.') : `<div class="col">${academy(s)}</div><div class="col">${staff(s)}</div>`), fichajes: (s: CareerState) => (D.headView(s).jobless ? none('Sin club no puedes fichar.') : trade(s)) }[tab];
+  const home = homeOf(tab);
+  const parts = PARTS[home];
+  const signed = (what: string, body: (s: CareerState) => string) => (s: CareerState): string => (h.jobless ? none(what) : body(s));
+  const body = {
+    semana: (s: CareerState) => desk(s, full), mensajes: (s: CareerState) => inbox(s), finanzas: money, plantilla: squad, banquillos: market, tabla: table, tactica: signed('Cuando firmes por un club tendrás aquí tu pizarra.', tactics),
+    ayudantes: signed('Cuando firmes por un club verás aquí a tus ayudantes.', (s) => `<div class="col">${staff(s)}</div>`), club: signed('Cuando firmes por un club verás aquí la cantera.', (s) => `<div class="col">${academy(s)}</div>`), fichajes: signed('Sin club no puedes fichar.', trade),
+  }[tab];
   const next = tab === 'semana' && D.deskView(st).next !== null;
+  const badge: Record<string, number> = { fichajes: h.buyers, finanzas: h.offers, banquillos: h.offers };
   return `<header class="top dt-top"><div class="who">${h.club ? crest(h.club, 34) : ''}<div><b>${esc(h.name)}</b><small>${h.club ? esc(h.club.name) : 'Sin equipo'} · ${h.season} · Prestigio ${h.fame}</small></div></div>
-  <nav>${TABS.map(([id, name], i) => `<button data-cmd="tab" data-arg="${id}" class="${id === tab ? 'on' : ''} ${i >= MAIN_TABS ? 'extra' : ''}">${name}${id === 'fichajes' && h.buyers ? `<i class="dot-n">${h.buyers}</i>` : ''}${id === 'mensajes' && h.mail ? `<i class="dot-n">${h.mail}</i>` : ''}${id === 'banquillos' && h.offers ? `<i class="dot-n">${h.offers}</i>` : ''}</button>`).join('')}<button data-cmd="more" class="more ${more ? 'on' : ''}" aria-haspopup="true">Más${h.offers + h.mail ? `<i class="dot-n">${h.offers + h.mail}</i>` : ''}</button></nav>
+  <nav>${TABS.map(([id, name]) => `<button data-cmd="tab" data-arg="${id}" class="${id === home ? 'on' : ''}">${name}${dot(badge[id] ?? 0)}</button>`).join('')}</nav>
   <div class="cash"><small>Saldo del club</small><b>${h.club ? h.cash : '–'}</b></div>${headerExit(tab)}</header>
+  ${parts ? `<div class="subnav"><div class="switch" style="--n:${parts.length}" role="group" aria-label="Apartados">${parts.map(([id, name]) => `<button data-cmd="tab" data-arg="${id}" class="${id === tab ? 'on' : ''}" aria-pressed="${id === tab}">${name}${dot(id === 'finanzas' ? 0 : badge[id] ?? 0)}</button>`).join('')}</div></div>` : ''}
   <main class="hub dt" style="--club:${hex(h.colors.primary)};--trim:${hex(h.colors.secondary)}">${body ? body(st) : settings().replace(/<div class="actions"><button[^>]*data-cmd="tutorial".*?<\/button><\/div>/, '')}</main>${next ? `<div class="playbar">${playButtons()}</div>` : ''}`;
 }
 const playButtons = (): string => `${btn('play', 'Jugar', { tone: 'go big' })}${btn('dt-watch', 'Dirigir')}${btn('dt-sim', 'Simular')}${btn('dt-skip', 'Simular 5')}`;
@@ -37,22 +50,43 @@ const jobCard = (j: Omit<Job, 'left'>, foot: string, extra = ''): string => `<ar
   <ul>${j.reasons.map((r) => `<li class="${r.ok ? 'up' : 'dn'}">${r.ok ? '▲' : '▼'} ${esc(r.text)}</li>`).join('')}</ul><p class="fine">${esc(j.ask)} · Fichajes ${j.transfers} · Vienen de: ${esc(j.school)}${extra}</p>${realLine(j.real)}<div class="actions">${foot}</div></article>`;
 const offerCard = (o: Job): string => jobCard(o, `${btn('dt-accept', 'Aceptar', { arg: o.club.id, tone: 'go' })}${btn('dt-decline', 'Rechazar', { arg: o.club.id })}`, ` · Esperan ${o.left} ${o.left === 1 ? 'fecha' : 'fechas'}`);
 
-function desk(st: CareerState): string {
+/** La ficha abierta del despacho; `null`: la que más importa. */
+let sheet: string | null = null;
+export const toggleSheet = (id: string): void => { sheet = sheet === id ? '' : id; };
+interface Card { id: string; name: string; value: string; tone: string; body: string }
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+function desk(st: CareerState, full: boolean): string {
   const v = D.deskView(st);
   const h = D.headView(st);
-  const offers = v.offers.length ? `<section class="panel" data-open><h3>Te quieren <span>${v.offers.length}</span></h3><div class="vacants">${v.offers.map(offerCard).join('')}</div></section>` : '';
+  const offers = v.offers.length ? `<section class="panel"><h3>Te quieren <span>${v.offers.length}</span></h3><div class="vacants">${v.offers.map(offerCard).join('')}</div></section>` : '';
+  const newsPanel = `<section class="panel"><h3>Noticias</h3>${news(v.notes, 'Nada todavía.')}</section>`;
   if (h.jobless) {
     return `<div class="col"><section class="panel keep"><h3>Sin equipo <span>Fecha ${v.progress}</span></h3><p>${v.offers.length ? 'Tienes ofertas sobre la mesa. Acepta una o espera algo mejor: cada fecha que pasa, se enfrían.' : 'El teléfono no suena todavía. Deja pasar una fecha o mira qué banquillos están vacíos.'}</p>
-      <div class="actions">${btn('dt-next', 'Pasar una fecha', { tone: 'go' })}${btn('tab', 'Ver banquillos', { arg: 'banquillos' })}</div></section><section class="panel"><h3>Noticias</h3>${news(v.notes, 'Nada todavía.')}</section></div><div class="col">${offers}</div>`;
+      <div class="actions">${btn('dt-next', 'Pasar una fecha', { tone: 'go' })}${btn('tab', 'Ver banquillos', { arg: 'banquillos' })}</div></section>${newsPanel}</div><div class="col">${offers.replace('class="panel"', 'class="panel" data-open')}</div>`;
   }
   const n = v.next;
-  return `<div class="col dt-main">${n ? `<section class="panel next"><p class="over"><b>${esc(n.competition)}</b><span>${esc(n.round)} · Fecha ${v.progress}</span></p>
+  const { urgent, press } = v.mail;
+  // Lo que te espera antes del partido, en una sola lista. Con las escenas quitadas, se contesta aquí mismo.
+  const todo = [
+    ...(full ? urgent.map((m) => btn('ml-scene', `${m.icon} ${m.title}`, { arg: m.key, sub: m.left <= 1 ? 'Decide ahora' : `Tienes ${m.left} fechas` })) : []), ...(full && press ? [btn('pr-room', '🎙️ Rueda de prensa', { sub: press.when })] : []),
+    ...(h.buyers ? [btn('tab', '💶 Ofertas por tus jugadores', { arg: 'fichajes', sub: plural(h.buyers, 'club espera', 'clubes esperan') })] : []), ...(h.offers ? [btn('dt-sheet', '📞 Otro club te quiere', { arg: 'ofertas', sub: plural(h.offers, 'oferta', 'ofertas') })] : []),
+  ];
+  const cards: Card[] = [
+    { id: 'puesto', name: 'Directiva', value: `${v.board} %`, tone: v.board < 35 ? 'red' : v.board < 55 ? 'gold' : 'mint', body: `<section class="panel"><h3>Tu puesto ${v.form.length ? `<span class="last5">${v.form.map((f) => `<i class="${f}">${f}</i>`).join('')}</span>` : ''}</h3><div class="gauges">${meter('Directiva', v.board, v.boardMood, [v.limits.sack, v.limits.ultimatum])}${meter('Afición', v.fans, v.fansMood)}</div><p class="fine">Por debajo de ${v.limits.ultimatum} % hay ultimátum. Por debajo de ${v.limits.sack} %, despido.</p>${v.real ? `<h3>Cómo te encuentras al club</h3>${realLine(v.real)}` : ''}</section>` },
+    { id: 'metas', name: 'Objetivos', value: `${v.goals.filter((g) => g.ok).length} de ${v.goals.length}`, tone: 'gold', body: `<section class="panel"><h3>Objetivos del curso</h3>${goalRows(v.goals)}</section>` },
+    { id: 'noticias', name: 'Noticias', value: v.notes[0] ? v.notes[0].when : 'Nada nuevo', tone: 'blue', body: newsPanel },
+    ...(offers ? [{ id: 'ofertas', name: 'Te quieren', value: plural(h.offers, 'club', 'clubes'), tone: 'violet', body: offers }] : []),
+  ];
+  const open = cards.some((c) => c.id === sheet) || sheet === '' ? sheet : 'puesto';
+  const shown = cards.find((c) => c.id === open);
+  return `<div class="col dt-main">${v.ultimatum ? `<section class="panel alarm keep" role="alert"><h3>Ultimátum</h3><p>Suma <b>${Math.max(0, v.ultimatum.need - v.ultimatum.got)}</b> puntos en ${v.ultimatum.left} ${v.ultimatum.left === 1 ? 'partido' : 'partidos'} o la directiva te destituye.</p></section>` : ''}
+    ${n ? `<section class="panel next"><p class="over"><b>${esc(n.competition)}</b><span>${esc(n.round)} · Fecha ${v.progress}</span></p>
       <div class="versus"><div>${crest(n.home, 58)}<b>${esc(n.home.name)}</b></div><em>VS</em><div>${crest(n.away, 58)}<b>${esc(n.away.name)}</b></div></div>
       <p class="role">${n.odds}</p><p class="scout">${esc(n.coach)}: ${esc(n.rival.name)}. ${esc(n.rival.tip)}</p><div class="actions">${playButtons()}</div></section>` : ''}
-    ${v.ultimatum ? `<section class="panel alarm keep" role="alert"><h3>Ultimátum</h3><p>Suma <b>${Math.max(0, v.ultimatum.need - v.ultimatum.got)}</b> puntos en ${v.ultimatum.left} ${v.ultimatum.left === 1 ? 'partido' : 'partidos'} o la directiva te destituye.</p></section>` : ''}
-    <section class="panel" data-open><h3>Tu puesto ${v.form.length ? `<span class="last5">${v.form.map((f) => `<i class="${f}">${f}</i>`).join('')}</span>` : ''}</h3><div class="gauges">${meter('Directiva', v.board, v.boardMood, [v.limits.sack, v.limits.ultimatum])}${meter('Afición', v.fans, v.fansMood)}</div>
-    <p class="fine">Por debajo de ${v.limits.ultimatum} % hay ultimátum. Por debajo de ${v.limits.sack} %, despido.</p></section>${v.real ? `<section class="panel"><h3>Cómo te encuentras al club</h3>${realLine(v.real)}</section>` : ''}</div>
-  <div class="col">${offers}${v.mail.urgent.map(urgentCard).join('')}${v.mail.press ? pressCard(v.mail.press) : ''}<section class="panel"><h3>Objetivos del curso</h3>${goalRows(v.goals)}</section><section class="panel"><h3>Noticias</h3>${news(v.notes, 'Nada todavía.')}</section></div>`;
+    <section class="panel keep todo"><h3>Antes del partido <span>${todo.length ? plural(todo.length, 'pendiente', 'pendientes') : 'Todo listo'}</span></h3>${todo.length ? `<div class="stack">${todo.join('')}</div>` : ''}<div class="actions">${btn('tab', 'Ver la pizarra', { arg: 'tactica' })}</div></section>
+    ${full ? '' : `${urgent.map(urgentCard).join('')}${press ? pressCard(press) : ''}`}</div>
+  <div class="col side info keep"><div class="facts-grid">${cards.map((c) => `<button class="tile ${c.tone} ${c.id === open ? 'on' : ''}" data-cmd="dt-sheet" data-arg="${c.id}" aria-expanded="${c.id === open}"><small>${c.name}</small><b>${esc(c.value)}</b></button>`).join('')}<button class="tile violet" data-cmd="tab" data-arg="mensajes"><small>Buzón y redes</small><b>${h.mail ? plural(h.mail, 'nuevo', 'nuevos') : 'Al día'}</b></button></div>
+  ${shown ? `<div class="sheet-open">${shown.body.replace('class="panel', 'class="panel keep')}</div>` : ''}</div>`;
 }
 
 const none = (what: string): string => `<section class="panel wide"><h3>Sin equipo</h3><p>${what}</p><div class="actions">${btn('tab', 'Ver banquillos', { arg: 'banquillos', tone: 'go' })}</div></section>`;
@@ -93,7 +127,7 @@ function market(st: CareerState): string {
     ${v.stints.length ? `<section class="panel"><h3>Tu trayectoria</h3>${v.stints.map((s) => `<p class="tie bench">${crest(s.club, 22)}<span>${esc(s.club.name)}<small>${s.years}${s.why ? ` · ${s.why}` : ''}</small></span><b>${s.won}-${s.drawn}-${s.lost}${s.titles ? ` · 🏆 ${s.titles}` : ''}</b></p>`).join('')}<p class="fine">Victorias, empates y derrotas.</p>${h.jobless ? '' : `<div class="actions">${btn('dt-resign', 'Dimitir')}</div>`}</section>` : ''}</div>`;
 }
 
-export function dtReport(st: CareerState): string {
+export function dtReport(st: CareerState, full: boolean): string {
   const v = D.dtReportView(st);
   if (!v) return '';
   const { report: r, swing: s } = v;
@@ -102,7 +136,7 @@ export function dtReport(st: CareerState): string {
   ${r.penalties ? `<p class="center">Pasa ${esc(r.penalties === r.home ? r.homeClub.name : r.awayClub.name)} por penaltis</p>` : ''}
   ${s ? `<div class="swing"><div><small>Directiva</small><b>${v.board} %</b><i class="${s.boardUp ? 'up' : 'dn'}">${s.board}</i></div><div><small>Afición</small><b>${v.fans} %</b><i class="${s.fansUp ? 'up' : 'dn'}">${s.fans}</i></div><div><small>Caja</small><b class="${s.moneyUp ? 'up' : 'dn'}">${s.money}</b><i>esta fecha</i></div></div>` : ''}
   ${v.ultimatum ? `<p class="note alarm-note">Ultimátum: te faltan ${Math.max(0, v.ultimatum.need - v.ultimatum.got)} puntos y quedan ${v.ultimatum.left} partidos.</p>` : ''}
-  ${v.press ? pressCard(v.press) : ''}${matchSheet(r)}${news(v.notes, '')}<div class="actions">${btn('dt-next', 'Continuar', { tone: 'go big' })}</div></section></main>`;
+  ${v.press ? (full ? pressDoor(v.press.when) : pressCard(v.press)) : ''}${matchSheet(r)}${news(v.notes, '')}<div class="actions">${btn('dt-next', 'Continuar', { tone: 'go big' })}</div></section></main>`;
 }
 export function dtFired(st: CareerState): string {
   const last = D.marketView(st).stints[0];

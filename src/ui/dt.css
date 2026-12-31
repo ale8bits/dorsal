@@ -60,7 +60,7 @@
 .dt .man b small{display:inline;color:var(--gold);font-weight:400;font-size:.78rem}
 
 .trade{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.trade>.col{display:grid;gap:16px;min-width:0;align-content:start}.saying{line-height:1.4}
-@media(min-width:721px) and (min-height:481px){.dt-top{gap:12px}.dt-top nav{overflow:visible}.dt-top nav button{padding:10px 7px;font-size:.68rem;letter-spacing:-.02em}.dt-top nav .on{font-size:.72rem}.dt-top .who small{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(min-width:721px) and (min-height:481px){.dt-top{gap:12px}.dt-top nav{overflow:visible}.dt-top nav button{padding:10px 14px}.dt-top .who small{max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:720px){.trade{grid-template-columns:minmax(0,1fr)}}
 @media(max-height:480px){.trade{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px}.tradebar{display:grid;grid-template-columns:1fr auto;gap:4px 12px}.tradebar .chips{grid-column:1/-1}.dt .tradebar .chips{margin:4px 0 0}}
 .dialrow.years .chips{grid-template-columns:repeat(5,1fr)}
@@ -70,3 +70,8 @@
 .mail{border-top:1px solid var(--line)}.mail>button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:48px;padding:4px 6px;cursor:pointer}.mail>button:hover,.mail>button:focus-visible{background:#ffffff12}.mail i{font-style:normal}.mail small{color:var(--soft);font-weight:400}.mail b small{display:block}.mail:not(.new)>button b{font-weight:500}.mail.new>button b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime);margin-right:7px}.mail-in{padding:2px 8px 10px 42px}
 .effects{display:flex;flex-wrap:wrap;gap:6px}.effects em{font-style:normal;font-size:.84rem;padding:3px 9px;border-radius:20px;background:#ffffff12}.effects .up,.mail-in .up{color:var(--lime)}.effects .dn,.mail-in .dn{color:#ff9d8f}
 .tweet{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px;border-top:1px solid var(--line);padding:10px 2px}.tweet>i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff;background:hsl(var(--h) 55% 38%)}.tweet p{margin:3px 0}.tweet small{color:var(--soft);font-weight:400}
+
+/* Apartados y lo que toca */
+.subnav{padding:12px clamp(12px,2vw,24px) 0}.subnav .switch{grid-template-columns:repeat(var(--n),1fr);max-width:640px;margin:0 auto}.hub.dt .facts-grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.todo .stack .btn{text-align:left}.todo .actions{margin-top:8px}.todo .btn small{display:block}.top.dt-top nav{grid-auto-flow:row}
+@media(max-height:480px){.subnav{position:sticky;top:0;z-index:4;margin-left:calc(92px + env(safe-area-inset-left));padding:6px 10px;background:#0a0c17e6}.subnav .switch{margin:0;max-width:none}.subnav .switch button{min-height:40px;font-size:.88rem}.hub.dt:has(.next)>.info{display:grid}.hub.dt .facts-grid{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}}

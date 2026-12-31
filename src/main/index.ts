@@ -28,7 +28,7 @@ import { quick } from '../ui/quick.ts';
 import { room as roomScreen } from '../ui/room.ts';
 import { canLink } from '../platform/link.ts';
 import { Room } from './net.ts';
-import type { OriginId, StartWhen, SwitchMode } from '../types/index.ts';
+import type { OriginId, SceneLevel, StartWhen, SwitchMode } from '../types/index.ts';
 import type { QuickSetup } from '../app/quick.ts';
 import { socialTab } from '../ui/social.ts';
 import { skillsTab } from '../ui/skills.ts';
@@ -36,6 +36,9 @@ import * as story from '../ui/story.ts';
 import * as screens from '../ui/screens.ts';
 import { careers } from '../ui/slots.ts';
 import { DtDesk } from './dt.ts';
+import { Director } from '../app/director.ts';
+import { LiveScene } from './scene.ts';
+import { cinema } from '../ui/scene.ts';
 import { LiveGala } from './gala.ts';
 import { LiveMatch } from './live.ts';
 import { Folds } from './folds.ts';
@@ -55,6 +58,7 @@ import { quickWorld } from '../app/quick.ts';
 
 const root = document.getElementById('app')!;
 const game = new Game(storage);
+const director = new Director(game);
 const controls = new Controls();
 const rival = new Controls(RIGHT_HALF);
 const friendly: QuickSetup = { home: 'rmadrid', away: 'barca', players: 1, street: false };
@@ -82,7 +86,7 @@ const draft: Draft = {
   name: '', nationId: 'es', position: 'DC', roll: seed(), clubId: '', aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 }, start: { ...START_DRAFT },
 };
 try {
-  const saved = JSON.parse(storage.read('ballszn_fc_ajustes') ?? '{}') as { half?: number; muted?: boolean; music?: boolean; offside?: boolean; difficulty?: Difficulty; switching?: SwitchMode; keys?: KeyLayout };
+  const saved = JSON.parse(storage.read('ballszn_fc_ajustes') ?? '{}') as { half?: number; muted?: boolean; music?: boolean; offside?: boolean; difficulty?: Difficulty; switching?: SwitchMode; keys?: KeyLayout; scenes?: SceneLevel };
   if (saved.half) game.halfSeconds = saved.half;
   sound.muted = saved.muted === true;
   music.off = saved.music === false;
@@ -90,12 +94,14 @@ try {
   if (saved.switching) game.switching = saved.switching;
   if (saved.keys && LAYOUTS[saved.keys]) useLayout(saved.keys);
   if (saved.difficulty) game.difficulty = saved.difficulty;
+  if (saved.scenes) director.level = saved.scenes;
 } catch { /* ajustes ilegibles: valen los de serie */ }
-const saveSettings = () => storage.write('ballszn_fc_ajustes', JSON.stringify({ half: game.halfSeconds, muted: sound.muted, music: !music.off, offside: game.offside, difficulty: game.difficulty, switching: game.switching, keys: layout() }));
+const saveSettings = () => storage.write('ballszn_fc_ajustes', JSON.stringify({ half: game.halfSeconds, muted: sound.muted, music: !music.off, offside: game.offside, difficulty: game.difficulty, switching: game.switching, keys: layout(), scenes: director.level }));
 
-const settings = () => screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off);
+const settings = () => screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off, director.level);
 function careerScreen(): string {
   const st = game.state!;
+  if (director.now) return cinema();
   if (st.manager) return desk.screen(st, tab);
   if (st.phase === 'retirado') return flow.retirement(st);
   if (st.phase === 'despedida') return goodbye(st);
@@ -103,7 +109,7 @@ function careerScreen(): string {
   if (game.talk) return activity.talk(st, game.talk);
   if (resting) return activity.rest();
   if (st.run) return (st.phase === 'informe' ? flow.report(st) : '') + flow.run(st);
-  if (st.pendingDecision) return (st.phase === 'informe' ? flow.report(st) : '') + flow.decision(st);
+  if (st.pendingDecision) return (st.phase === 'informe' ? flow.report(st) : '') + (director.full && st.phase === 'informe' ? '' : flow.decision(st));
   if (st.phase === 'informe') return flow.report(st);
   if (st.phase === 'fin-temporada') return flow.review(st);
   if (st.phase === 'mercado' && st.table) return dealRoom();
@@ -139,9 +145,16 @@ function negotiate(): LiveDeal {
   });
 }
 
+/** La escena que toca. Al acabar, la siguiente o la pantalla de siempre. */
+function film(): LiveScene {
+  const heard = { aplauso: () => sound.applause(), ovacion: () => sound.roar(0.8), puerta: () => sound.door(), telefono: () => sound.ring(), silbato: () => sound.whistle(), pitos: () => sound.groan(0.8), flash: () => sound.applause(0.4) };
+  return new LiveScene(director.now!, { sound: (id) => heard[id](), done: () => { director.finish(); window.scrollTo(0, 0); render(); }, run: (cmd) => { director.drop(); commands[cmd]!(''); render(); } });
+}
+
 function render(): void {
   if (live) return;
   if (screen === 'career' && !game.state) screen = 'title';
+  if (screen === 'career') director.wake();
   root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'careers' ? careers(game.slots) : screen === 'modo' ? desk.mode() : screen === 'dt' ? desk.create() : screen === 'create' ? create(draft, options.nations, startView(draft)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
   root.classList.add('menus');
   if (weekLook.fresh === 'info') root.querySelector('.sheet-open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -154,7 +167,7 @@ function render(): void {
   if (screen === 'career') folds.apply(root, tab);
   breathing?.stop();
   show?.stop();
-  show = st && document.getElementById('gala-stage') ? play(st) : document.getElementById('deal-stage') ? negotiate() : null;
+  show = document.getElementById('cine-stage') ? film() : st && document.getElementById('gala-stage') ? play(st) : document.getElementById('deal-stage') ? negotiate() : null;
   breathing = resting && !scene?.startsWith('charla') && document.getElementById('breathe') ? new Breathing((quality) => { resting = false; game.rest(quality); render(); }) : null;
   if (game.message) {
     const note = document.createElement('div');
@@ -176,9 +189,9 @@ const room = new Room({
   lost: (why) => { if (screen !== 'sala') return; leaveMatch(); game.closeQuick(); game.message = why; render(); },
   known: (club) => game.openQuick(seed()).some((l) => l.clubs.some((c) => c.id === club)),
 });
-const go = (to: typeof screen) => { screen = to; tab = 'semana'; game.talk = null; resting = parking = false; window.scrollTo(0, 0); };
+const go = (to: typeof screen) => { if (to !== 'career') director.clear(); screen = to; tab = 'semana'; game.talk = null; resting = parking = false; window.scrollTo(0, 0); };
 
-const desk = new DtDesk({ game, seed, go, settings, nations: options.nations, look: draft.look, mount: (m) => enter(m), live: () => live });
+const desk = new DtDesk({ game, full: () => director.full, seed, go, settings, nations: options.nations, look: draft.look, mount: (m) => enter(m), live: () => live });
 const commands: Record<string, (arg: string) => void> = {
   ...desk.commands, ...desk.team, ...desk.trade.commands,
   'dt-watch': () => { if (game.play(true)) desk.enter(new LiveMatch(game, controls, sound), true); },
@@ -303,6 +316,7 @@ const commands: Record<string, (arg: string) => void> = {
   'pens-skip': () => { if (screen !== 'sala') game.skipShootout(); },
   keys: (k) => { useLayout(k as KeyLayout); saveSettings(); },
   music: () => { music.off = !music.off; if (music.off) music.stop(); saveSettings(); },
+  scenes: (level) => { director.level = level as SceneLevel; saveSettings(); },
   difficulty: (d) => { game.difficulty = d as Difficulty; saveSettings(); },
   offside: () => { game.offside = !game.offside; saveSettings(); },
   'end-tab': (t) => { if (live instanceof LiveMatch) live.after?.tab(t); },
@@ -315,7 +329,8 @@ root.addEventListener('click', (e) => {
   if (more && el?.dataset.cmd !== 'more') { more = false; root.querySelector('.top nav')?.classList.remove('open'); }
   if (!el || (el as HTMLButtonElement).disabled) return;
   sound.start();
-  commands[el.dataset.cmd!]?.(el.dataset.arg ?? '');
+  const [cmd, arg] = [el.dataset.cmd!, el.dataset.arg ?? ''];
+  director.run(cmd, arg, () => commands[cmd]?.(arg));
   render();
   if (!live) music.play();
 });
@@ -341,5 +356,5 @@ root.addEventListener('change', (e) => {
 window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !live) pressExit(root); });
 document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); if (document.hidden) music.stop(); else if (!live) music.play(); });
 // Para pruebas desde la consola; no la usa el juego.
-Object.assign(window, { ballszn: { music, sound, game, controls, render, live: () => live, room, drill: () => game.drill, start: () => { leaveMatch(); commands.play!(''); return live; } } });
+Object.assign(window, { ballszn: { music, sound, game, director, controls, render, live: () => live, room, drill: () => game.drill, start: () => { leaveMatch(); commands.play!(''); return live; } } });
 render();

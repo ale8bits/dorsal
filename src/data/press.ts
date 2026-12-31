@@ -30,9 +30,9 @@ export const EVENT_TEXT: Record<EventId, { icon: string; title: string; text: st
   capitan: { icon: '©️', title: 'El capitán pide una reunión', text: 'Tras la derrota, {who} quiere reunir a la plantilla para decirse las cosas a la cara.', options: ['Reunión sin filtros', 'No hace falta', 'Mejor entrenar el doble'] },
 };
 export const LETTERS: Record<LetterId, { icon: string; title: string; text: string }> = {
-  bienvenida: { icon: '👋', title: 'Te damos la bienvenida', text: 'El {club} confía en ti. En Despacho tienes lo que pedimos este curso; en Finanzas, el dinero. Contesta a tiempo lo que llegue aquí: si no, se decide sin ti.' },
+  bienvenida: { icon: '👋', title: 'Te damos la bienvenida', text: 'El {club} confía en ti. En Despacho tienes lo que pedimos este curso; en Club, el dinero. Contesta a tiempo lo que llegue aquí: si no, se decide sin ti.' },
   balance: { icon: '📊', title: 'Informe de la directiva', text: '{say} Vais en el puesto {place} y pedimos el {target}. Confianza en ti: {board} %.' },
-  contratos: { icon: '✍️', title: 'Contratos que se acaban', text: 'Hay {n} jugadores que se irán gratis en verano si no renuevan. Míralos en Plantilla.' },
+  contratos: { icon: '✍️', title: 'Contratos que se acaban', text: 'Hay {n} jugadores que se irán gratis en verano si no renuevan. Míralos en Equipo.' },
   cantera: { icon: '🌱', title: 'Uno que pide paso', text: 'El director de cantera dice que {who} ya puede ayudar arriba. Está en Club.' },
   mercado: { icon: '🛒', title: 'Se abre el mercado', text: 'Tienes {cash} para fichar. La ventana dura {n} fechas.' },
   campeon: { icon: '🏆', title: 'Enhorabuena', text: 'Este título ya es historia del {club}. Gracias.' },
