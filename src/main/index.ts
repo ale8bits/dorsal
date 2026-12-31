@@ -1,5 +1,6 @@
 import { Game } from '../app/game.ts';
-import { ARCHETYPE_OF, creationOptions, startOptions } from '../app/setup.ts';
+import { creationOptions } from '../app/setup.ts';
+import { START_DRAFT, startSetup, startView } from '../app/origin.ts';
 import { Controls, downloadText, pickText, storage } from '../platform/browser.ts';
 import { LAYOUTS, LEFT_HALF, RIGHT_HALF } from '../platform/keys.ts';
 import { layout, useLayout } from '../ui/keys.ts';
@@ -13,7 +14,7 @@ import { dealRoom } from '../ui/deal.ts';
 import { dealTalk, tableView } from '../app/bargain.ts';
 import { LiveDeal } from './deal.ts';
 import { OfficeStage } from '../render/office.ts';
-import type { MoveRequest, ClausePolicy, Difficulty, Position, PostKind, TalkKind, KeyLayout } from '../types/index.ts';
+import type { MoveRequest, PracticeSetup, ClausePolicy, Difficulty, Position, PostKind, TalkKind, KeyLayout } from '../types/index.ts';
 import { galaColors, galaScript } from '../app/gala.ts';
 import { titleScript } from '../app/titles.ts';
 import { GalaStage } from '../render/gala.ts';
@@ -27,7 +28,7 @@ import { quick } from '../ui/quick.ts';
 import { room as roomScreen } from '../ui/room.ts';
 import { canLink } from '../platform/link.ts';
 import { Room } from './net.ts';
-import type { SwitchMode } from '../types/index.ts';
+import type { OriginId, StartWhen, SwitchMode } from '../types/index.ts';
 import type { QuickSetup } from '../app/quick.ts';
 import { socialTab } from '../ui/social.ts';
 import { skillsTab } from '../ui/skills.ts';
@@ -47,7 +48,7 @@ import { LivePark } from './park.ts';
 import { challengeOf, parkView } from '../app/park.ts';
 import { parkScreen } from '../ui/park.ts';
 import { LiveHall } from './hall.ts';
-import { PRACTICE_START } from '../app/practice.ts';
+import { practiceStart } from '../app/practice.ts';
 import { quickWorld } from '../app/quick.ts';
 
 const root = document.getElementById('app')!;
@@ -69,14 +70,14 @@ const weekLook: WeekLook = { ...WEEK_START };
 type Live = LiveMatch | LiveDrill | LiveShootout | LivePractice | LiveHall | LivePark;
 let live: Live | null = null;
 /** Lo último que elegiste practicar. */
-let practice = PRACTICE_START;
+let practice: PracticeSetup | null = null;
 let resting = false;
 /** Estás en El Parque. */
 let parking = false;
 let breathing: Breathing | null = null;
 let show: { stop(): void } | null = null;
 const draft: Draft = {
-  name: '', nationId: 'es', position: 'DC', roll: seed(), clubId: '', aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 },
+  name: '', nationId: 'es', position: 'DC', roll: seed(), clubId: '', aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 }, start: { ...START_DRAFT },
 };
 try {
   const saved = JSON.parse(storage.read('ballszn_fc_ajustes') ?? '{}') as { half?: number; muted?: boolean; music?: boolean; offside?: boolean; difficulty?: Difficulty; switching?: SwitchMode; keys?: KeyLayout };
@@ -137,7 +138,7 @@ function negotiate(): LiveDeal {
 function render(): void {
   if (live) return;
   if (screen === 'career' && !game.state) screen = 'title';
-  root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'create' ? create(draft, options.nations, startOptions(draft.nationId, draft.roll)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
+  root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'create' ? create(draft, options.nations, startView(draft)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
   root.classList.add('menus');
   if (weekLook.fresh === 'info') root.querySelector('.sheet-open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   weekLook.fresh = '';
@@ -173,14 +174,12 @@ const room = new Room({
 });
 const go = (to: typeof screen) => { screen = to; tab = 'semana'; game.talk = null; resting = parking = false; window.scrollTo(0, 0); };
 
-const clubOptions = () => startOptions(draft.nationId, draft.roll).clubs;
-
 const commands: Record<string, (arg: string) => void> = {
   title: () => { game.closeQuick(); go('title'); },
   create: () => { draft.heir = undefined; draft.roll = seed(); draft.clubId = ''; go('create'); },
   heir: (c) => {
     const { surname, skin, hair, hairColor, child, parent, legacy, ...rest } = heirDraft(game.state!, c === 'hija' ? 'hija' : 'hijo');
-    Object.assign(draft, rest, { name: `${child === 'hija' ? 'Alma' : 'Leo'} ${surname}`.slice(0, 22), look: { skin, hair, hairColor, boots: 0 }, heir: { child, parent, legacy } });
+    Object.assign(draft, rest, { name: `${child === 'hija' ? 'Alma' : 'Leo'} ${surname}`.slice(0, 22), look: { skin, hair, hairColor, boots: 0 }, heir: { child, parent, legacy }, start: { ...START_DRAFT } });
     go('create'); window.scrollTo(0, 0);
   },
   resume: () => { if (game.resume()) go('career'); },
@@ -188,6 +187,10 @@ const commands: Record<string, (arg: string) => void> = {
   export: () => downloadText(`dorsal-${game.state?.player.name || 'carrera'}.json`, game.exportText()),
   position: (p) => { draft.position = p as Position; },
   club: (id) => { draft.clubId = id; },
+  origin: (id) => { draft.start.origin = id as OriginId; draft.clubId = ''; },
+  when: (id) => { draft.start.when = id as StartWhen; },
+  age: (n) => { draft.start.age = Number(n); draft.clubId = ''; },
+  level: (n) => { draft.start.ovr = Number(n); draft.clubId = ''; },
   aim: (i) => game.aim(Number(i)),
   ask: (kind) => game.askMove(kind as MoveRequest),
   number: () => game.askNumber(Number((document.getElementById('f-number') as HTMLInputElement).value)),
@@ -199,9 +202,8 @@ const commands: Record<string, (arg: string) => void> = {
   hair: () => { draft.look.hair = (draft.look.hair + 1) % 7; },
   haircolor: (i) => { draft.look.hairColor = Number(i); },
   start: () => {
-    const { heir, roll, ...rest } = draft;
-    const club = clubOptions().find((c) => c.id === draft.clubId) ?? clubOptions()[0]!;
-    const setup = { ...rest, archetype: ARCHETYPE_OF[draft.position], clubId: club.id, jersey: club.jersey, look: { ...draft.look }, name: draft.name.trim() || 'Sin Nombre', seed: seed() };
+    const { heir } = draft;
+    const setup = startSetup(draft, seed());
     if (heir) { if (game.startHeir(setup, heir.child)) { draft.heir = undefined; go('career'); } return; }
     if (game.hasSave() && !confirm('Empezar otra carrera reemplaza la actual. Se guarda una copia de seguridad. ¿Seguir?')) return;
     game.start(setup);
@@ -222,7 +224,7 @@ const commands: Record<string, (arg: string) => void> = {
   'talk-next': () => game.nextTalk(),
   'talk-quit': () => { game.talk = null; },
   tutorial: () => { if (momentView(game.state!)?.tutorial) game.dismissMoment(); game.tutorial(); enter(new LiveDrill(game, controls, sound)); },
-  practice: () => enter(new LivePractice(game.state ?? quickWorld(seed()), practice, seed(), controls, sound)),
+  practice: () => { const st = game.state ?? quickWorld(seed()); enter(new LivePractice(st, practiceStart(st, practice), seed(), controls, sound)); },
   park: () => { parking = true; window.scrollTo(0, 0); },
   'park-leave': () => { parking = false; window.scrollTo(0, 0); },
   'park-play': (id) => { const c = challengeOf(id); if (c && game.state && !parkView(game.state).blocked) enter(new LivePark(game.state, c, seed(), controls, sound, () => game.keep())); },
@@ -311,6 +313,9 @@ root.addEventListener('input', (e) => {
 root.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'f-nation') { draft.nationId = el.value; draft.clubId = ''; }
+  else if (el.id === 'f-club') { draft.clubId = el.value; draft.start.real = ''; }
+  else if (el.id === 'f-real') draft.start.real = el.value;
+  else if (el.id === 'f-legend') { draft.start.legend = el.value; draft.clubId = ''; }
   else if (el.id === 'f-dream') game.dream(el.value);
   else if (el.id === 'q-home' || el.id === 'q-away') friendly[el.id === 'q-home' ? 'home' : 'away'] = el.value;
   else if (el.id === 'r-club') room.pick(el.value);

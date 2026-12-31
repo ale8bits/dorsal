@@ -1,3 +1,4 @@
+import type { OriginId } from './origin.ts';
 import type { BargainTable } from './bargain.ts';
 import type { Journey } from './journey.ts';
 import type { ClubId, Euros, GameDate, RngStream } from './common.ts';
@@ -10,8 +11,10 @@ import type { Social } from './social.ts';
 import type { Legacy, Lineage } from './legacy.ts';
 import type { Protege } from './protege.ts';
 import type { ParkState } from './park.ts';
+import type { Plot, PlotResult } from './plot.ts';
 import type { Memory } from './memory.ts';
 import type { Life } from './life.ts';
+import type { Deeds } from './role.ts';
 import type { GoalId, PressItem, Story } from './story.ts';
 
 export interface SeasonRecord {
@@ -94,7 +97,10 @@ export interface MatchReport {
   brawl?: true;
   ovrBefore: number; ovrAfter: number; income: Euros;
   notes: string[];
+  /** Lo tuyo: paradas, robos, pases que hacen daño y regates. */
+  deeds?: Deeds;
   goal?: { id: GoalId; level: number; done: boolean };
+  plot?: PlotResult;
   press?: PressItem;
 }
 
@@ -143,6 +149,8 @@ export interface CareerState {
   /** Falta en guardados anteriores: `storyOf` la crea. */
   story?: Story;
   journey?: Journey;
+  /** De qué va el próximo partido y lo que llevas preparado. */
+  plot?: Plot;
   /** Mesa de negociación abierta. */
   table?: BargainTable;
   life?: Life;
@@ -156,6 +164,8 @@ export interface CareerState {
   park?: ParkState;
   legacy?: Legacy;
   lineage?: Lineage;
+  /** Con qué historia empezaste; falta en partidas antiguas. */
+  origin?: OriginId;
 }
 
 export type LoadResult =

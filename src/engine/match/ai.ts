@@ -6,6 +6,8 @@ import { clamp } from '../core/math.ts';
 import { bySkill, dirOf, dist, expectedGoals, goalOf, has, interceptPoint, isKeeper, isMate, isOffside, laneRisk, offsideLine, nearestRival, planOf, rival, rnd } from './geometry.ts';
 import { dribbleMove } from './flair.ts';
 import { isControlled } from './duel.ts';
+import { wallMate } from './flow.ts';
+import { shadowOf } from './plot.ts';
 import { pass, shoot } from './kicks.ts';
 
 const M = BALANCE_CONFIG.match;
@@ -90,6 +92,9 @@ export function offBallMovement(s: MatchState, p: MatchPlayer, chasers: Set<stri
     };
   }
 
+  const shadow = shadowOf(s, p, attacking);
+  if (shadow) { p.intent = 'marca'; return { target: shadow, sprint: dist(p.pos, shadow) > 2 }; }
+
   const m = planOf(s, p.side);
   const bx = s.ball.x * d;
   const by = s.ball.y * d;
@@ -171,7 +176,7 @@ export function keeperMovement(s: MatchState, p: MatchPlayer): Movement {
   if (s.shot && s.shot.side !== p.side && b.vx * d < -1) {
     // Tiro: tras el tiempo de reacción se lanza a donde cruzará el balón.
     s.shot.reaction += M.tickDt;
-    if (s.shot.reaction < bySkill(M.goalkeeper.reactionSeconds, p.skill.goalkeeping)) return { target: p.pos, sprint: false };
+    if (s.shot.reaction < bySkill(M.goalkeeper.reactionSeconds, p.skill.goalkeeping) * (has(s, p, 'reflejos') ? BALANCE_CONFIG.skills.fx.reflejos[0]! : 1)) return { target: p.pos, sprint: false };
     const t = Math.abs((p.pos.x - b.x) / (b.vx || 1));
     const y = clamp(b.y + b.vy * t, -half - 1, half + 1);
     if (Math.abs(y - p.pos.y) > 0.9 && t < 0.7) { if (p.action !== 'estirada') p.save = Math.abs(y - p.pos.y) < 1.4 ? 'pie' : b.z + b.vz * t > 1 ? 'alto' : 'raso'; p.action = 'estirada'; p.actionLock = Math.max(p.actionLock, 0.15); }
@@ -198,6 +203,8 @@ export function onBallDecision(s: MatchState, p: MatchPlayer): Movement {
   const { length: L, width: W } = s.pitch;
   const pressure = nearestRival(s, p.side, p.pos);
   const drive = driveTarget(s, p);
+  const runner = wallMate(s, p);
+  if (runner) { pass(s, p, runner, 'filtrado'); return drive; }
   p.think -= M.tickDt;
   if (p.think > 0 && (s.forcedKick === null || s.takerId === p.id)) return drive;
   p.think = 0.25 + rnd(s) * 0.3;

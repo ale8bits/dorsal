@@ -1,7 +1,9 @@
 import { JOURNEY } from '../../config/journey.ts';
+import { DEED_AIM, DEED_OF, ROLES } from '../../config/roles.ts';
 import type { Aim, CareerState, Journey, StatLine } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { streamRng } from '../core/rng.ts';
+import { roleOf } from './roles.ts';
 import { standings } from './schedule.ts';
 import { givePoints } from './skills.ts';
 import { sumStats } from './stats.ts';
@@ -14,20 +16,19 @@ const PRO = ['liga', 'copa', 'continental', 'libertadores', 'europa-league', 'co
 /** Lo que llevas este curso, también si cambiaste de club en invierno. */
 export const seasonStats = (st: CareerState): StatLine => sumStats([...st.history.filter((h) => h.year === st.season.year).map((h) => h.stats), st.player.season]);
 
-/** Seis metas posibles para el curso, medidas con lo que hiciste el anterior. */
+/** Siete u ocho metas posibles para el curso, medidas con lo que hiciste el anterior. */
 export function openAims(st: CareerState): void {
   const rng = streamRng(st.seed, 'drama', 700_000 + st.season.year);
   const level = (): 1 | 2 | 3 => (1 + Math.floor(rng() * 3)) as 1 | 2 | 3;
   const last = sumStats(st.history.filter((h) => h.year === st.season.year - 1).map((h) => h.stats));
   const p = st.player;
-  const back = ['DFC', 'POR', 'MCD'].includes(p.archetype);
   const scaled = (usual: number, past: number, l: number) => Math.max(1, Math.round(Math.max(usual, past * 0.9) * A.scale[l - 1]!));
   const aim = (id: Aim['id'], need: (l: number) => number, l = level()): Aim => ({ id, need: need(l), level: l });
   const club = clubOf(st, p.clubId);
   const rank = 1 + st.clubs.filter((c) => c.competitionId === club.competitionId && c.ovr > club.ovr).length;
   const options = [
-    ...(p.archetype === 'POR' ? [] : [aim('goles', (l) => scaled(A.goals[p.archetype]!, last.goals, l)), aim('asistencias', (l) => scaled(A.assists[p.archetype]!, last.assists, l))]),
-    ...(back ? [aim('cero', (l) => A.sheets[l - 1]!)] : []),
+    // Las de tu puesto primero.
+    ...ROLES[roleOf(st)].aims.map((id) => aim(id, (l) => (id === 'goles' ? scaled(A.goals[p.archetype]!, last.goals, l) : id === 'asistencias' ? scaled(A.assists[p.archetype]!, last.assists, l) : id === 'cero' ? A.sheets[l - 1]! : DEED_AIM[DEED_OF[id]!][l - 1]!))),
     aim('partidos', (l) => A.games[l - 1]!), aim('nota', (l) => A.rating[l - 1]!), aim('puesto', (l) => clamp(rank + 1 - l, 1, 9)), aim('titulo', () => 1, 3), aim('encargos', (l) => A.tasks[l - 1]!),
   ];
   journeyOf(st).aims = { year: st.season.year, options, chosen: [], tasks: st.story?.completed ?? 0 };
@@ -58,6 +59,7 @@ export function aimValue(st: CareerState, aim: Aim, stats: StatLine = seasonStat
     case 'goles': return stats.goals;
     case 'asistencias': return stats.assists;
     case 'cero': return stats.cleanSheets;
+    case 'paradas': case 'robos': case 'crear': case 'desborde': return stats.deeds?.[DEED_OF[aim.id]!] ?? 0;
     case 'partidos': return stats.appearances;
     case 'nota': return stats.averageRating ?? 0;
     case 'puesto': return standings(st, clubOf(st, st.player.clubId).competitionId).findIndex((r) => r.clubId === st.player.clubId) + 1;

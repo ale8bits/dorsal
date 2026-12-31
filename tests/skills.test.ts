@@ -24,7 +24,9 @@ test('aprender cuesta un punto, pide nivel y los huecos tienen tope', () => {
   assert.equal(skillsOf(st).on.length, skillSlots(st));
   assert.ok(!useSkill(st, 'robo').ok);
   assert.ok(useSkill(st, 'ruleta').ok && useSkill(st, 'robo').ok);
-  assert.ok(skillsView(st).list.length >= 10);
+  // Salen las de tu puesto y las que ya sabías de otro.
+  const ids = skillsView(st).list.map((x) => x.id);
+  assert.ok(ids.length >= 8 && ids.includes('robo') && !ids.includes('muralla') && ids.includes('cabezazo'));
 });
 
 const scene = (seed: number, perks: SkillId[]): MatchState => {

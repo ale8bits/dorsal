@@ -2,9 +2,11 @@ import type { AimId, DareId, Trait } from '../types/index.ts';
 
 export const AIM_TEXT: Record<AimId, string> = {
   goles: 'Marca {n} goles', asistencias: 'Da {n} asistencias', cero: '{n} porterías a cero', partidos: 'Juega {n} partidos', nota: 'Nota media de {n}', puesto: 'Acabad {n} o mejor en la liga', titulo: 'Gana un título', encargos: 'Cumple {n} encargos del DT',
+  paradas: 'Haz {n} paradas', robos: 'Roba {n} balones', crear: 'Da {n} pases que hagan daño', desborde: 'Vete de {n} rivales',
 };
 export const DARE_TEXT: Record<DareId, string> = {
   marca: 'Reto: gol o asistencia antes del descanso', remonta: 'Reto: empata con un gol o pase tuyo', desempata: 'Reto: ganad antes del final', aguanta: 'Reto: que no os marquen más', brilla: 'Reto: acaba con 7,6 o más de nota',
+  para: 'Reto: haz {n} paradas más', roba: 'Reto: roba {n} balones más',
 };
 export const TRAIT_TEXT: Record<Trait, { names: [string, string, string]; text: string; how: string }> = {
   lider: { names: ['Voz escuchada', 'Líder', 'Líder nato'], text: 'El vestuario te sigue: sube solo cada partido.', how: 'Habla de fútbol y une al grupo' },
@@ -24,7 +26,7 @@ export const MILESTONE_TEXT: Record<string, string> = {
   partidos: 'Partidos de profesional', nivel: 'Tu nivel', titulo: 'Tu primer título', seleccion: 'Partidos con la selección', grande: 'Un título internacional', cuerpo: 'Cuidado físico', vitrina: 'Títulos de club',
 };
 export const POSITION_TEXT: Record<string, { text: string; x: number; y: number }> = {
-  POR: { text: 'Paras tú. No sales a jugar al campo.', x: 50, y: 92 }, LD: { text: 'Defiendes la banda derecha y subes a centrar.', x: 83, y: 72 }, DFC: { text: 'Frenas al delantero: entradas, fuerza y colocación.', x: 50, y: 76 }, LI: { text: 'Defiendes la banda izquierda y subes a centrar.', x: 17, y: 72 },
+  POR: { text: 'Paradas, salidas y saques. Se entrena, se cuenta y se vive distinto.', x: 50, y: 92 }, LD: { text: 'Defiendes la banda derecha y subes a centrar.', x: 83, y: 72 }, DFC: { text: 'Frenas al delantero: entradas, fuerza y colocación.', x: 50, y: 76 }, LI: { text: 'Defiendes la banda izquierda y subes a centrar.', x: 17, y: 72 },
   MCD: { text: 'Robas delante de la defensa y sacas el balón.', x: 50, y: 59 }, MC: { text: 'Llevas el ritmo: pases, visión y llegada.', x: 24, y: 47 }, MCO: { text: 'Juegas detrás del delantero y das el último pase.', x: 50, y: 34 },
   EI: { text: 'Encaras por la izquierda: velocidad y regate.', x: 17, y: 24 }, ED: { text: 'Encaras por la derecha: velocidad y regate.', x: 83, y: 24 }, DC: { text: 'Vives cerca del arco: tu trabajo es el gol.', x: 50, y: 13 },
 };

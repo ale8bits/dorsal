@@ -34,4 +34,4 @@ export function updateDrill(d: DrillHud): void {
   if (goal.textContent !== text) goal.textContent = text;
   document.getElementById('d-dots')!.innerHTML = dots(d);
 }
-export const drillEnd = (d: DrillHud): string => `<div class="modal"><section class="panel drama"><h2>${d.verdict}</h2><div class="dots big">${dots(d)}</div><p>${d.hits} de ${d.total}</p>${btn('drill-end', d.type === 'tutorial' ? 'A jugar' : 'Volver a la semana', { tone: 'go big' })}</section></div>`;
+export const drillEnd = (d: DrillHud): string => `<div class="modal"><section class="panel drama"><h2>${d.verdict}</h2><div class="dots big">${dots(d)}</div><p>${d.hits} de ${d.total}</p>${btn('drill-end', d.type.startsWith('tutorial') ? 'A jugar' : 'Volver a la semana', { tone: 'go big' })}</section></div>`;

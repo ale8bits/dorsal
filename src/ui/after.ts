@@ -10,7 +10,7 @@ const pct = (a: number, b: number): string => (b ? `${Math.round(a / b * 100)} %
 export function mineBody(v: AfterView): string {
   const t = v.track;
   if (!t) return '';
-  const facts: [string, string | number][] = [['Nota', t.rating], ['Goles', t.goals], ['Asistencias', t.assists], ['Tiros', t.shots.length], ['Balones tocados', t.touches], ['Pases buenos', `${t.completed}/${t.passes} · ${pct(t.completed, t.passes)}`], ['Robos', t.steals]];
+  const facts: [string, string | number][] = [['Nota', t.rating], ...t.facts, ...(t.keeper ? [] : [['Tiros', t.shots.length] as [string, number]]), ['Balones tocados', t.touches], ['Pases buenos', `${t.completed}/${t.passes} · ${pct(t.completed, t.passes)}`], ...(t.keeper || t.facts.some(([k]) => k === 'Robos') ? [] : [['Robos', t.steals] as [string, number]])];
   return `<div class="my-match"><canvas id="heat" role="img" aria-label="Mapa de tu partido: ${t.shots.length} tiros y las zonas donde más estuviste"></canvas>
   <p class="keys"><span class="zona">Dónde anduviste</span>${([['gol', 'Gol'], ['parada', 'Parada'], ['poste', 'Palo'], ['fuera', 'Fuera']] as const).filter(([k]) => t.shots.some((s) => s.result === k)).map(([k, n]) => `<span class="${k}">${n}</span>`).join('')}<em>Atacas hacia la derecha ▸</em></p>
   <dl class="facts">${facts.map(([n, x]) => `<div><dt>${n}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl></div>`;

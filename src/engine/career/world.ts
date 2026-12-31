@@ -1,5 +1,5 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { Archetype, Catalog, CareerState, Club, ClubSeed, Contract, LeagueSeed, Player, Position, RngStream, RosterSeed, SquadPlayer, StatLine } from '../../types/index.ts';
+import type { Archetype, Catalog, CareerState, Club, ClubSeed, Contract, LeagueSeed, Player, Position, RngStream, RosterSeed, SquadPlayer, StartPlan, StatLine } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
 import { joinHome, type MakeClub } from './homeland.ts';
@@ -78,6 +78,8 @@ export interface CareerOptions {
   name: string; nationId: string; archetype: Archetype; position: Position; jersey: number; seed: number;
   look: { skin: number; hair: number; hairColor: number; boots: number };
   clubId: string; aliases: boolean;
+  /** Sin esto, la de siempre: quince años y el barrio. */
+  start?: StartPlan;
 }
 
 /** Filiales y sus rivales de categoría inferior: ni fichan ni te fichan. */

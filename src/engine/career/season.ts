@@ -45,7 +45,7 @@ export function finishSeason(st: CareerState): void {
   const topScorer = 12 + Math.floor(rng() * 7);
   if (stats.goals >= topScorer) honours.push({ type: 'bota-de-oro', competitionId: club.competitionId, clubId: club.id, year: year + 1 });
   const titles = st.honours.filter((h) => h.year === year + 1).length + honours.length;
-  const goldenScore = ovrBefore + stats.goals * 0.12 + stats.assists * 0.1 + ((stats.averageRating ?? 6) - 6.5) * 3 + titles * 1.6 + (club.tier <= 2 ? 0 : -8);
+  const goldenScore = ovrBefore + stats.goals * 0.12 + stats.assists * 0.1 + stats.cleanSheets * 0.14 + ((stats.averageRating ?? 6) - 6.5) * 3 + titles * 1.6 + (club.tier <= 2 ? 0 : -8);
   const golden = goldenScore > 95.5 + rng() * 5;
   if (golden) honours.push({ type: 'balon-de-oro', competitionId: null, clubId: club.id, year: year + 1 });
   if (position === 1) addMoment(st, { type: 'campeon', clubId: club.id, competitionId: club.competitionId, year: year + 1 });
@@ -201,7 +201,7 @@ export function retire(st: CareerState, reason: RetirementSummary['reason']): bo
   }
   const count = (type: Honour['type']) => st.honours.filter((h) => h.type === type).length;
   const totals = sumStats(clubs.map((c) => c.stats));
-  const merit = (p.peakOvr - 60) * 0.75 + totals.appearances * 0.018 + (totals.goals + totals.assists) * 0.025 + count('liga') * 1.3 + count('copa') * 0.7
+  const merit = (p.peakOvr - 60) * 0.75 + totals.appearances * 0.018 + (totals.goals + totals.assists + totals.cleanSheets * 1.4) * 0.025 + count('liga') * 1.3 + count('copa') * 0.7
     + count('continental') * 3 + count('libertadores') * 2.5 + count('europa-league') * 1.5 + count('conference') + count('mundial-clubes') * 3 + count('seleccion') * 4 + count('balon-de-oro') * 5 + p.internationalCaps * 0.1;
   // Cada mérito extra suma un poco menos: llegar a 100 es casi imposible.
   const legacyScore = Math.round(clamp(100 * (1 - Math.exp(-merit / 60)), 0, 100));

@@ -1,5 +1,7 @@
 /** Campo de práctica: media cancha para ti, sin reloj y sin gastar la semana. */
-export type PracticeMode = 'libre' | 'centros' | 'faltas' | 'penaltis' | 'corners' | 'mano' | 'porteria';
+export type PracticeMode = 'libre' | 'centros' | 'faltas' | 'penaltis' | 'corners' | 'mano' | 'porteria' | GuardMode;
+/** Con los guantes puestos. */
+export type GuardMode = 'salidas' | 'aereos' | 'penales' | 'saque';
 export type PracticeKeeper = 'no' | 'suave' | 'normal' | 'crack';
 export interface PracticeSetup {
   mode: PracticeMode;

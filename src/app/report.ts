@@ -10,7 +10,7 @@ const viewOf = (st: CareerState, r: MatchReport) => {
   const won = gf > ga || (gf === ga && r.penalties !== null && r.penalties === (mine === 0 ? r.home : r.away));
   const lines = (type: 'goles' | 'tarjetas' | 'cambios') => (['local', 'visitante'] as const).map((side) => (r.sheet ?? []).filter((e) => e.side === side && (type === 'goles' ? e.type === 'gol' : type === 'cambios' ? e.type === 'cambio' : e.type === 'amarilla' || e.type === 'roja')));
   return {
-    ...r, competition: competitionName(st, r.competitionId), homeClub: clubView(clubOf(st, r.home)), awayClub: clubView(clubOf(st, r.away)), grade, incomeText: euros(r.income),
+    ...r, conceded: ga, competition: competitionName(st, r.competitionId), homeClub: clubView(clubOf(st, r.home)), awayClub: clubView(clubOf(st, r.away)), grade, incomeText: euros(r.income),
     outcome: won ? 'Victoria' : gf === ga && !r.penalties ? 'Empate' : 'Derrota', blocks: [{ name: 'Goles', sides: lines('goles') }, { name: 'Tarjetas', sides: lines('tarjetas') }, { name: 'Cambios', sides: lines('cambios') }].filter((b) => b.sides.some((s) => s.length)),
   };
 };
@@ -22,5 +22,5 @@ export function runView(st: CareerState) {
   const games = st.run.map((r) => viewOf(st, r));
   const count = (o: string) => games.filter((g) => g.outcome === o).length;
   const sum = (k: 'goals' | 'assists') => games.reduce((n, g) => n + g[k], 0);
-  return { games, won: count('Victoria'), drawn: count('Empate'), lost: count('Derrota'), goals: sum('goals'), assists: sum('assists') };
+  return { games, won: count('Victoria'), drawn: count('Empate'), lost: count('Derrota'), clean: games.filter((g) => g.minutes > 0 && g.conceded === 0).length, goals: sum('goals'), assists: sum('assists') };
 }

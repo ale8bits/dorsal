@@ -103,6 +103,61 @@ try {
     console.log(JSON.stringify({ msPorFotograma: cost.toFixed(1), errores: errors }));
     throw null;
   }
+  if (process.argv[3] === 'origenes') {
+    // Pantalla de nueva carrera: cada historia y cada momento, y que se pueda empezar.
+    for (const size of ['pc', 'cel']) {
+      if (size === 'cel') { await send('Emulation.setDeviceMetricsOverride', { width: 915, height: 412, deviceScaleFactor: 1, mobile: true }); await send('Page.reload'); await wait(1200); }
+      const back = async () => { await js(`localStorage.clear(); return 1`); await send('Page.reload'); await wait(200); for (let i = 0; i < 40 && !await js(`return !!window.ballszn&&!!document.querySelector('[data-cmd=create]')`).catch(() => false); i++) await wait(60); };
+      await back(); await click('create'); await wait(200);
+      const list = await js(`return [...document.querySelectorAll('[data-cmd=origin]')].map(b=>b.dataset.arg)`) as string[];
+      const whens = await js(`return [...document.querySelectorAll('[data-cmd=when]')].map(b=>b.dataset.arg)`) as string[];
+      console.log(size, list.join(), whens.join());
+      for (const o of list) for (const w of whens) {
+        await back(); await click('create'); await click('origin', o);
+        if (!await js(`const b=document.querySelector('[data-cmd=when][data-arg="${w}"]'); if(!b||b.disabled) return false; b.click(); return true`)) continue;
+        await wait(120); await shot(`${size}-${o}-${w}`);
+        const wide = await js(`return document.documentElement.scrollWidth-innerWidth`); if (wide > 1) errors.push(`${size} ${o}: se sale ${wide} px`);
+        await click('start'); await wait(150); const st = await js(`const s=ballszn.game.state; return s&&[s.player.name,s.player.position,s.phase,s.season.cursor].join(' · ')`);
+        console.log(' ', o, w, st); if (!st) errors.push(`${o} ${w}: no empieza`);
+        await shot(`${size}-${o}-${w}-inicio`);
+      }
+    }
+    console.log(JSON.stringify({ errores: errors }));
+    throw null;
+  }
+  if (process.argv[3] === 'puestos') {
+    // La carrera de cada puesto: semana, sus cuatro entrenamientos, atributos, práctica, partido e informe.
+    const only = process.argv[4] === 'cel' ? ['cel'] : process.argv[4] === 'pc' ? ['pc'] : ['pc', 'cel'];
+    for (const size of only) {
+      if (size === 'cel') { await send('Emulation.setDeviceMetricsOverride', { width: 915, height: 412, deviceScaleFactor: 1, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Emulation.setEmitTouchEventsForMouse', { enabled: true }); await send('Page.reload'); await wait(1200); }
+      for (const [pos, arch, club] of ([['POR', 'POR', 'rmadrid'], ['DFC', 'DFC', 'liverpool'], ['LD', 'DFC', 'betis'], ['MCD', 'MCD', 'liverpool'], ['MC', 'MC', 'betis'], ['MCO', 'MC', 'rmadrid'], ['EI', 'EXT', 'betis'], ['DC', 'DC', 'rmadrid']] as const).filter(([p]) => !process.argv[5] || process.argv[5].split(',').includes(p))) {
+        await js(`localStorage.clear(); return 1`); await send('Page.reload'); await wait(900); await click('create'); await click('position', pos); await click('start');
+        await js(`const g=ballszn.game; g.start({name:'Leo Prueba',nationId:'es',archetype:'${arch}',position:'${pos}',jersey:9,seed:21,clubId:'${club}',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}}); const p=g.state.player; for(const k in p.attributes) p.attributes[k]=82; p.squadStatus='estrella'; g.state.story.moments=[]; ballszn.render(); return 1`);
+        await wait(250); await shot(`${size}-${pos}-1semana`);
+        const names = await js(`return [...document.querySelectorAll('.deeds.entrena .deed span')].map(x=>x.textContent).join(' | ')+' // '+document.querySelector('.plot .mission')?.textContent+' // '+document.querySelector('.goalcard, .goal')?.textContent`);
+        console.log(size, pos, names);
+        await click('info', 'tu'); await wait(200); await shot(`${size}-${pos}-2atributos`); await click('info', 'metas'); await wait(150); await shot(`${size}-${pos}-3metas`);
+        for (const type of ['fisico', 'tecnica', 'tactica', 'balon-parado']) {
+          await js(`const g=ballszn.game; g.state.season.actionsLeft=2; g.state.player.energy=95; g.state.season.cursor+=0; ballszn.render(); return 1`);
+          await click('act', type); await wait(500); await js(`for(let i=0;i<100;i++) ballszn.live().step(); return 1`); await wait(200); await shot(`${size}-${pos}-4${type}`);
+          await js(`for(let i=0;i<30000&&ballszn.drill().stage!=='fin';i++) ballszn.live().step(); return 1`); await wait(150);
+          if (await js(`return ballszn.drill().stage`) !== 'fin') errors.push(`${pos} ${type}: no termina`);
+          await click('drill-end'); if (await js(`return ballszn.game.state.season.actionsLeft`) !== 1) errors.push(`${pos} ${type}: no gasta hueco`);
+        }
+        await click('plan', 'juega'); await click('practice'); await wait(500); await shot(`${size}-${pos}-5practica`);
+        if (pos === 'POR') for (const mode of ['penales', 'salidas', 'aereos', 'saque']) { await click('p-set', `mode=${mode}`); await click('p-go'); await wait(400); await js(`for(let i=0;i<90;i++) ballszn.live().step(); return 1`); await wait(150); await shot(`${size}-${pos}-5${mode}`); await js(`for(let i=0;i<3000;i++) ballszn.live().step(); return 1`); if (mode !== 'saque' && !await js(`return ballszn.live().practice.tries`)) errors.push(`${mode}: no cuenta intentos`); await click('p-panel'); }
+        await click('p-exit');
+        await js(`for(let i=0;i<8;i++) document.querySelector('[data-cmd=moment]')?.click(); return 1`);
+        await js(`const L=ballszn.start(); if(!L) throw new Error('sin partido'); return 1`); await wait(300); await kick(); await wait(500);
+        await js(`for(let i=0;i<4000&&ballszn.game.match.phase!=='descanso';i++) ballszn.live().step(); return 1`); await wait(400); await shot(`${size}-${pos}-6partido`);
+        await js(`const g=ballszn.game; document.querySelector('#overlay')&&(document.querySelector('#overlay').innerHTML=''); g.fastForward(); return 1`); await wait(300); await js(`document.querySelector('[data-cmd=settle]')?.click(); return 1`);
+        if (await js(`return !!ballszn.live()`)) { await js(`for(let i=0;i<400;i++) ballszn.live()?.step?.(); return 1`); await wait(600); await shot(`${size}-${pos}-7final`); }
+        await js(`ballszn.live()?.unmount(); const g=ballszn.game; if(g.match) g.finishMatch(); ballszn.render(); return 1`); await wait(200); await shot(`${size}-${pos}-8informe`);
+      }
+    }
+    console.log(JSON.stringify({ errores: errors }));
+    throw null;
+  }
   if (process.argv[3] === 'semana') {
     // Recorre bienvenida, tutorial y las nueve actividades de la semana.
     const act = () => js(`ballszn.game.state.season.actionsLeft=2; ballszn.game.state.player.energy=95; ballszn.render(); return 1`);
@@ -665,6 +720,32 @@ try {
     console.log(JSON.stringify({ copa: await js(`return ballszn.game.state.lastReport.competitionId`), errores: errors }));
     throw null;
   }
+  if (process.argv[3] === 'historia') {
+    // De qué va el partido, lo que preparas y cómo se nota: semana, alineaciones, campo e informe, en PC y en el celular tumbado.
+    for (const size of ['pc', 'cel'] as const) {
+      if (size === 'cel') await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 2, mobile: true });
+      await js(`const g=ballszn.game; ballszn.live()?.unmount(); g.match=null; g.start({name:'Leo Prueba',nationId:'es',archetype:'EXT',position:'ED',jersey:9,seed:5,clubId:'betis',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}});
+        const s=g.state; s.story.moments=[]; s.pendingDecision=null; s.player.energy=95; for (const k in s.player.attributes) s.player.attributes[k]=86; s.player.squadStatus='titular'; g.keep(); ballszn.render(); return 1`);
+      if (size === 'pc') await click('resume'); else await js(`ballszn.render(); return 1`);
+      await js(`ballszn.game.state.story.moments=[]; ballszn.render(); return 1`); await wait(400); await shot(`${size}-1-semana`);
+      const over = await js(`const p=[...document.querySelectorAll('.switch button')].flatMap(b=>{const e=b.querySelector('em'); if(!e) return []; const r=document.createRange(); r.selectNodeContents(b.firstChild); const t=r.getBoundingClientRect(), c=e.getBoundingClientRect(); return c.left<t.right-0.5||c.right>b.getBoundingClientRect().right?[b.textContent]:[]}); return p`);
+      if (over.length) errors.push(`${size}: el aviso tapa ${over}`);
+      for (const [plan, act] of [['entrena', 'fisico'], ['gente', 'vestuario']] as const) {
+        await click('plan', plan); await js(`document.querySelector('.plans').scrollIntoView({block:'center'}); return 1`); await wait(300); await shot(`${size}-2-${plan}`);
+        await js(`const g=ballszn.game; ${act === 'fisico' ? `g.weekAction({type:'entrenar',focus:'fisico'})` : `g.weekAction({type:'vestuario'})`}; ballszn.render(); return 1`);
+      }
+      await js(`document.querySelector('.plans').scrollIntoView({block:'center'}); return 1`); await wait(300); await shot(`${size}-3-preparado`);
+      if (await js(`return ballszn.game.state.plot.prep.join()`) !== 'fisico,vestuario') errors.push(`${size}: la preparación no quedó apuntada`);
+      await js(`scrollTo(0,0); return 1`); await click('play'); await wait(500); await shot(`${size}-4-alineaciones`); await kick(); await wait(900);
+      await js(`const m=ballszn.game.match; m.plot.twist={id:'portero-tocado',minute:60,who:'Unai Simón'}; for(let i=0;i<60&&!document.querySelector('#banner.on');i++) await new Promise(r=>setTimeout(r,50)); return 1`); await wait(350); await shot(`${size}-5-giro`); await wait(2500);
+      await js(`const m=ballszn.game.match; Object.assign(m.flow,{chain:['regate','pared'],left:7,total:m.flow.total+2,last:'pared'}); return 1`); await wait(350); await shot(`${size}-6-pared`);
+      await js(`ballszn.live().finishNow(); return 1`); await wait(300);
+      await click('settle'); await js(`ballszn.game.state.pendingDecision=null; ballszn.render(); return 1`); await wait(500); await shot(`${size}-7-informe`);
+      if (!await js(`return !!ballszn.game.state.lastReport.plot`)) errors.push(`${size}: el informe no cuenta la historia`);
+    }
+    console.log(JSON.stringify({ errores: errors }));
+    throw null;
+  }
   if (process.argv[3] === 'portada') {
     // La película de la portada, en sus momentos clave, y en un teléfono.
     // Se adelanta el reloj de la animación a cada momento, porque una captura tarda más que la escena.
@@ -1018,7 +1099,7 @@ try {
     console.log(JSON.stringify({ errores: errors }));
     throw null;
   }
-  await click('create'); await click('hair'); await click('position', 'MC');
+  await click('create'); await click('hair'); await click('position', process.env.PUESTO ?? 'MC');
   await js(`const n=document.getElementById('f-name'); n.value='Leo Prueba'; n.dispatchEvent(new Event('input',{bubbles:true}));`);
   await shot('02-crear'); await click('start'); await click('moment'); await shot('03-semana');
   await js(`ballszn.game.state.story.moments=[]; ballszn.render(); return 1`); await click('play'); await kick(); await wait(1500);

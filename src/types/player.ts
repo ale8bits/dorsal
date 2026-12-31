@@ -1,3 +1,4 @@
+import type { Deeds } from './role.ts';
 import type { Celebration } from './match.ts';
 import type { ClubId, Euros, GameDate, Percent, PlayerId } from './common.ts';
 import type { Injury, InjuryRecord } from './injury.ts';
@@ -36,6 +37,8 @@ export interface StatLine {
   cleanSheets: number;
   yellowCards: number;
   redCards: number;
+  /** Paradas, robos, pases que hacen daño y regates; falta en partidas anteriores. */
+  deeds?: Deeds;
   /** Media de notas 0–10; null si no ha jugado. */
   averageRating: number | null;
 }

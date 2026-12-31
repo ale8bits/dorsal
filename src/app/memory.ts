@@ -7,7 +7,7 @@ import { clubView } from './views.ts';
 
 const PARTNER = ['te busca cuando puede', 'os encontráis sin miraros', 'jugáis de memoria'];
 const KID = { cantera: 'en la cantera del {club}', contigo: 'juega contigo en el {club}', rival: 'se fue con tu rival, al {club}', lejos: 'juega en el {club}', retirado: 'ya colgó las botas' } as const;
-const WHAT = { goles: 'goles', participar: 'goles o asistencias', victorias: 'victorias' } as const;
+const WHAT = { goles: 'goles', participar: 'goles o asistencias', victorias: 'victorias', ceros: 'portería a cero' } as const;
 export function memoryView(st: CareerState) {
   const m = memoryOf(st);
   const p = m.pledge;

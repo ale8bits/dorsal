@@ -1,6 +1,7 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { CareerState, DramaEffects, Talk, TalkKind, Temper } from '../../types/index.ts';
 import { applyEffects } from './drama.ts';
+import { guards, roleOf } from './roles.ts';
 import { leanByTone } from './persona.ts';
 import { befriend, memoryOf, pledge } from './memory.ts';
 import { clubOf, draw, pick } from './world.ts';
@@ -32,6 +33,10 @@ function fits(st: CareerState, t: Talk): boolean {
     case 'derrota': return diff < 0;
     case 'gol': return r.goals > 0;
     case 'poco': return r.minutes < 45;
+    case 'portero': return roleOf(st) === 'POR';
+    case 'encajado': return roleOf(st) === 'POR' && r.minutes > 0 && r.score[1 - mine]! > 0;
+    case 'defensa': return guards(roleOf(st)) && roleOf(st) !== 'POR';
+    case 'cero': return guards(roleOf(st)) && r.minutes > 0 && r.score[1 - mine] === 0;
   }
 }
 

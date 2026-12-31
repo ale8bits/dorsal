@@ -1,4 +1,4 @@
-import { changePractice, openPractice, placePractice, practiceEnd, practicePanel, practiceView, practiceVisuals, stepPractice, withOption, type Practice } from '../app/practice.ts';
+import { changePractice, gloved, openPractice, placePractice, practiceEnd, practicePanel, practiceView, practiceVisuals, stepPractice, withOption, type Practice } from '../app/practice.ts';
 import { PRACTICE } from '../config/practice.ts';
 import type { Controls } from '../platform/browser.ts';
 import type { Sound } from '../platform/sound.ts';
@@ -32,7 +32,7 @@ export class LivePractice extends Stage {
     this.open_ = on;
     if (!on) this.started = true;
     this.controls.clear();
-    document.getElementById('overlay')!.innerHTML = on ? practiceModal(practicePanel(this.practice.setup), this.started) : '';
+    document.getElementById('overlay')!.innerHTML = on ? practiceModal(practicePanel(this.practice.setup, this.st.player.position === 'POR'), this.started) : '';
     if (on) document.querySelector<HTMLButtonElement>('#overlay .go')?.focus({ preventScroll: true });
     this.refresh();
   }
@@ -52,7 +52,8 @@ export class LivePractice extends Stage {
     const { match: m, setup } = this.practice;
     const me = m.players.find((p) => p.id === 'user')!.pos;
     const goal = m.pitch.length / 2;
-    if (setup.mode === 'porteria') return { x: -goal + 13, y: 0, view: 40 };
+    if (setup.mode === 'porteria' || setup.mode === 'penales') return { x: -goal + 13, y: 0, view: 40 };
+    if (gloved(setup.mode)) return { x: -goal + 21, y: 0, view: 62 };
     if (setup.mode === 'penaltis') return { x: goal - 9, y: 0, view: 32 };
     if (setup.mode === 'faltas') return { x: goal - 13, y: me.y * 0.4, view: 42 };
     if (m.cornerAim) return { x: goal - 16, y: (me.y + m.cornerAim.y) / 2, view: 74 };
@@ -77,13 +78,13 @@ export class LivePractice extends Stage {
     const stage = p.stage;
     const owner = m.players.find((x) => x.id === before);
     const me = m.players.find((x) => x.id === 'user')!;
-    const aerial = !owner && p.setup.mode !== 'porteria';
+    const aerial = !owner && !gloved(p.setup.mode);
     // La carga va con el reloj del juego: en cámara lenta también da tiempo.
     const input = this.controls.read(TICK, before === 'user', owner?.side === 'visitante', aerial && m.pass?.toId === 'user' && m.ball.z < 0.4, aerial);
     this.scene.pointing = input.move;
     stepPractice(p, input);
     if (before && !m.ballOwnerId) { const power = Math.min(1, Math.hypot(m.ball.vx, m.ball.vy) / 30); if (m.shot) this.sound.shot(power); else this.sound.pass(power); this.scene.impact(m, power * 0.6); }
-    padLabels(m.cornerAim ? 'corner' : before === 'user' ? 'mio' : aerial ? 'aire' : owner?.side === 'visitante' ? 'rival' : 'nadie');
+    padLabels(m.cornerAim ? 'corner' : before === 'user' ? 'mio' : aerial ? 'aire' : gloved(p.setup.mode) ? 'guante' : owner?.side === 'visitante' ? 'rival' : 'nadie');
     if (p.tries > tries) {
       const end = practiceEnd(p)!;
       this.flash(end.text, !end.ok);

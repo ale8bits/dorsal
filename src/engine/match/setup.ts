@@ -4,6 +4,7 @@ import { FORMATIONS, STREET_FORMATION, type Slot } from './formations.ts';
 import { dirOf } from './geometry.ts';
 import { refereeOf } from './referee.ts';
 import { newTrack } from './track.ts';
+import { newFlow } from './flow.ts';
 
 const M = BALANCE_CONFIG.match;
 
@@ -46,7 +47,7 @@ export function createMatch(setup: MatchSetup): MatchState {
     players: [...lineup(home, 'local', street), ...lineup(away, 'visitante', street)],
     teams: { local: team(home, 'local'), visitante: team(away, 'visitante') },
     events: [], ...(setup.spicy ? { spicy: true } : {}), ...(setup.partner ? { partner: setup.partner } : {}), ...(setup.coach ? { coach: setup.coach } : {}),
-    ...(setup.official ? { ...(street ? {} : { referee: refereeOf(setup.seed) }), ...(userId ? { track: newTrack() } : {}) } : {}),
+    ...(setup.official ? { ...(street ? {} : { referee: refereeOf(setup.seed) }), ...(userId ? { track: newTrack(), flow: newFlow() } : {}) } : {}),
   };
   if (userId !== null && s.players.some((p) => p.id === userId)) s.controlledPlayerId = userId;
   placeForKickoff(s);

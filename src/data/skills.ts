@@ -11,5 +11,10 @@ export const SKILLS: Record<SkillId, { name: string; text: string; how: string }
   robo: { name: 'Guante', text: 'Ganas más entradas y haces menos faltas', how: 'Espacio' },
   lanzador: { name: 'Lanzador', text: 'Tiras las faltas y los penaltis, y los clavas', how: 'Balón parado' },
   pulmon: { name: 'Tres pulmones', text: 'Gastas un tercio menos de energía', how: 'Automático' },
-  muralla: { name: 'Muralla', text: 'De portero, llegas a más balones', how: 'Lanzarse' },
+  muralla: { name: 'Muralla', text: 'Paras más de lo que te tiran', how: 'Automático' },
+  reflejos: { name: 'Reflejos', text: 'Reaccionas antes y te estiras más lejos', how: 'Lanzarse' },
+  achique: { name: 'Achique', text: 'Fuera de tu línea, en el mano a mano, tapas mucho más', how: 'Sal a por quien ataca' },
+  parapenaltis: { name: 'Parapenaltis', text: 'En los penaltis llegas donde otros no', how: 'Lanzarse' },
+  saque: { name: 'Saque teledirigido', text: 'Con la mano o con el pie, el balón va donde miras', how: 'Espacio o I' },
+  anticipo: { name: 'Anticipo', text: 'Cortas pases que a otros les pasan por delante', how: 'Automático' },
 };

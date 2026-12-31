@@ -1,7 +1,7 @@
 import type { Talk, TalkKind, TalkTone, Temper } from '../types/index.ts';
 
 type Row = [text: string, options: [TalkTone, string][], extra?: Partial<Talk>];
-const rows = (kind: TalkKind, list: Row[]): Talk[] => list.map(([text, options, extra], i) => ({ id: `${kind}-${i}`, kind, text, options: options.map(([tone, label]) => ({ tone, label })), ...extra }));
+const rows = (kind: TalkKind, list: Row[], tag = ''): Talk[] => list.map(([text, options, extra], i) => ({ id: `${kind}-${tag}${i}`, kind, text, options: options.map(([tone, label]) => ({ tone, label })), ...extra }));
 
 const plan = (id: string, who: string, text: string, options: Talk['options']): Talk => ({ id, kind: 'familia', who, text, options });
 
@@ -38,6 +38,18 @@ export const TALKS: Talk[] = [
     ['Triunfo importante. ¿Son candidatos al título?', [['ambicioso', 'Claro que sí. Salimos a por él.'], ['humilde', 'Queda muchísimo, vamos poco a poco.'], ['broma', 'Candidatos a llegar tarde al autobús, seguro.'], ['tactico', 'Defendiendo así, cualquiera puede serlo.']], { when: 'victoria' }],
     ['Apenas ha jugado. ¿Está molesto?', [['humilde', 'Respeto al que juega y espero mi turno.'], ['ambicioso', 'Molesto no: con hambre.'], ['excusa', 'Pregúntele al entrenador.'], ['broma', 'El banquillo es comodísimo, pero ya me lo sé.']], { when: 'poco' }],
   ]),
+  ...rows('hablar-dt', [
+    ['Desde el banquillo no se te oye. Un portero habla, ¿qué pasa?', [['humilde', 'Tiene razón. Mañana me oyen hasta en la grada.'], ['tactico', 'Si adelantamos la línea dos pasos, los ordeno mejor.'], ['ambicioso', 'Cuando paro, hablo menos.'], ['broma', 'Me guardo la voz para los penaltis.']], { when: 'portero' }],
+    ['Cero goles en contra. ¿De quién es el mérito?', [['humilde', 'De los que corrieron delante de mí.'], ['ambicioso', 'De la mejor defensa de la liga, y estoy en ella.'], ['tactico', 'Cerramos por dentro y los mandamos fuera.'], ['broma', 'Del poste, que hoy vino a trabajar.']], { when: 'cero' }],
+    ['El delantero del domingo es rápido. ¿Cómo lo paramos?', [['tactico', 'Dándole la banda y quitándole el centro.'], ['ambicioso', 'Déjemelo a mí.'], ['humilde', 'Entre dos, y ayudándonos.'], ['excusa', 'Si me ayudan los de arriba…']], { when: 'defensa' }],
+  ], 'p'),
+  ...rows('vestuario', [
+    ['¿Cuándo salgo yo y cuándo sales tú? El domingo casi chocamos.', [['tactico', 'Si grito «mía», te apartas. Si no, es tuya.'], ['humilde', 'Culpa mía, dudé. Esta semana lo ensayamos.'], ['broma', 'Quien llegue segundo paga la cena.'], ['ambicioso', 'En el área mando yo.']], { when: 'portero' }],
+  ], 'p'),
+  ...rows('prensa', [
+    ['Ese gol le entró cerca. ¿Fue error suyo?', [['humilde', 'Sí, puedo hacer más. Ya lo he visto diez veces.'], ['tactico', 'Tapaba el otro palo; tiró bien.'], ['excusa', 'Me desvió la vista el sol.'], ['ambicioso', 'Mañana pararé tres iguales.']], { when: 'encajado' }],
+    ['Portería a cero. ¿Su secreto?', [['humilde', 'Los diez de delante.'], ['ambicioso', 'Trabajo y un poco de talento.'], ['broma', 'Los guantes de mi abuelo.'], ['tactico', 'Estudiar dónde tira cada uno.']], { when: 'cero' }],
+  ], 'p'),
   plan('f-madre', 'Tu madre', 'Hace semanas que no vienes a comer. ¿Este domingo?', [
     { tone: 'humilde', label: 'Voy, y cocino yo', effects: { innerCircle: 9, morale: 6, energy: -3 }, reply: 'Se quema el arroz y os reís toda la tarde.' },
     { tone: 'ambicioso', label: 'Mejor venid vosotros a mi casa', effects: { innerCircle: 6, morale: 4 }, reply: 'Traen comida para un mes.' },

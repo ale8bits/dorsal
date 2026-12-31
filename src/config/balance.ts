@@ -305,9 +305,10 @@ export const BALANCE_CONFIG = {
 
   /** Encargos, rival de tu generación, prensa y escenas. */
   story: {
-    level: { gol: 2, asistencia: 2, participar: 1, doblete: 3, victoria: 1, nota: 2, cero: 2, derbi: 3, duelo: 3 },
+    level: { gol: 2, asistencia: 2, participar: 1, doblete: 3, victoria: 1, nota: 2, cero: 2, derbi: 3, duelo: 3, candado: 1, paradas: 2, robos: 2, crear: 2, desborde: 2 },
     ratingTarget: 7.2,
     reward: { wage: 0.3, coach: 1.2, fans: 1.5, morale: 2 },
+    /** Paradas o robos en un partido para que sea titular. */ headline: { saves: 5, steals: 6 },
     streak: 3, streakTraining: 1.5, pressLimit: 12, momentLimit: 6,
     /** Noticias de otros: cuántas por fecha y guardadas, goles de una paliza, diferencia de nivel de una sorpresa, racha que se cuenta y la que cuesta el puesto. */
     world: { perRound: 2, limit: 8, rout: 4, upset: 7, run: 5, sack: 5, sackChance: 0.5, moves: 4 },
@@ -344,7 +345,7 @@ export const BALANCE_CONFIG = {
   legacy: { calendar: 0.42, perMatch: 0.22, perGoal: 0.6, perAssist: 0.45, perCleanSheet: 0.5, perTitle: 11, steps: [30, 65, 110, 175] },
   heir: { bornAt: 22, potential: 7, start: 4, fame: 18, inheritance: 0.02, maxMoney: 250_000 },
   /** Lo que vuelve: ecos de decisiones, promesas, amigo, mentor y clubes que dejaste. */
-  memory: { echoAfter: [6, 22], diaryLimit: 40, pledge: { need: 2, matches: 5 }, friend: { start: 40, talk: 14, follows: 50, passBonus: 0.14 }, exit: { loved: 62, hated: 38 }, mentor: { trust: 78, moveChance: 0.35, gap: 9, wage: 1.12, welcome: 74 } },
+  memory: { echoAfter: [6, 22], diaryLimit: 40, pledge: { need: 2, matches: 5, sheets: 1 }, friend: { start: 40, talk: 14, follows: 50, passBonus: 0.14 }, exit: { loved: 62, hated: 38 }, mentor: { trust: 78, moveChance: 0.35, gap: 9, wage: 1.12, welcome: 74 } },
   /** Redes: los seguidores persiguen a la fama, `start · e^(fama · growth)`. */
   social: { start: 120, growth: 0.135, pull: 0.03, cool: 5, feed: 9, heatLimit: 60, dropChance: 0.3, sponsorPerDecade: 0.05, ad: { base: 25, perFollower: 0.01 } },
   /** Selección: `standing` 0–100 es lo que te has ganado con ella. */
@@ -358,8 +359,9 @@ export const BALANCE_CONFIG = {
     rules: {
       ruleta: { key: 'dribbling', min: 58 }, elastica: { key: 'dribbling', min: 74 }, rosca: { key: 'finishing', min: 60 }, vaselina: { key: 'finishing', min: 70 }, misil: { key: 'finishing', min: 66 },
       cabezazo: { key: 'strength', min: 58 }, rabona: { key: 'passing', min: 60 }, 'pase-magico': { key: 'vision', min: 64 }, robo: { key: 'tackling', min: 55 }, lanzador: { key: 'setPieces', min: 55 }, pulmon: { key: 'stamina', min: 62 }, muralla: { key: 'goalkeeping', min: 58 },
+      reflejos: { key: 'goalkeeping', min: 66 }, achique: { key: 'positioning', min: 58 }, parapenaltis: { key: 'goalkeeping', min: 74 }, saque: { key: 'passing', min: 48 }, anticipo: { key: 'positioning', min: 60 },
     } satisfies Record<SkillId, SkillRule>,
-    fx: { ruleta: 0.14, ruletaImmune: 0.45, elasticaFloor: 0.3, rosca: 0.6, roscaKeeper: 0.09, roscaCurl: 0.4, misil: 1.13, vaselina: 0.2, cabezazo: 18, pass: 0.45, robo: 0.12, roboFoul: 0.6, lanzador: 0.5, pulmon: 0.67, muralla: 0.07, sim: 0.06 },
+    fx: { ruleta: 0.14, ruletaImmune: 0.45, elasticaFloor: 0.3, rosca: 0.6, roscaKeeper: 0.09, roscaCurl: 0.4, misil: 1.13, vaselina: 0.2, cabezazo: 18, pass: 0.45, robo: 0.12, roboFoul: 0.6, lanzador: 0.5, pulmon: 0.67, muralla: 0.07, /** Reacciona en esta parte del tiempo y llega algo más lejos. */ reflejos: [0.65, 1.06], achique: 0.13, parapenaltis: 0.16, anticipo: 0.55, sim: 0.06 },
   },
   /** Vida fuera del campo. El personal cobra `share` del sueldo, con un mínimo. */
   life: {
@@ -376,11 +378,10 @@ export const BALANCE_CONFIG = {
     },
   },
   /** Entrenamientos jugables: lo que rinden según tus aciertos (1 = entrenamiento normal). */
-  drills: { smallPitch: { length: 96, width: 38 }, attempts: { faltas: 5, regates: 5, pases: 8, circuito: 8, paradas: 6, tutorial: 7 }, base: 0.5, perfect: 1.35, resultSeconds: 0.9 },
+  drills: { smallPitch: { length: 96, width: 38 }, attempts: { faltas: 5, regates: 5, pases: 8, circuito: 8, paradas: 6, tutorial: 7, penales: 5, salidas: 5, aereos: 6, saque: 7, robos: 6, despejes: 6, anticipar: 6, hueco: 6, centros: 5, definicion: 6, remates: 6, 'tutorial-portero': 4 }, base: 0.5, perfect: 1.35, resultSeconds: 0.9 },
   /** Conversaciones de la semana. `fit`: cómo cae cada tono según el carácter (-1 mal, 0 regular, 1 bien). */
   talks: {
-    rounds: { 'hablar-dt': 2, vestuario: 2, prensa: 3, familia: 1, plaza: 2 },
-    gain: { 'hablar-dt': [-3, 1, 4], vestuario: [-3, 2, 5] },
+    rounds: { 'hablar-dt': 2, vestuario: 2, prensa: 3, familia: 1, plaza: 2 }, gain: { 'hablar-dt': [-3, 1, 4], vestuario: [-3, 2, 5] },
     fit: {
       exigente: { humilde: 1, ambicioso: 0, tactico: 0, broma: -1, excusa: -1 },
       cercano: { humilde: 1, ambicioso: 0, tactico: -1, broma: 1, excusa: 0 },
@@ -394,6 +395,5 @@ export const BALANCE_CONFIG = {
     },
     reporters: ['Diario del Balón', 'Radio Grada', 'Canal Área', 'La Libreta', 'Onda Fútbol'],
   },
-
   save: { key: 'ballszn_fc_career', legacyKey: 'ballszn_fc_career_v5', version: 6, logLimit: 60 },
 } as const;

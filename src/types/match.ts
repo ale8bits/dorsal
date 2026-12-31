@@ -1,6 +1,7 @@
 import type { CaptainState } from './captain.ts';
 import type { ClubId, CompetitionId, Formation, Mentality, Percent, PlayerId } from './common.ts';
 import type { Attributes, Position } from './player.ts';
+import type { Flow, PlotLive } from './plot.ts';
 import type { SkillId } from './skills.ts';
 
 /**
@@ -226,6 +227,10 @@ export interface MatchState {
   rueId?: PlayerId | null;
   /** Tu partido apuntado, en la carrera. */
   track?: UserTrack;
+  /** Tus jugadas encadenadas. */
+  flow?: Flow;
+  /** De qué va el partido. */
+  plot?: PlotLive;
   /** Llevas el brazalete. */
   captain?: CaptainState;
   /** Lo que dijiste al descanso y los goles y asistencias que llevabas. */

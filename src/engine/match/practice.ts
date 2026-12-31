@@ -1,10 +1,12 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import { PRACTICE as P } from '../../config/practice.ts';
-import type { BallState, MatchInput, MatchPlayer, MatchState, PitchSpec, PracticeEnd, PracticeSetup, TeamSheet, Vec2 } from '../../types/index.ts';
+import type { GuardMode, MatchInput, MatchPlayer, MatchState, PracticeEnd, PracticeMode, PracticeSetup, TeamSheet, Vec2 } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
-import { stepBall } from './ball.ts';
+import { aimBall } from './ball.ts';
+export { aimBall } from './ball.ts';
 import { dist, isKeeper, rnd } from './geometry.ts';
 import { shoot } from './kicks.ts';
+import { ROLE_SCENES, roleDrill, type Scene } from './roledrills.ts';
 import { arrangeSetPiece, resumeSetPiece } from './setpieces.ts';
 import { createMatch } from './setup.ts';
 import { stepMatch } from './step.ts';
@@ -27,7 +29,12 @@ export interface Practice {
   streak: number;
   best: number;
   last: PracticeEnd | null;
+  /** Con guantes, los mismos ejercicios de la semana. */
+  scene: Scene | null;
 }
+/** ¿Se hace con los guantes puestos? */
+export const gloved = (mode: PracticeMode): boolean => mode === 'porteria' || guarding(mode);
+const guarding = (mode: PracticeMode): mode is GuardMode => mode === 'salidas' || mode === 'aereos' || mode === 'penales' || mode === 'saque';
 
 export const PRACTICE_START: PracticeSetup = { mode: 'libre', keeper: 'normal', rivals: 0, mates: 0, side: 'alterna', height: 'varia', spot: 4 };
 
@@ -36,7 +43,7 @@ export function createPractice(setup: PracticeSetup, own: TeamSheet, others: Tea
   const match = createMatch({ id: 'practica', competitionId: 'ejercicio', seed, home: { ...own, bench: [] }, away, userId: 'user', offside: false });
   match.halfSeconds = 1e9;
   const me = match.players.find((p) => p.id === 'user')!;
-  const p: Practice = { setup, match, cast: match.players, position: me.position, stage: 'listo', timer: 0, loose: 0, serverId: null, tries: 0, good: 0, streak: 0, best: 0, last: null };
+  const p: Practice = { setup, match, cast: match.players, position: me.position, stage: 'listo', timer: 0, loose: 0, serverId: null, tries: 0, good: 0, streak: 0, best: 0, last: null, scene: null };
   placePractice(p);
   return p;
 }
@@ -60,7 +67,7 @@ export function placePractice(p: Practice): void {
   const { match: m, cast, setup } = p;
   const L = m.pitch.length / 2;
   const me = cast.find((x) => x.id === 'user')!;
-  const guard = setup.mode === 'porteria';
+  const guard = gloved(setup.mode);
   me.position = guard ? 'POR' : p.position === 'POR' ? 'MC' : p.position;
   const mates = cast.filter((x) => x.side === 'local' && x !== me && !isKeeper(x)).sort((a, b) => b.slot.x - a.slot.x);
   const foes = cast.filter((x) => x.side === 'visitante' && !isKeeper(x)).sort((a, b) => a.slot.x - b.slot.x || Math.abs(a.slot.y) - Math.abs(b.slot.y));
@@ -68,7 +75,7 @@ export function placePractice(p: Practice): void {
   const spread = (k: number) => (rnd(m) * 2 - 1) * k;
   Object.assign(m, { phase: 'en-juego', phaseTimer: 0, setPiece: null, shot: null, pass: null, lastPasser: null, forcedKick: null, callForBall: 0, ownerImmune: 1, still: [], controlledPlayerId: 'user', clock: 0, events: [], wall: [], staged: false, restart: false, goalKick: null, cornerAim: null, penalty: null, takerId: null, barredId: null, handOff: null, advantage: null, rueId: null, owed: [], passTarget: null, ballOwnerId: null });
   m.ball = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, curl: 0 };
-  Object.assign(p, { stage: 'listo', timer: 0, loose: 0, serverId: null, last: null });
+  Object.assign(p, { stage: 'listo', timer: 0, loose: 0, serverId: null, last: null, scene: null });
   const own = (x: MatchPlayer) => { m.ballOwnerId = m.lastTouchId = x.id; Object.assign(m.ball, { x: x.pos.x + Math.cos(x.facing) * 0.5, y: x.pos.y + Math.sin(x.facing) * 0.5 }); };
   const side = setup.side === 'izq' ? -1 : setup.side === 'der' ? 1 : p.tries % 2 ? 1 : -1;
   const gate = setup.keeper === 'no' ? [] : [put(keeper, L - 1, 0, Math.PI)];
@@ -95,6 +102,13 @@ export function placePractice(p: Practice): void {
     m.ownerImmune = 1e9;
     return;
   }
+  if (guarding(setup.mode)) {
+    // Quien te lo pone difícil es el mismo nivel que en los demás ejercicios.
+    const n = P.guard[setup.keeper];
+    p.scene = { type: setup.mode, match: m, results: Array<boolean>(n).fill(true), timer: 0, loose: 0, target: null, targetId: null, cue: 0 };
+    ROLE_SCENES[setup.mode].place(p.scene, { m, me, mates, rivals: foes, keeper, n, L, spread, put, own });
+    return;
+  }
   if (guard) {
     put(me, -L + 1.2, 0);
     const [near, far] = P.shooter.from;
@@ -116,19 +130,6 @@ export function placePractice(p: Practice): void {
   resumeSetPiece(m);
   m.ownerImmune = 1e9;
   for (const x of m.players) if (m.wall?.includes(x.id)) x.actionLock = 1e9;
-}
-
-/** Velocidad con la que un balón llega a `to` a la altura `z` en `time` segundos: se prueba y se corrige. */
-export function aimBall(pitch: PitchSpec, from: Vec2, to: Vec2, z: number, time: number): Pick<BallState, 'vx' | 'vy' | 'vz'> {
-  const v = { vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: z > 0 ? z / time + M.gravity * time / 2 : 0 };
-  for (let turn = 0; turn < 8; turn++) {
-    let b: BallState = { x: from.x, y: from.y, z: 0, ...v, curl: 0 };
-    for (let t = 0; t < time; t += M.fixedDt) b = stepBall(b, pitch, M.fixedDt).ball;
-    v.vx += (to.x - b.x) / time;
-    v.vy += (to.y - b.y) / time;
-    if (z > 0) v.vz = Math.max(2, v.vz + (z - b.z) / time);
-  }
-  return v;
 }
 
 function cross(p: Practice): void {
@@ -155,6 +156,11 @@ function cross(p: Practice): void {
 /** null mientras sigue vivo. */
 function judge(p: Practice): PracticeEnd | null {
   const m = p.match;
+  if (p.scene) {
+    const owner = m.players.find((x) => x.id === m.ballOwnerId);
+    const ok = roleDrill(p.scene)!.judge(p.scene, { m, me: m.players.find((x) => x.id === 'user')!, owner, out: m.phase !== 'en-juego' && m.phase !== 'gol' });
+    return ok === null ? null : ok ? 'parada' : m.phase === 'gol' ? 'encajado' : 'perdido';
+  }
   const guard = p.setup.mode === 'porteria';
   if (m.phase === 'gol') {
     if (guard) return 'encajado';
@@ -182,23 +188,25 @@ export function stepPractice(p: Practice, input: MatchInput): void {
   }
   if (p.stage === 'listo') {
     const idle = Math.hypot(input.move.x, input.move.y) < 0.1 && !input.command;
-    if (setup.mode === 'centros') { if (p.timer >= P.cross.wait || input.command?.type === 'pedir-balon') { cross(p); p.stage = 'juego'; p.timer = 0; } }
+    if (p.scene) { if (idle && p.timer < (roleDrill(p.scene)!.wait ?? 1e9)) return; p.stage = 'juego'; p.timer = 0; }
+    else if (setup.mode === 'centros') { if (p.timer >= P.cross.wait || input.command?.type === 'pedir-balon') { cross(p); p.stage = 'juego'; p.timer = 0; } }
     else if (setup.mode === 'porteria') {
       const shooter = m.players[1]!;
       if (p.timer >= P.shooter.wait) { p.stage = 'juego'; p.timer = 0; m.ownerImmune = 0; shoot(m, shooter, P.shooter.power[setup.keeper], (rnd(m) < 0.5 ? -1 : 1) * rnd(m) * (m.pitch.goalWidth / 2 - 0.5)); }
     } else if (setup.mode === 'libre' || setup.mode === 'mano') { if (idle) return; p.stage = 'juego'; } else p.stage = 'juego';
   }
+  if (p.scene) { Object.assign(p.scene, { timer: p.timer, loose: p.loose }); roleDrill(p.scene)!.step?.(p.scene); }
   // Aquí el penalti no tiene prisa: el reloj de quien apunta no corre.
   if (m.penalty?.stage === 'apunta') m.penalty.timer = Math.min(m.penalty.timer, 1);
   stepMatch(m, input);
   // Media cancha: nadie que tú lleves cruza el medio campo.
   const me = m.players.find((x) => x.id === 'user')!;
-  if (setup.mode === 'porteria') me.pos.x = Math.min(me.pos.x, -0.6); else me.pos.x = Math.max(me.pos.x, 0.6);
+  if (gloved(setup.mode)) me.pos.x = Math.min(me.pos.x, -0.6); else me.pos.x = Math.max(me.pos.x, 0.6);
   p.loose = m.ballOwnerId ? 0 : p.loose + M.tickDt;
   if (p.stage === 'listo') return;
   const end = judge(p);
   if (!end) return;
-  const good = end === 'gol' || end === 'gol-equipo' || (setup.mode === 'porteria' && end !== 'encajado');
+  const good = end === 'gol' || end === 'gol-equipo' || (p.scene ? end === 'parada' : setup.mode === 'porteria' && end !== 'encajado');
   p.last = end;
   p.tries++;
   if (good) { p.good++; p.streak++; p.best = Math.max(p.best, p.streak); } else p.streak = 0;

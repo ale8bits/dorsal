@@ -1,8 +1,11 @@
 import { HALFTIME_OPTIONS, HALFTIME_OUT, HALFTIME_TEAM, HALFTIME_YOU, type HalftimeForm, type HalftimeOption, type HalftimeScore } from '../data/halftime.ts';
+import { ROLE_OF } from '../config/roles.ts';
+import { HALFTIME_ROLE } from '../data/roles.ts';
+import { guards } from '../engine/career/roles.ts';
 import { lookOf } from '../engine/career/squads.ts';
 import { clubOf } from '../engine/career/world.ts';
 import { rival } from '../engine/match/geometry.ts';
-import type { CareerState, HalftimeId, MatchState, Side } from '../types/index.ts';
+import type { CareerState, HalftimeId, MatchState, Position, Side } from '../types/index.ts';
 import { matchVisuals } from './views.ts';
 
 export type LockerShot = 'entrada' | 'dt' | 'pizarra' | 'tu' | 'grito';
@@ -12,6 +15,9 @@ export interface LockerBeat { shot: LockerShot; who: 'dt' | 'tu' | 'equipo'; nam
 export const halftimeDue = (st: CareerState | null, m: MatchState): st is CareerState =>
   st !== null && st.phase === 'semana' && m.phase === 'descanso' && !m.humans && !m.said && m.pitch.boundary === 'lineas' && m.controlledPlayerId === m.userId && m.userId !== null;
 
+/** Quien defiende oye otras cosas y promete otras. */
+export const halftimeRole = (position: Position) => { const role = ROLE_OF[position]; return role === 'POR' ? HALFTIME_ROLE.POR : guards(role) ? HALFTIME_ROLE.DEF : null; };
+
 /** Lo que se oye en el vestuario según cómo va el partido y cómo vas tú. */
 export function halftimeView(st: CareerState, m: MatchState) {
   const me = m.players.find((p) => p.id === m.userId)!;
@@ -20,19 +26,20 @@ export function halftimeView(st: CareerState, m: MatchState) {
   const pick = <T>(list: readonly T[], salt: number): T => list[((m.seed >>> 4) + salt * 7) % list.length]!;
   const situation: HalftimeScore = lead > 2 ? 'golea' : lead > 0 ? 'gana' : lead < -1 ? 'hundido' : lead < 0 ? 'pierde' : mine ? 'empata' : 'empata0';
   const form: HalftimeForm = me.goals + me.assists > 0 ? 'gol' : me.rating >= 6.6 ? 'bien' : me.rating >= 5.8 ? 'normal' : 'mal';
+  const own = halftimeRole(me.position);
   const club = clubOf(st, m.teams[me.side].clubId);
   const other = clubOf(st, m.teams[rival(me.side)].clubId).identity.name;
   const fill = (t: string) => t.replaceAll('{score}', `${mine} a ${theirs}`).replaceAll('{rival}', other).replaceAll('{me}', st.player.name.split(' ')[0]!);
   const dt = { who: 'dt' as const, name: club.coachName };
   const mood = lead < 0 ? 'mal' as const : lead > 0 ? 'bien' as const : 'calma' as const;
-  const ids: HalftimeId[] = form === 'mal' ? ['aceptar', 'contestar', 'promesa'] : [lead < 0 ? 'atacar' : lead > 0 ? 'cerrar' : pick(['atacar', 'animar'] as const, 1), lead < 0 ? 'animar' : me.position === 'POR' ? 'animar' : 'balon', me.energy < 60 ? 'calma' : me.position === 'POR' || lead > 2 ? 'calma' : 'promesa'];
-  const options = [...new Set(ids)].map((id) => { const x = pick<HalftimeOption>(HALFTIME_OPTIONS[id], 2); return { ...x, say: fill(x.say), back: fill(x.back) }; });
+  const ids: HalftimeId[] = form === 'mal' ? ['aceptar', 'contestar', 'promesa'] : [lead < 0 ? 'atacar' : lead > 0 ? 'cerrar' : pick(['atacar', 'animar'] as const, 1), lead < 0 ? 'animar' : me.position === 'POR' ? 'animar' : 'balon', me.energy < 60 ? 'calma' : lead > 2 ? 'calma' : 'promesa'];
+  const options = [...new Set(ids)].map((id) => { const x = pick<HalftimeOption>(HALFTIME_OPTIONS[id], 2); const mine_ = id === 'promesa' && own ? { ...x, ...own.promise } : x; return { ...mine_, say: fill(mine_.say), back: fill(mine_.back) }; });
   const visuals = matchVisuals(st, m);
   const short = (side: Side) => clubOf(st, m.teams[side].clubId).identity.shortName;
   return {
     intro: [
       { shot: 'entrada', ...dt, text: fill(pick(HALFTIME_TEAM[situation], 0)), mood },
-      { shot: form === 'mal' ? 'dt' : 'pizarra', ...dt, text: fill(pick(HALFTIME_YOU[form], 3)), mood: form === 'mal' ? 'mal' : mood },
+      { shot: form === 'mal' ? 'dt' : 'pizarra', ...dt, text: fill(pick(own?.[form] ?? HALFTIME_YOU[form], 3)), mood: form === 'mal' ? 'mal' : mood },
     ] as LockerBeat[],
     options,
     after: (o: HalftimeOption): LockerBeat[] => [

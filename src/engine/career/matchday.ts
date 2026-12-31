@@ -6,7 +6,7 @@ import { defaultAims } from './aims.ts';
 import { turnChapter } from './chapters.ts';
 import { lean, livePersona } from './persona.ts';
 import { COACHING as H } from '../../config/coaching.ts';
-import type { CareerState, DareId, DramaEffects, Fixture, HookReason, MatchReport, MatchState, SheetPlayer, StatLine, Honour, SheetEvent } from '../../types/index.ts';
+import type { CareerState, DareId, Deeds, DramaEffects, Fixture, HookReason, MatchReport, MatchState, SheetPlayer, StatLine, Honour, SheetEvent } from '../../types/index.ts';
 import { addWeeks } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import type { Rng } from '../core/rng.ts';
@@ -14,6 +14,9 @@ import { createMatch } from '../match/setup.ts';
 import { healOneMatchday, injure, rollInjury } from './health.ts';
 import { liveWeek } from './life.ts';
 import { equipped } from './skills.ts';
+import { addDeeds, count, guards, roleOf, simulateDeeds } from './roles.ts';
+import { closePlot, currentPlot, openPlot, prepEdge } from './plot.ts';
+import { applyPlot } from '../match/plot.ts';
 import { openMarket } from './contracts.ts';
 import { advanceKnockout, currentSlot, fixturesOf, isKnockout, isNational, nextUserFixture, userTeamId } from './schedule.ts';
 import { closeClubGroups, openClubWorld } from './clubworld.ts';
@@ -45,6 +48,10 @@ export interface Performance {
   cleanSheet: boolean;
   /** Goles de tu rival de generación, si jugaba en vivo contra ti. */
   nemesisGoals?: number;
+  /** Jugadas distintas de pasar y tirar. */
+  plays?: number;
+  /** Paradas, robos, pases que hacen daño y regates. */
+  deeds?: Deeds;
   /** Ficha del partido, si se jugó en el campo. */
   sheet?: SheetEvent[];
   /** Lo que dejó el partido fuera del marcador. */
@@ -81,13 +88,16 @@ export function prepareMatch(st: CareerState, halfSeconds: number, offside = tru
   const sheet = (id: string) => teamSheet(st, clubOf(st, id), id === mine ? role : null, street);
   const roll = rng();
   const rest = rng() < restChance(st) ? H.rest.from + Math.floor(rng() * (H.rest.to - H.rest.from)) : null;
-  return createMatch({
+  const m = createMatch({
     official: true,
     id: `${st.season.year}-${st.season.cursor}`, competitionId: f.competitionId, seed: Math.floor(rng() * 2 ** 31),
     home: sheet(f.home), away: sheet(f.away), street, halfSeconds: street ? halfSeconds * BALANCE_CONFIG.match.streetTimeFactor : halfSeconds, userId: st.player.id,
     userTrust: st.player.relationships.dressingRoom, perks: equipped(st), friendId: memoryOf(st).friend?.id ?? null, ...partnerFor(st), offside: offside && !street, spicy: isDerby(f.home, f.away) || [f.home, f.away].includes(st.story?.nemesis?.clubId ?? '-'),
     ...(street ? {} : { coach: { trust: st.player.relationships.coach, restAt: rest }, surface: roll < 0.72 ? 'cesped' as const : roll < 0.93 ? 'cesped-mojado' as const : 'barro' as const }),
   });
+  const plot = currentPlot(st);
+  if (plot) applyPlot(m, plot, st.player.morale, roleOf(st));
+  return m;
 }
 
 export function performanceOf(m: MatchState, userId: string): Performance {
@@ -105,7 +115,7 @@ export function performanceOf(m: MatchState, userId: string): Performance {
     injured: m.events.some((e) => e.type === 'lesion' && e.playerId === userId), cleanSheet: conceded === 0,
     ...(m.events.some((e) => e.type === 'rina' && (e.playerId === userId || e.against === userId || e.others?.includes(userId))) ? { brawl: true as const } : {}),
     ...(off?.why ? { hook: off.why } : {}),
-    sheet: liveSheet(m), together: togetherIn(m, userId),
+    ...(m.flow ? { plays: m.flow.total, deeds: m.flow.deeds } : {}), sheet: liveSheet(m), together: togetherIn(m, userId),
     nemesisGoals: all.find((x) => x.id === NEMESIS_ID)?.goals ?? 0,
   };
 }
@@ -128,17 +138,10 @@ function simulatedHook(st: CareerState, rng: Rng, day: number): { minutes: numbe
   return hook ? { minutes: H.rest.from + Math.floor(rng() * (H.rest.to - H.rest.from)), hook } : { minutes: 90 };
 }
 
-function poisson(rng: Rng, mean: number): number {
-  const limit = Math.exp(-mean);
-  let k = 0;
-  for (let p = rng(); p > limit && k < 9; p *= rng()) k++;
-  return k;
-}
-
 export function simulateScore(rng: Rng, home: number, away: number): [number, number] {
   const c = B.season.sim;
   const gap = (home - away) * c.perOvr;
-  return [poisson(rng, c.homeGoals * Math.exp(gap)), poisson(rng, c.awayGoals * Math.exp(-gap))];
+  return [count(rng, c.homeGoals * Math.exp(gap), 9), count(rng, c.awayGoals * Math.exp(-gap), 9)];
 }
 
 /** Lo que harías tú en un partido simulado, según tu nivel frente al rival. */
@@ -152,7 +155,7 @@ export function simulatePerformance(st: CareerState, f: Fixture): Performance {
   const p = st.player;
   const day = (rng() + rng() - 1) * 0.9;
   const { minutes, hook } = role === 'titular' ? simulatedHook(st, rng, day) : { hook: undefined, minutes: role === 'banquillo' ? 12 + Math.floor(rng() * 22) : 0 };
-  const edge = (userOvr(st) - (mineIsHome ? h : a).ovr) / 10 + p.form * 0.3 + equipped(st).length * B.skills.fx.sim;
+  const edge = (userOvr(st) - (mineIsHome ? h : a).ovr) / 10 + p.form * 0.3 + equipped(st).length * B.skills.fx.sim + prepEdge(st);
   const share = (base: number) => clamp(base * (1 + edge * 0.6), 0, 0.75) * (minutes / 90);
   let goals = 0;
   let assists = 0;
@@ -161,11 +164,12 @@ export function simulatePerformance(st: CareerState, f: Fixture): Performance {
     if (r < share(B.season.goalShare[p.archetype]!)) goals++;
     else if (r > 1 - share(B.season.assistShare[p.archetype]!)) assists++;
   }
-  const back = p.archetype === 'DFC' || p.archetype === 'POR' || p.archetype === 'MCD';
-  const rating = clamp(6.1 + goals + assists * 0.7 + edge * 0.45 + (gf - ga) * 0.18 + (back ? 0.3 + (ga === 0 ? 0.7 : 0) - ga * 0.12 : 0) + day, 3.5, 10);
+  const back = guards(roleOf(st));
+  const own = simulateDeeds(rng, roleOf(st), edge, (mineIsHome ? a : h).ovr - (mineIsHome ? h : a).ovr, minutes);
+  const rating = clamp(own.rating + 6.1 + goals + assists * 0.7 + edge * 0.45 + (gf - ga) * 0.18 + (back ? 0.3 + (ga === 0 ? 0.7 : 0) - ga * 0.12 : 0) + day, 3.5, 10);
   const red = minutes > 0 && rng() < 0.006;
   const sim: Performance = {
-    score, minutes, goals, assists, rating, ...(hook ? { hook } : {}), yellow: minutes > 0 && rng() < (back ? 0.17 : 0.1), red, injured: false,
+    score, minutes, goals, assists, rating, deeds: own.deeds, ...(hook ? { hook } : {}), yellow: minutes > 0 && rng() < (back ? 0.17 : 0.1), red, injured: false,
     energy: clamp(p.energy - B.energy.matchCost * minutes / 90 * (1.4 - p.attributes.stamina / 160), 5, 100), cleanSheet: ga === 0,
   };
   // También hay broncas en los partidos que no juegas tú.
@@ -183,6 +187,7 @@ function addStats(line: StatLine, perf: Performance, keeperLike: boolean): void 
   if (perf.cleanSheet && perf.minutes >= 60 && keeperLike) line.cleanSheets++;
   if (perf.yellow) line.yellowCards++;
   if (perf.red) line.redCards++;
+  addDeeds(line, perf.deeds);
 }
 
 const HOOK_NOTES: Record<HookReason, string> = {
@@ -242,7 +247,7 @@ function applyPerformance(st: CareerState, f: Fixture, perf: Performance, nation
   const notes: string[] = [];
   const played = perf.minutes > 0;
   const missedByInjury = !played && p.injury !== null;
-  const back = p.archetype === 'DFC' || p.archetype === 'POR' || p.archetype === 'MCD';
+  const back = guards(roleOf(st));
 
   st.season.teamMatches++;
   if (p.discipline.suspended > 0) { p.discipline.suspended--; notes.push('Cumpliste sanción.'); }
@@ -310,10 +315,12 @@ function applyPerformance(st: CareerState, f: Fixture, perf: Performance, nation
   p.peakOvr = Math.max(p.peakOvr, userOvr(st));
   st.lastReport = {
     competitionId: f.competitionId, home: f.home, away: f.away, score: perf.score, penalties: f.penalties,
-    minutes: perf.minutes, goals: perf.goals, assists: perf.assists, rating: played ? perf.rating : null,
+    minutes: perf.minutes, goals: perf.goals, assists: perf.assists, rating: played ? perf.rating : null, ...(played && perf.deeds ? { deeds: perf.deeds } : {}),
     yellow: perf.yellow, red: perf.red, ...(perf.brawl ? { brawl: true as const } : {}), ovrBefore: before, ovrAfter: userOvr(st), income, notes, sheet,
   };
   tellMatch(st, f, perf, national ? `nat-${p.nationality}` : p.clubId);
+  const plot = played ? closePlot(st, { ...perf, gf, ga, sheet }) : null;
+  if (plot) st.lastReport.plot = plot;
   reactToMatch(st, perf, diff);
   defaultAims(st);
   turnChapter(st);
@@ -369,6 +376,7 @@ export function advance(st: CareerState): void {
     if (next) {
       st.phase = 'semana';
       openWeek(st, next, userRole(st), userTeamId(st, slot));
+      openPlot(st, next, userRole(st), userTeamId(st, slot), !isNational(slot) && isStreet(st));
       turnChapter(st);
       return;
     }

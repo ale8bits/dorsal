@@ -1,5 +1,5 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { BallEvent, BallState, PitchSpec } from '../../types/index.ts';
+import type { BallEvent, BallState, PitchSpec, Vec2 } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 
 const M = BALANCE_CONFIG.match;
@@ -117,4 +117,17 @@ function hitsFrame(absY: number, z: number, pitch: PitchSpec): boolean {
 
 function crossing(from: number, to: number, line: number): number {
   return to === from ? 0 : clamp((line - from) / (to - from), 0, 1);
+}
+
+/** Velocidad con la que un balón llega a `to` a la altura `z` en `time` segundos: se prueba y se corrige. */
+export function aimBall(pitch: PitchSpec, from: Vec2, to: Vec2, z: number, time: number): Pick<BallState, 'vx' | 'vy' | 'vz'> {
+  const v = { vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: z > 0 ? z / time + M.gravity * time / 2 : 0 };
+  for (let turn = 0; turn < 8; turn++) {
+    let b: BallState = { x: from.x, y: from.y, z: 0, ...v, curl: 0 };
+    for (let t = 0; t < time; t += M.fixedDt) b = stepBall(b, pitch, M.fixedDt).ball;
+    v.vx += (to.x - b.x) / time;
+    v.vy += (to.y - b.y) / time;
+    if (z > 0) v.vz = Math.max(2, v.vz + (z - b.z) / time);
+  }
+  return v;
 }

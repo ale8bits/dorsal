@@ -52,6 +52,8 @@ export function agentView(st: CareerState) {
 }
 export function numberView(st: CareerState) {
   const club = clubOf(st, st.player.clubId);
-  const ten = ownerOf(club, 10);
-  return { mine: st.player.jersey, asked: st.journey?.askedNumber === st.season.year, ten: st.player.jersey === 10 ? null : ten ? { name: ten.name, ovr: ten.ovr } : 'libre' as const };
+  // Lo que el 10 es para quien ataca, para quien lleva guantes es el 1.
+  const star = st.player.position === 'POR' ? 1 : 10;
+  const ten = ownerOf(club, star);
+  return { mine: st.player.jersey, star, asked: st.journey?.askedNumber === st.season.year, ten: st.player.jersey === star ? null : ten ? { name: ten.name, ovr: ten.ovr } : 'libre' as const };
 }

@@ -43,7 +43,7 @@ test('faltas, penaltis y córners los saca siempre quien practica, y sin prisa',
   }
 });
 test('todos los modos acaban sus intentos y vuelven a empezar', () => {
-  for (const mode of ['libre', 'centros', 'faltas', 'penaltis', 'corners', 'mano', 'porteria'] as const) for (const rivals of [0, 3]) {
+  for (const mode of ['libre', 'centros', 'faltas', 'penaltis', 'corners', 'mano', 'porteria', 'penales', 'salidas', 'aereos', 'saque'] as const) for (const rivals of [0, 3]) {
     const p = make({ mode, rivals, mates: 2 });
     const ends = play(p, 5, () => {
       const m = p.match;

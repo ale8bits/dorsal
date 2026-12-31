@@ -4,7 +4,7 @@ import type { Position } from './player.ts';
 import type { Look } from './match.ts';
 import type { DramaEffects } from './save.ts';
 
-export type GoalId = 'gol' | 'asistencia' | 'participar' | 'doblete' | 'victoria' | 'nota' | 'cero' | 'derbi' | 'duelo';
+export type GoalId = 'gol' | 'asistencia' | 'participar' | 'doblete' | 'victoria' | 'nota' | 'cero' | 'derbi' | 'duelo' | 'candado' | 'paradas' | 'robos' | 'crear' | 'desborde';
 /** Encargo para el próximo partido. `level` 1–3 multiplica el premio. */
 export interface MatchGoal { id: GoalId; level: number; key: string }
 
@@ -18,7 +18,7 @@ export interface Nemesis {
   retired: boolean;
 }
 
-export type PressId = 'exhibicion' | 'hat-trick' | 'doblete' | 'decisivo' | 'gol' | 'asistente' | 'muro' | 'derbi-ganado' | 'derbi-perdido' | 'duelo-ganado' | 'duelo-perdido'
+export type PressId = 'exhibicion' | 'hat-trick' | 'doblete' | 'decisivo' | 'gol' | 'asistente' | 'muro' | 'parador' | 'ladron' | 'derbi-ganado' | 'derbi-perdido' | 'duelo-ganado' | 'duelo-perdido'
   | 'expulsion' | 'goleada' | 'paliza' | 'gris' | 'solido' | 'rival-ficha' | 'rival-titulo' | 'rival-oro' | 'rival-retiro';
 /** Noticia con hechos reales; el texto lo pone /data. */
 export interface PressItem { id: PressId; variant: number; date: GameDate; clubId: ClubId; otherId: ClubId; score: [number, number]; goals: number; assists: number }
@@ -27,7 +27,7 @@ export type WorldId = 'goleada-ajena' | 'sorpresa' | 'hat-trick-ajeno' | 'lider'
 /** Lo que pasa lejos de ti. `who`: jugador o técnico del que se habla; `n`: racha, goles… */
 export interface WorldItem { id: WorldId; variant: number; date: GameDate; clubId: ClubId; otherId: ClubId; score: [number, number]; who: string; n: number }
 
-export type MomentType = 'bienvenida' | 'nemesis' | 'presentacion' | 'debut' | 'primer-gol' | 'convocatoria' | 'final' | 'campeon' | 'gala' | 'record' | 'estatua' | 'capitulo';
+export type MomentType = 'bienvenida' | 'nemesis' | 'presentacion' | 'debut' | 'primer-gol' | 'primer-cero' | 'convocatoria' | 'final' | 'campeon' | 'gala' | 'record' | 'estatua' | 'capitulo';
 export interface Moment {
   type: MomentType; clubId: ClubId; otherId?: ClubId; competitionId?: CompetitionId; year: number;
   chapter?: number;
@@ -58,7 +58,9 @@ export interface Story {
   seen: MomentType[];
 }
 
-export type DrillType = 'faltas' | 'regates' | 'pases' | 'circuito' | 'paradas' | 'tutorial';
+export type DrillType = 'faltas' | 'regates' | 'pases' | 'circuito' | 'paradas' | 'tutorial' | RoleDrill;
+/** Los propios de un puesto. */
+export type RoleDrill = 'penales' | 'salidas' | 'aereos' | 'saque' | 'robos' | 'despejes' | 'anticipar' | 'hueco' | 'centros' | 'definicion' | 'remates' | 'tutorial-portero';
 
 export type TalkKind = 'hablar-dt' | 'vestuario' | 'prensa' | 'familia' | /** Solo de juvenil: la gente del barrio. */ 'plaza';
 export type TalkTone = 'humilde' | 'ambicioso' | 'tactico' | 'broma' | 'excusa';
@@ -67,6 +69,6 @@ export type Temper = 'exigente' | 'cercano' | 'estratega' | 'orgulloso';
 export interface Talk {
   id: string; kind: TalkKind; text: string;
   who?: string;
-  when?: 'victoria' | 'derrota' | 'gol' | 'poco';
+  when?: 'victoria' | 'derrota' | 'gol' | 'poco' | 'portero' | 'encajado' | 'cero' | 'defensa';
   options: { tone: TalkTone; label: string; effects?: DramaEffects; reply?: string }[];
 }

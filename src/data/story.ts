@@ -2,6 +2,7 @@ import type { DrillType, GoalId, MomentType, PressId, WorldId } from '../types/i
 
 export const GOAL_TEXT: Record<GoalId, string> = {
   gol: 'Marca un gol', asistencia: 'Da una asistencia', participar: 'Marca o asiste', doblete: 'Marca dos goles', victoria: 'Gana el partido', nota: 'Acaba con 7,2 o más de nota', cero: 'No encajéis ningún gol',
+  candado: 'Que os marquen un gol como mucho', paradas: 'Haz {n} paradas', robos: 'Roba {n} balones', crear: 'Da {n} pases que hagan daño (al hueco o centros)', desborde: 'Vete de {n} rivales regateando',
   derbi: 'Gana el derbi', duelo: 'Gana a {nemesis}',
 };
 
@@ -14,6 +15,8 @@ export const PRESS: Record<PressId, [string, string][]> = {
   gol: [['{me} sigue viendo puerta', 'Gol en el {score} contra {rival}.'], ['Otro más para {me}', 'Marcó, aunque el {score} se comentará por más cosas.']],
   asistente: [['{me} pone el pase', 'Asistencia y buena lectura en el {score} ante {rival}.'], ['El gol empieza en {me}', 'Vio lo que nadie veía. {club} lo agradece.']],
   muro: [['Portería a cero, con {me} al mando', '{rival} no encontró la rendija.'], ['Por aquí no se pasa', '{club} cerró la puerta y {me} guardó la llave.']],
+  parador: [['{me} lo paró todo', '{rival} tiró una y otra vez en el {score} y siempre había una mano.'], ['Hay portero', '{n} paradas de {me}. En el vestuario de {rival} todavía no se lo creen.'], ['Las manos de {club}', 'Sin {me}, el {score} habría sido otra historia.']],
+  ladron: [['{me} se lo quitó todo', '{n} balones robados. {rival} no pudo dar tres pases seguidos.'], ['Un muro que camina', 'Cada ataque de {rival} murió en los pies de {me}. {score}.']],
   'derbi-ganado': [['El derbi es de {club}', '{score} a {rival}. Esta noche no duerme nadie en la ciudad.'], ['{club} presume de vecindario', '{me} y los suyos se llevan el partido que nadie quiere perder.']],
   'derbi-perdido': [['Derbi para olvidar', '{rival} se lleva el honor. La grada de {club} pide respuestas.'], ['Toca aguantar las bromas', '{score}. {me} se marchó sin hablar.']],
   'duelo-ganado': [['{me} gana el duelo a {nemesis}', 'Se conocen desde críos. Esta vez, {score}.'], ['Primer asalto… y los que hagan falta', '{me} salió sonriendo; {nemesis}, no tanto.']],
@@ -49,6 +52,7 @@ export const MOMENTS: Record<MomentType, { kicker: string; title: string; text: 
   presentacion: { kicker: 'Nuevo fichaje', title: 'Bienvenido a {club}', text: 'Flashes, unos toques en el césped y la camiseta con tu dorsal. La grada ya corea tu nombre.', button: 'Al vestuario' },
   debut: { kicker: 'Tu debut', title: 'Ya eres profesional', text: 'Tu primer partido con {club}, contra {rival}. Alguien de tu casa ha guardado la entrada.', button: 'Seguir' },
   'primer-gol': { kicker: 'Primer gol como profesional', title: 'Ese no se olvida', text: 'Contra {rival}. El balón ya está en la estantería de tu madre.', button: 'Seguir' },
+  'primer-cero': { kicker: 'Primera portería a cero', title: 'Nadie pudo contigo', text: 'Contra {rival}. Guardas los guantes de hoy sin lavarlos: dicen que da suerte.', button: 'Seguir' },
   convocatoria: { kicker: '{competition} {year}', title: 'Convocado', text: 'Suena el teléfono: vas con {club}. En el barrio han colgado una bandera en cada ventana.', button: 'A por ello' },
   final: { kicker: 'La final · {competition}', title: '{club} – {rival}', text: 'Noventa minutos. El trofeo espera al lado del túnel. Dicen que da mala suerte mirarlo.', button: 'Prepararse' },
   capitulo: { kicker: 'Tu carrera', title: '', text: '', button: 'Pasar página' },
@@ -64,5 +68,17 @@ export const DRILL_TEXT: Record<DrillType, { title: string; goal: string; keys: 
   pases: { title: 'Rondo de pases', goal: 'Dásela al compañero marcado antes de que lleguen a robar.', keys: 'Apunta con WASD · Espacio para pasar' },
   faltas: { title: 'Faltas', goal: 'Supera la barrera y ponla entre los tres palos: vale gol o parada.', keys: 'Mantén K para dar fuerza · W o S eligen palo · E con efecto' },
   paradas: { title: 'Paradas', goal: 'Lee el tiro y evita el gol.', keys: 'W y S para colocarte · Espacio para lanzarte' },
+  penales: { title: 'Penaltis', goal: 'Mira hacia dónde se perfila quien tira y lánzate.', keys: 'W y S para elegir lado · Espacio para lanzarte' },
+  salidas: { title: 'Mano a mano', goal: 'Se te viene solo: sal, achica y no le dejes marcar.', keys: 'WASD para salir · Mayús correr · Espacio para lanzarte o ir a sus pies' },
+  aereos: { title: 'Centros al área', goal: 'Sal a por el centro antes de que lo remate.', keys: 'WASD para llegar al balón · Mayús para correr' },
+  saque: { title: 'Juego de pies', goal: 'Dásela al compañero marcado antes de que te presionen.', keys: 'Apunta con WASD · Espacio raso · I por alto' },
+  robos: { title: 'Al corte', goal: 'Quítale el balón antes de que llegue a tu área.', keys: 'WASD para cerrarle · Espacio entrada · K barrida' },
+  despejes: { title: 'Juego aéreo', goal: 'Gana el centro y sácalo del área.', keys: 'WASD para llegar · Mantén K para ir de cabeza' },
+  anticipar: { title: 'Anticipar', goal: 'Lee a quién se la va a dar y corta el pase.', keys: 'WASD para cortar · Mayús para correr' },
+  hueco: { title: 'Último pase', goal: 'Ponla a la espalda de la defensa cuando arranque tu compañero.', keys: 'Apunta con WASD · L al hueco · I por alto' },
+  centros: { title: 'Centros', goal: 'Desborda y ponla en la cabeza de tu compañero.', keys: 'WASD conducir · I para centrar' },
+  definicion: { title: 'Definición', goal: 'Solo contra el portero: que entre.', keys: 'WASD conducir · Mantén K para tirar · E con efecto' },
+  remates: { title: 'Desmarque y remate', goal: 'Llega al centro y remata: vale gol o parada.', keys: 'WASD para llegar · Mantén K para rematar' },
+  'tutorial-portero': { title: 'Un minuto bajo palos', goal: '', keys: '', steps: ['Colócate con W y S y, cuando tire, pulsa Espacio para lanzarte', 'Se te viene solo: sal con WASD y lánzate a sus pies con Espacio', 'Llega un centro: ve a por el balón con WASD, lo atrapas tú', 'Ahora sácala: apunta con WASD a tu compañero y pulsa Espacio'] },
   tutorial: { title: 'Un minuto en la cancha', goal: '', keys: '', steps: ['Muévete con WASD hasta el círculo', 'Mantén Mayús para correr hasta el otro círculo', 'Pulsa Espacio para pedirla', 'Apunta a tu compañero y pulsa Espacio para pasársela', 'Acércate al rival y pulsa Espacio para robar', 'Ve hacia el rival y pulsa J para regatearlo', 'Mantén K, suelta… ¡y gol!'] },
 };

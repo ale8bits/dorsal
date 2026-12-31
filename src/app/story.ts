@@ -1,4 +1,11 @@
 import { CHAPTERS, DARE_TEXT } from '../data/journey.ts';
+import { MISSION_TEXT } from '../data/plots.ts';
+import { currentPlot } from '../engine/career/plot.ts';
+import { DEED_NEED, DEED_OF } from '../config/roles.ts';
+import { KEEPER_WELCOME } from '../data/roles.ts';
+import { needOf, roleOf } from '../engine/career/roles.ts';
+import { withNeed } from './roles.ts';
+import { ORIGIN_TEXT } from '../data/origins.ts';
 import { DRILL_TEXT, GOAL_TEXT, MOMENTS, PRESS, WORLD } from '../data/story.ts';
 import { PRESS_REACTIONS, REACTIONS, TEMPER_TEXT } from '../data/talks.ts';
 import { ageAt } from '../engine/core/calendar.ts';
@@ -6,7 +13,7 @@ import { goalDone, goalReward, isDerby, NEMESIS_ID } from '../engine/career/stor
 import { nextUserFixture } from '../engine/career/schedule.ts';
 import { clubOf, userOvr } from '../engine/career/world.ts';
 import type { Conversation } from '../engine/career/talk.ts';
-import { drillQuality, type Drill } from '../engine/match/drills.ts';
+import { drillQuality, isTutorial, type Drill } from '../engine/match/drills.ts';
 import type { CareerState, Dare, DramaEffects, MatchState, PressItem } from '../types/index.ts';
 import { competitionName, euros } from './labels.ts';
 import { clubView } from './views.ts';
@@ -21,28 +28,32 @@ export function goalView(st: CareerState) {
   if (!goal) return null;
   const r = goalReward(st, goal.level);
   return {
-    text: fill(GOAL_TEXT[goal.id], { nemesis: st.story!.nemesis.name }), stars: goal.level, streak: st.story!.streak % 3,
+    text: fill(withNeed(st, goal.id, GOAL_TEXT[goal.id]), { nemesis: st.story!.nemesis.name }), stars: goal.level, streak: st.story!.streak % 3,
     reward: `+${euros(r.money)} · DT +${Math.round(r.coach)} · Afición +${Math.round(r.fans)}`,
   };
 }
 export const resultGoal = (st: CareerState) => {
   const g = st.lastReport?.goal;
-  return g ? { done: g.done, text: fill(GOAL_TEXT[g.id], { nemesis: st.story!.nemesis.name }) } : null;
+  return g ? { done: g.done, text: fill(withNeed(st, g.id, GOAL_TEXT[g.id]), { nemesis: st.story!.nemesis.name }) } : null;
 };
 /** Cómo va el encargo durante el partido. Lo que puede torcerse solo se confirma al final. */
 export function liveGoal(st: CareerState, m: MatchState) {
   const goal = st.story?.goal;
   const me = m.players.find((p) => p.id === m.userId);
   if (!goal || !me) return null;
+  const plot = currentPlot(st);
   const [mine, other] = me.side === 'local' ? [m.teams.local.goals, m.teams.visitante.goals] : [m.teams.visitante.goals, m.teams.local.goals];
+  const role = roleOf(st);
+  const deed = DEED_OF[goal.id];
+  const count = deed && m.flow ? ` (${m.flow.deeds[deed]}/${needOf(role, goal.id)})` : '';
   return {
-    text: goalView(st)!.text, sure: ['gol', 'asistencia', 'participar', 'doblete'].includes(goal.id),
-    done: goalDone(goal.id, { goals: me.goals, assists: me.assists, rating: me.rating, cleanSheet: other === 0 }, mine > other),
+    text: [goalView(st)!.text + count, ...(plot && m.plot ? [withNeed(st, plot.mission, MISSION_TEXT[plot.mission]).replaceAll('{who}', plot.who!.name)] : [])].filter((t, i, all) => all.indexOf(t) === i).join(' · '), sure: deed !== undefined || ['gol', 'asistencia', 'participar', 'doblete'].includes(goal.id),
+    done: goalDone(goal.id, { goals: me.goals, assists: me.assists, rating: me.rating, cleanSheet: other === 0, ga: other, role, ...(m.flow ? { deeds: m.flow.deeds } : {}) }, mine > other),
   };
 }
 
 /** El reto sorpresa manda en el rótulo mientras está vivo. */
-export const dareView = (d: Dare | null) => (d ? { text: DARE_TEXT[d.id], done: d.state === 'hecho', lost: d.state === 'fallado' } : null);
+export const dareView = (d: Dare | null) => (d ? { text: DARE_TEXT[d.id].replace('{n}', String(DEED_OF[d.id] ? DEED_NEED[DEED_OF[d.id]!].dare : '')), done: d.state === 'hecho', lost: d.state === 'fallado' } : null);
 export function pressView(st: CareerState, item: PressItem) {
   const list = PRESS[item.id];
   const [title, text] = list[item.variant % list.length]!;
@@ -71,7 +82,8 @@ export function nemesisView(st: CareerState) {
   return {
     name: n.name, club: clubView(clubOf(st, n.clubId)), look: { ...n.look, boots: 0 }, retired: n.retired, age: ageAt(n.birth, st.date),
     jersey: clubOf(st, n.clubId).squad.find((q) => q.id === NEMESIS_ID)?.jersey ?? 9,
-    rows: [['OVR', userOvr(st), n.ovr], ['Goles este curso', st.player.season.goals, n.season.goals], ['Goles en su carrera', st.player.career.goals, n.career.goals], ['Títulos', titles, n.titles], ['Balones de Oro', golden, n.golden]] as [string, number, number][],
+    // Con guantes no se compite a goles: tus porterías a cero contra los que mete.
+    rows: [['OVR', userOvr(st), n.ovr], ...(roleOf(st) === 'POR' ? [['Tus ceros y sus goles', st.player.season.cleanSheets, n.season.goals], ['En toda la carrera', st.player.career.cleanSheets, n.career.goals]] : [['Goles este curso', st.player.season.goals, n.season.goals], ['Goles en la carrera', st.player.career.goals, n.career.goals]]), ['Títulos', titles, n.titles], ['Balones de Oro', golden, n.golden]] as [string, number, number][],
     versus: n.versus,
   };
 }
@@ -90,15 +102,17 @@ export function momentView(st: CareerState) {
   const t = { ...MOMENTS[m.type], ...(page ? { kicker: `Capítulo ${m.chapter}`, title: page.title, text: page.text } : {}) };
   const nemesis = st.story!.nemesis;
   const winner = m.podium?.at(-1) ?? m.gala?.awards.at(-1)?.nominees[0];
+  const from = m.type === 'bienvenida' && st.origin && st.origin !== 'barrio' && clubOf(st, m.clubId).tier !== 5 ? ORIGIN_TEXT[st.origin] : undefined;
+  if (from) Object.assign(t, { kicker: from.kicker, title: from.title, text: from.welcome, button: 'Al campo' });
   const values = {
-    club: nameOf(st, m.clubId), rival: m.otherId ? nameOf(st, m.otherId) : '', competition: m.competitionId ? competitionName(st, m.competitionId, m.clubId.startsWith('nat-') ? null : m.clubId, m.year - 1) : '', year: String(m.year),
+    name: st.player.name, club: nameOf(st, m.clubId), rival: m.otherId ? nameOf(st, m.otherId) : '', competition: m.competitionId ? competitionName(st, m.competitionId, m.clubId.startsWith('nat-') ? null : m.clubId, m.year - 1) : '', year: String(m.year),
     nemesis: nemesis.name, winner: winner?.name ?? '', city: 'La cancha del barrio',
   };
   const parent = m.type === 'bienvenida' ? st.lineage?.ancestors.at(-1) : undefined;
-  const text = parent ? `Quince años y un apellido que todos conocen. ${parent.name} marcó ${parent.goals} goles y hoy mira desde la valla. ${nameOf(st, m.clubId)} necesita uno más. ¿Sabes jugar?` : m.type !== 'gala' || !winner ? t.text : winner.me ? 'Tu nombre en el sobre, la sala en pie y ese balón que pesa más de lo que parece.' : `Esta vez el sobre llevaba otro nombre. Aplaudes. El año que viene hay otra gala.`;
+  const text = parent ? `Quince años y un apellido que todos conocen. ${parent.name} marcó ${parent.goals} goles y hoy mira desde la valla. ${nameOf(st, m.clubId)} necesita uno más. ¿Sabes jugar?` : m.type === 'bienvenida' && !from && roleOf(st) === 'POR' ? KEEPER_WELCOME : m.type !== 'gala' || !winner ? t.text : winner.me ? 'Tu nombre en el sobre, la sala en pie y ese balón que pesa más de lo que parece.' : `Esta vez el sobre llevaba otro nombre. Aplaudes. El año que viene hay otra gala.`;
   return {
     type: m.type, kicker: fill(t.kicker, values), title: fill(t.title, values), text: fill(text, values), button: t.button, club: clubView(clubOf(st, m.clubId)), other: m.otherId ? clubView(clubOf(st, m.otherId)) : null,
-    podium: m.podium?.map((p) => ({ name: p.name, me: p.me, club: clubView(clubOf(st, p.clubId)) })) ?? null, happy: ['capitulo', 'presentacion', 'primer-gol', 'convocatoria', 'campeon', 'record', 'estatua'].includes(m.type) || winner?.me === true,
+    podium: m.podium?.map((p) => ({ name: p.name, me: p.me, club: clubView(clubOf(st, p.clubId)) })) ?? null, happy: ['capitulo', 'presentacion', 'primer-gol', 'primer-cero', 'convocatoria', 'campeon', 'record', 'estatua'].includes(m.type) || winner?.me === true,
     nemesisLook: m.type === 'nemesis' ? { ...nemesis.look, boots: 0 } : null, tutorial: m.type === 'bienvenida',
   };
 }
@@ -133,6 +147,6 @@ export function drillView(d: Drill) {
   const quality = drillQuality(d);
   return {
     type: d.type, title: t.title, keys: t.keys, goal: t.steps ? t.steps[Math.min(d.results.length - (d.stage === 'resultado' ? 1 : 0), t.steps.length - 1)]! : t.goal, results: d.results, total: d.total, hits, stage: d.stage,
-    verdict: d.type === 'tutorial' ? 'Ya sabes lo básico. El resto se aprende jugando.' : quality >= 1.3 ? 'Sesión sobresaliente' : quality >= 0.95 ? 'Buen entrenamiento' : quality >= 0.7 ? 'Se puede hacer mejor' : 'Hoy no era el día',
+    verdict: isTutorial(d.type) ? 'Ya sabes lo básico. El resto se aprende jugando.' : quality >= 1.3 ? 'Sesión sobresaliente' : quality >= 0.95 ? 'Buen entrenamiento' : quality >= 0.7 ? 'Se puede hacer mejor' : 'Hoy no era el día',
   };
 }

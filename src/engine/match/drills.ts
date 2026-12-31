@@ -1,31 +1,26 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { DrillType, MatchInput, MatchPlayer, MatchState, TeamSheet, Vec2 } from '../../types/index.ts';
+import type { DrillType, Focus, MatchInput, MatchPlayer, MatchState, TeamSheet, Vec2 } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { dist, rnd } from './geometry.ts';
-import { pass, shoot } from './kicks.ts';
+import { pass } from './kicks.ts';
+import { roleDrill, type Scene } from './roledrills.ts';
 import { createMatch } from './setup.ts';
 import { stepMatch } from './step.ts';
 
 const D = BALANCE_CONFIG.drills;
 
 /** Ejercicio jugable: un partido de verdad con pocos jugadores y una prueba por intento. */
-export interface Drill {
+export interface Drill extends Scene {
   type: DrillType;
-  match: MatchState;
+  /** Hueco de la semana al que cuenta. */
+  focus?: Focus;
   total: number;
   results: boolean[];
   /** listo: a la espera de tu primera orden. */
   stage: 'listo' | 'juego' | 'resultado' | 'fin';
-  timer: number;
-  /** Sitio al que hay que llegar. */
-  target: Vec2 | null;
-  /** Compañero al que hay que dársela. */
-  targetId: string | null;
   cast: MatchPlayer[];
   origin: Vec2;
   misses: number;
-  /** Segundos que lleva el balón suelto. */
-  loose: number;
 }
 
 export function createDrill(type: DrillType, own: TeamSheet, others: TeamSheet, seed: number, small = false): Drill {
@@ -36,16 +31,17 @@ export function createDrill(type: DrillType, own: TeamSheet, others: TeamSheet, 
     return { ...t, starters: [keeper, ...t.starters.filter((p) => p !== keeper).sort((a, b) => Number(b.id === 'user') - Number(a.id === 'user')).slice(0, 4)] };
   };
   const guests = { ...others, starters: five(others).starters.map((p) => ({ ...p, id: `x-${p.id}` })), bench: [] };
-  const match = createMatch({ id: `ejercicio-${type}`, competitionId: 'ejercicio', seed, home: { ...five(own), bench: [] }, away: guests, street, userId: 'user' });
+  const match = createMatch({ id: `ejercicio-${type}`, competitionId: 'ejercicio', seed, home: { ...five(own), bench: [] }, away: guests, street, userId: 'user', offside: false });
   // Los juveniles entrenan en un campo de los pequeños.
   if (small && !street) Object.assign(match.pitch, D.smallPitch);
   match.halfSeconds = 1e9;
   match.still = [];
-  const d: Drill = { type, match, total: D.attempts[type], results: [], stage: 'listo', timer: 0, target: null, targetId: null, cast: match.players, origin: { x: 0, y: 0 }, misses: 0, loose: 0 };
+  const d: Drill = { type, match, total: D.attempts[type], results: [], stage: 'listo', timer: 0, target: null, targetId: null, cue: 0, cast: match.players, origin: { x: 0, y: 0 }, misses: 0, loose: 0 };
   place(d);
   return d;
 }
 
+export const isTutorial = (type: DrillType): boolean => type === 'tutorial' || type === 'tutorial-portero';
 const user = (d: Drill): MatchPlayer => d.match.players.find((p) => p.id === 'user')!;
 const put = (p: MatchPlayer, x: number, y: number, facing = 0): MatchPlayer =>
   Object.assign(p, { pos: { x, y }, vel: { x: 0, y: 0 }, facing, action: 'libre', actionLock: 0, touchLock: 0, think: 9, energy: 100, yellow: false, sentOff: false });
@@ -64,11 +60,13 @@ function place(d: Drill): void {
   Object.assign(m.ball, { vx: 0, vy: 0, vz: 0, z: 0, curl: 0 });
   d.target = d.targetId = null;
   d.stage = 'listo';
-  d.timer = d.loose = 0;
-  if (d.type !== 'paradas' && me.position === 'POR') me.position = 'MC';
+  d.timer = d.loose = d.cue = 0;
+  const special = roleDrill(d);
+  if (!special?.gloves && me.position === 'POR') me.position = 'MC';
   const own = (p: MatchPlayer) => { m.ballOwnerId = m.lastTouchId = p.id; Object.assign(m.ball, { x: p.pos.x + Math.cos(p.facing) * 0.5, y: p.pos.y }); };
 
-  if (d.type === 'faltas') {
+  if (special) special.place(d, { m, me, mates, rivals, keeper, n, L, spread, put, own });
+  else if (d.type === 'faltas') {
     const spot = { x: L - 19 - n * 1.6, y: [-9, 8, 0, 13, -14][n % 5]! + spread(2) };
     const a = Math.atan2(-spot.y, L - spot.x);
     put(me, spot.x, spot.y, a);
@@ -108,16 +106,6 @@ function place(d: Drill): void {
     const a = n * 2.4 + rnd(m);
     d.target = { x: clamp(me.pos.x + Math.cos(a) * 15, -24, 24), y: clamp(me.pos.y + Math.sin(a) * 13, -16, 16) };
     if (dist(d.target, me.pos) < 8) d.target = { x: -Math.sign(me.pos.x || 1) * 12, y: -me.pos.y * 0.5 };
-  } else if (d.type === 'paradas') {
-    me.position = 'POR';
-    put(me, -L + 1.2, 0);
-    // El tirador no perdona: si no llegas, es gol.
-    const shooter = put(rivals[n % rivals.length]!, -L + 15 + rnd(m) * 7, spread(11), Math.PI);
-    shooter.skill = { ...shooter.skill, finishing: 99 };
-    m.players = [me, shooter];
-    m.still = [shooter.id];
-    m.ownerImmune = 99;
-    own(shooter);
   } else street(d, me, mates[0]!, rivals[0]!, keeper, own);
   d.origin = { ...me.pos };
 }
@@ -145,6 +133,8 @@ function judge(d: Drill, input: MatchInput): boolean | null {
   const me = user(d);
   const owner = m.players.find((p) => p.id === m.ballOwnerId);
   const out = m.phase !== 'en-juego' && m.phase !== 'gol';
+  const special = roleDrill(d);
+  if (special) return special.judge(d, { m, me, owner, out });
   const reached = d.target !== null && dist(me.pos, d.target) < 2.2;
   switch (d.type) {
     case 'faltas':
@@ -160,9 +150,6 @@ function judge(d: Drill, input: MatchInput): boolean | null {
       if (owner && owner !== me) return owner.id === d.targetId;
       return out || d.loose > 2.2 || d.timer > 6 ? false : null;
     case 'circuito': return reached ? true : d.timer > 2.9 ? false : null;
-    case 'paradas':
-      if (m.phase === 'gol') return false;
-      return owner === me || out || m.events.some((e) => e.type === 'parada') || d.loose > 2.5 ? true : null;
     case 'tutorial': {
       const step = d.results.length;
       if (step < 2) return reached ? true : null;
@@ -172,6 +159,7 @@ function judge(d: Drill, input: MatchInput): boolean | null {
       if (step === 5) return me.action === 'regate' && me.actionLock < 0.1 ? true : out || (owner && owner !== me) ? (input.command?.type === 'regate') : null;
       return m.phase === 'gol' ? true : out || (owner && owner !== me) || (!owner && d.timer > 5) ? false : null;
     }
+    default: return false;
   }
 }
 
@@ -190,16 +178,13 @@ export function stepDrill(d: Drill, input: MatchInput): void {
   }
   if (d.stage === 'listo') {
     // El reloj no corre hasta que te mueves; así da tiempo a mirar.
-    if (Math.hypot(input.move.x, input.move.y) < 0.1 && !input.command && d.timer < (d.type === 'paradas' ? 1.3 : 6)) return;
+    if (Math.hypot(input.move.x, input.move.y) < 0.1 && !input.command && d.timer < (roleDrill(d)?.wait ?? 6)) return;
     d.stage = 'juego';
     d.timer = 0;
   }
   const me = user(d);
   const mate = m.players.find((p) => p.side === 'local' && p !== me);
-  if (d.type === 'paradas' && d.timer > 0.7 && m.ballOwnerId && m.ballOwnerId !== me.id && !m.shot) {
-    const shooter = m.players.find((p) => p.id === m.ballOwnerId)!;
-    shoot(m, shooter, 0.3 + d.results.length * 0.08, (rnd(m) < 0.5 ? -1 : 1) * (2.3 + rnd(m) * 0.9));
-  }
+  roleDrill(d)?.step?.(d);
   if (d.type === 'tutorial' && d.results.length === 2 && input.command?.type === 'pedir-balon' && m.ballOwnerId === mate?.id) {
     pass(m, mate, me, 'raso');
     const a = Math.atan2(me.pos.y - m.ball.y, me.pos.x - m.ball.x);
@@ -215,7 +200,7 @@ export function stepDrill(d: Drill, input: MatchInput): void {
   d.loose = m.ballOwnerId ? 0 : d.loose + dt;
   const verdict = judge(d, input);
   if (verdict === null) return;
-  if (d.type === 'tutorial' && !verdict && ++d.misses < 4) { place(d); return; }
+  if (isTutorial(d.type) && !verdict && ++d.misses < 4) { place(d); return; }
   d.misses = 0;
   d.results.push(verdict);
   d.stage = 'resultado';

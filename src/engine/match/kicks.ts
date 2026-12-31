@@ -5,6 +5,7 @@ import { follow } from './aerial.ts';
 import { shotEnded, trackOf } from './track.ts';
 import { stepBall } from './ball.ts';
 import { isControlled } from './duel.ts';
+import { passSent, shotEdge } from './flow.ts';
 import { clamp } from '../core/math.ts';
 import { bell, bySkill, byId, dirOf, dist, expectedGoals, goalOf, has, isKeeper, isMate, isOffside, laneRisk, offsideLine, nearestRival, rival, rnd, emote } from './geometry.ts';
 
@@ -89,7 +90,7 @@ export function pass(s: MatchState, p: MatchPlayer, to: MatchPlayer | null, aske
   const d = Math.max(2, dist(from, target));
   const skill = (p.skill.passing * 0.7 + p.skill.vision * 0.3) / 100;
   const pressure = clamp(1 - nearestRival(s, p.side, from) / 3, 0, 1);
-  const crafted = (kind === 'centro' && has(s, p, 'rabona')) || (kind === 'filtrado' && has(s, p, 'pase-magico'));
+  const crafted = (kind === 'centro' && has(s, p, 'rabona')) || (kind === 'filtrado' && has(s, p, 'pase-magico')) || (isKeeper(p) && has(s, p, 'saque'));
   const error = bell(s) * (0.012 + (1.05 - skill) * F.skillError) * (crafted ? FX.pass : 1 + pressure * 0.7) * (p.energy < 30 ? 1.35 : 1) * (isControlled(s, p.id) ? P.steady : 1);
   const angle = Math.atan2(target.y - from.y, target.x - from.x) + error;
 
@@ -106,6 +107,7 @@ export function pass(s: MatchState, p: MatchPlayer, to: MatchPlayer | null, aske
     release(s, p, Math.cos(angle) * v, Math.sin(angle) * v, 0);
   }
   s.pass = { fromId: p.id, toId: to?.id ?? null, side: p.side, age: 0, offside, ...seen };
+  passSent(s, p, kind);
   s.shot = null;
   s.teams[p.side].stats.passes++;
   const mine = trackOf(s, p);
@@ -152,7 +154,8 @@ export function shoot(s: MatchState, p: MatchPlayer, power: number, aimY?: numbe
   const sigma = (c.baseError + d * c.distanceError * (1.45 - skill / 100) + pressure * c.pressureError * (1.2 - skill / 100))
     * (0.75 + power * 0.45) * (p.energy < 30 ? 1.25 : 1) * (placed ? FX.rosca : 1) * (dead ? FX.lanzador : 1) * (chip ? (has(s, p, 'vaselina') ? 0.45 : 0.9) : 1) * (penalty ? 0.6 : 1) * (air?.error ?? 1)
     * (human ? H.aim * (power >= H.sweet[0]! && power <= H.sweet[1]! ? H.sweetAim : 1) : isMate(s, p) ? M.mates.aim : 1);
-  const ty = clamp(y, -corner, corner) + bell(s) * sigma * 0.75;
+  const edge = shotEdge(s, p, d, !header && !lob && s.forcedKick !== 'tiro' && s.takerId !== p.id);
+  const ty = clamp(y, -corner, corner) + bell(s) * sigma * 0.75 * edge.aim;
   if (placed && !curl) curl = Math.sign(ty - from.y || 1) * Math.sign(goal.x) * FX.roscaCurl;
   const rise = height !== undefined ? height + bell(s) * sigma * 0.3 : (lob ? 1 : chip ? 0.35 + FX.vaselina : 0.35) + (lob ? 0.5 + power * 0.4 : power) + bell(s) * sigma * (lob || !human ? 0.55 : c.lift);
   // Lo que se va por encima del larguero se recorta: cuanto mejor pega, más la baja.
@@ -175,7 +178,7 @@ export function shoot(s: MatchState, p: MatchPlayer, power: number, aimY?: numbe
   const xg = expectedGoals(s, p.side, from) * (air?.xg ?? (header ? 0.7 : 1));
   if (header) follow(p, header);
   else p.action = 'tiro';
-  s.shot = { shooterId: p.id, side: p.side, xg, ...(header ? { how: header } : {}), keeperActed: false, reaction: 0, tricky: (human ? H.keeper - (penalty ? 0 : clamp((t - H.seen[0]!) * H.seen[1]!, 0, H.seen[2]!)) : penalty || isControlled(s, p.id) ? 0 : -c.alert + (isMate(s, p) ? M.mates.keeper : 0)) + (!header && !lob && !penalty && d > c.far.from ? c.far.keeper * clamp((skill - c.far.skill) / (99 - c.far.skill), 0, 1) * (human ? 1 : 0.15) : 0) + (placed ? FX.roscaKeeper : 0) };
+  s.shot = { shooterId: p.id, side: p.side, xg, ...(header ? { how: header } : {}), keeperActed: false, reaction: 0, tricky: (human ? H.keeper - (penalty ? 0 : clamp((t - H.seen[0]!) * H.seen[1]!, 0, H.seen[2]!)) : penalty || isControlled(s, p.id) ? 0 : -c.alert + (isMate(s, p) ? M.mates.keeper : 0)) + (!header && !lob && !penalty && d > c.far.from ? c.far.keeper * clamp((skill - c.far.skill) / (99 - c.far.skill), 0, 1) * (human ? 1 : 0.15) : 0) + (placed ? FX.roscaKeeper : 0) + edge.tricky };
   s.pass = null;
   const stats = s.teams[p.side].stats;
   stats.shots++;

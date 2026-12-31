@@ -11,7 +11,7 @@ const pad = (letter: string, name: string, text: string, n = ''): string => `<bu
 const pads = (n = ''): string => `<div class="stick-zone" id="stick-zone${n}"><div class="stick" id="stick${n}"><i></i></div></div><div class="swipe-zone" id="swipe-zone${n}"></div><div class="pads">${pad('C', 'cross', 'ELEVADO', n)}${pad('B', 'pass', 'PASE', n)}${pad('A', 'shoot', 'TIRO', n)}</div>`;
 /** `duo`: dos personas en el mismo celular, media pantalla para cada una. Lo del segundo lleva un 2 en el id. */
 export const touchPads = (duo = false): string => `<div class="touch${duo ? ' duo' : ''}">${duo ? `<div class="half p1">${pads()}</div><div class="half p2">${pads('2')}</div>` : pads()}<p class="turn">Gira el celular para ver más campo</p></div>`;
-const PADS = { mio: ['PASE', 'TIRO', 'ELEVADO'], rival: ['PRESIÓN', 'BARRIDA', 'CAMBIAR'], nadie: ['PEDIR', 'TIRO', 'CAMBIAR'], aire: ['PASE', 'CABEZA', 'ELEVADO'], corner: ['RASO', 'ROSCA', 'CENTRO'] } as const;
+const PADS = { mio: ['PASE', 'TIRO', 'ELEVADO'], rival: ['PRESIÓN', 'BARRIDA', 'CAMBIAR'], guante: ['A SUS PIES', 'LANZARSE', 'LANZARSE'], nadie: ['PEDIR', 'TIRO', 'CAMBIAR'], aire: ['PASE', 'CABEZA', 'ELEVADO'], corner: ['RASO', 'ROSCA', 'CENTRO'] } as const;
 const BUTTON = { pase: 'pad-pass', elevado: 'pad-cross', tiro: 'pad-shoot' } as const;
 const filling: Record<string, HTMLElement | null> = {};
 /** Llena el borde del botón que estás cargando. */
@@ -49,8 +49,8 @@ export function updateHud(h: Hud, aimed: readonly [string, string, string] | nul
   set('h-added', h.added ? `+${h.added}` : '');
   set('h-rating', h.rating);
   set('h-who', h.controlling || 'Fuera del campo');
-  set('h-hint', !h.controlling || h.duel ? '' : h.corner ? hint('WASD elige dónde cae · I centro · Espacio raso · K con rosca') : h.aiming ? hint(h.penalty ? 'W o S para elegir palo · Mantén y suelta: K tiro, I picado, Espacio raso' : 'W o S para elegir palo · Mantén K y suelta') : h.diving ? hint('W o S para elegir tu lado · Te lanzas cuando tire') : h.aerial ? hint('K remata de cabeza hacia donde apuntas') : isCoarse() ? (h.owns && h.minute <= 12 ? 'B: más tiempo, más lejos · Desliza: regate' : '') : hint(h.owns ? 'Espacio pase · K tiro · L filtrado · I elevado · J regate' : `Espacio presionar o pedir · K ${h.rivalHas ? 'barrida' : 'remate al llegar al balón'}${h.team ? ' · Q cambiar de jugador' : h.rivalHas ? ' · Q pedir ayuda' : ' · Q al hueco'}`));
-  padLabels(h.corner ? 'corner' : h.owns || h.aiming ? 'mio' : h.aerial ? 'aire' : h.rivalHas ? 'rival' : 'nadie', h.team, '', aimed);
+  set('h-hint', !h.controlling || h.duel ? '' : h.corner ? hint('WASD elige dónde cae · I centro · Espacio raso · K con rosca') : h.aiming ? hint(h.penalty ? 'W o S para elegir palo · Mantén y suelta: K tiro, I picado, Espacio raso' : 'W o S para elegir palo · Mantén K y suelta') : h.diving ? hint('W o S para elegir tu lado · Te lanzas cuando tire') : h.keeper && !h.owns ? (isCoarse() && h.minute > 12 ? '' : hint('WASD para taparle el hueco · Cuando tire, cualquier botón: lanzarse')) : h.aerial ? hint('K remata de cabeza hacia donde apuntas') : isCoarse() ? (h.owns && h.minute <= 12 ? 'B: más tiempo, más lejos · Desliza: regate' : '') : hint(h.owns ? 'Espacio pase · K tiro · L filtrado · I elevado · J regate' : `Espacio presionar o pedir · K ${h.rivalHas ? 'barrida' : 'remate al llegar al balón'}${h.team ? ' · Q cambiar de jugador' : h.rivalHas ? ' · Q pedir ayuda' : ' · Q al hueco'}`));
+  padLabels(h.corner ? 'corner' : h.owns || h.aiming ? 'mio' : h.aerial ? 'aire' : h.keeper && (h.rivalHas || h.shot) ? 'guante' : h.rivalHas ? 'rival' : 'nadie', h.team, '', aimed);
   const e = document.getElementById('h-energy');
   if (e) { e.style.width = `${h.energy}%`; e.style.background = h.energy < 25 ? '#ff6b4a' : h.energy < 50 ? '#ffd166' : '#c8f04b'; }
 }

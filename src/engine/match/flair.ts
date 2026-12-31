@@ -2,6 +2,8 @@ import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { MatchPlayer, MatchState, Vec2 } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import type { Movement } from './ai.ts';
+import { dribbleRead, played } from './flow.ts';
+import { credit } from './roles.ts';
 import { dirOf, dist, has, isKeeper, rnd, topSpeed } from './geometry.ts';
 
 const D = BALANCE_CONFIG.match.dribble;
@@ -33,9 +35,11 @@ export function dribbleMove(s: MatchState, p: MatchPlayer, move: Vec2, long: boo
   const rival = s.players.filter((o) => o.side !== p.side && !isKeeper(o) && o.action !== 'suelo' && dist(o.pos, p.pos) < D.range)
     .sort((a, b) => dist(a.pos, p.pos) - dist(b.pos, p.pos))[0];
   if (!rival) return;
-  const chance = clamp(D.base + (p.skill.dribbling - rival.skill.tackling) / D.skillScale - (p.energy < 30 ? 0.12 : 0) + (has(s, p, 'ruleta') ? FX.ruleta : 0), 0.2, 0.94);
+  const chance = clamp(D.base + (p.skill.dribbling - rival.skill.tackling) / D.skillScale - (p.energy < 30 ? 0.12 : 0) + (has(s, p, 'ruleta') ? FX.ruleta : 0) - dribbleRead(s, p), 0.2, 0.94);
   if (rnd(s) < chance) {
     p.rating += 0.08;
+    credit(p, 'beat');
+    played(s, p, 'regate');
     const floored = rnd(s) < D.floorChance + (has(s, p, 'elastica') ? FX.elasticaFloor : 0);
     rival.action = floored ? 'suelo' : 'entrada';
     rival.actionLock = floored ? 1 : 0.45;

@@ -1,16 +1,17 @@
 import { givePoints } from './skills.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { CareerState, Fixture, GoalId, Moment, Nemesis, Position, PressId, PressItem, Story } from '../../types/index.ts';
+import { ROLES } from '../../config/roles.ts';
+import type { CareerState, Deeds, Fixture, GoalId, Moment, Nemesis, Position, PressId, PressItem, RoleId, Story } from '../../types/index.ts';
 import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
 import { currentSlot, fixturesOf, standings, winnerOf } from './schedule.ts';
 import { clubOf, inLeague, makeSquadPlayer, pick, pushLog, userOvr, isMinor } from './world.ts';
+import { deedDone, guards, roleOf } from './roles.ts';
 import { train } from './week.ts';
 
 const S = BALANCE_CONFIG.story;
 export const NEMESIS_ID = 'nemesis';
-const BACKS = ['DFC', 'POR', 'MCD'];
 
 /** Azar propio: la historia no altera los dados del resto de la carrera. */
 const dice = (st: CareerState, salt: number): Rng => streamRng(st.seed, 'drama', 100_000 + st.season.year * 4_000 + st.season.cursor * 40 + salt);
@@ -35,7 +36,7 @@ export function storyOf(st: CareerState): Story {
   return st.story;
 }
 
-const ONCE = ['bienvenida', 'nemesis', 'debut', 'primer-gol'];
+const ONCE = ['bienvenida', 'nemesis', 'debut', 'primer-gol', 'primer-cero'];
 export function addMoment(st: CareerState, moment: Moment): void {
   const story = storyOf(st);
   if (ONCE.includes(moment.type)) { if (story.seen.includes(moment.type)) return; story.seen.push(moment.type); }
@@ -72,7 +73,7 @@ export function releaseNemesis(st: CareerState, rng: Rng): void {
   }
 }
 
-export interface Facts { score: [number, number]; minutes: number; goals: number; assists: number; rating: number; red: boolean; cleanSheet: boolean; nemesisGoals?: number }
+export interface Facts { score: [number, number]; minutes: number; goals: number; assists: number; rating: number; red: boolean; cleanSheet: boolean; nemesisGoals?: number; deeds?: Deeds }
 interface Outcome { mine: string; other: string; gf: number; ga: number; won: boolean; lost: boolean }
 
 /** Abre la semana: encargo del DT y, si toca, la previa de una final. */
@@ -87,19 +88,17 @@ export function openWeek(st: CareerState, f: Fixture, role: 'titular' | 'banquil
   story.goal = null;
   if (role === 'fuera') return;
   const rng = dice(st, 2);
-  const { archetype, form } = st.player;
-  const back = BACKS.includes(archetype);
+  const kind = roleOf(st);
   let id: GoalId;
   if (isDerby(mine, other)) id = 'derbi';
   else if (!story.nemesis.retired && story.nemesis.clubId === other) id = 'duelo';
-  else if (role === 'banquillo') id = pick(rng, back ? ['victoria', 'nota'] : ['participar', 'victoria', 'nota']);
-  else if (back) id = pick(rng, archetype === 'MCD' ? ['victoria', 'nota', 'participar', 'cero'] : ['cero', 'cero', 'victoria', 'nota']);
-  else if (archetype === 'MC') id = pick(rng, ['asistencia', 'participar', 'participar', 'victoria', 'nota', 'gol']);
-  else id = pick(rng, form > 0.35 ? ['doblete', 'gol', 'participar', 'nota'] : ['gol', 'gol', 'participar', 'asistencia', 'victoria']);
+  else if (role === 'banquillo') id = pick(rng, ROLES[kind].bench);
+  // A quien ataca y está en racha se le pide más.
+  else id = pick(rng, !guards(kind) && kind !== 'MC' && st.player.form > 0.35 ? [...ROLES[kind].goals, 'doblete', 'doblete'] : ROLES[kind].goals);
   story.goal = { id, level: S.level[id], key };
 }
 
-export function goalDone(id: GoalId, x: Pick<Facts, 'goals' | 'assists' | 'rating' | 'cleanSheet'>, won: boolean): boolean {
+export function goalDone(id: GoalId, x: Pick<Facts, 'goals' | 'assists' | 'rating' | 'cleanSheet' | 'deeds'> & { ga: number; role: RoleId }, won: boolean): boolean {
   switch (id) {
     case 'gol': return x.goals >= 1;
     case 'doblete': return x.goals >= 2;
@@ -107,6 +106,8 @@ export function goalDone(id: GoalId, x: Pick<Facts, 'goals' | 'assists' | 'ratin
     case 'participar': return x.goals + x.assists >= 1;
     case 'nota': return x.rating >= S.ratingTarget;
     case 'cero': return x.cleanSheet;
+    case 'candado': return x.ga <= 1;
+    case 'paradas': case 'robos': case 'crear': case 'desborde': return deedDone(x.role, id, x.deeds) === true;
     case 'victoria': case 'derbi': case 'duelo': return won;
   }
 }
@@ -125,7 +126,7 @@ export function tellMatch(st: CareerState, f: Fixture, x: Facts, mine: string): 
   const won = winnerOf(f) === mine && (gf > ga || f.penalties !== null);
   const o: Outcome = { mine, other: home ? f.away : f.home, gf, ga, won, lost: !won && (gf < ga || f.penalties !== null) };
   if (story.goal && x.minutes > 0) {
-    const done = goalDone(story.goal.id, x, won);
+    const done = goalDone(story.goal.id, { ...x, ga, role: roleOf(st) }, won);
     report.goal = { id: story.goal.id, level: story.goal.level, done };
     if (done) {
       const r = goalReward(st, story.goal.level);
@@ -142,28 +143,32 @@ export function tellMatch(st: CareerState, f: Fixture, x: Facts, mine: string): 
   const duel = !rival.retired && rival.clubId === o.other;
   if (duel && x.minutes > 0) rival.versus[o.won ? 'won' : o.lost ? 'lost' : 'drawn']++;
   if (x.minutes <= 0) return;
-  const id = headline(p.archetype, x, o, duel);
-  report.press = write(st, id, { clubId: mine, otherId: o.other, score: [gf, ga], goals: x.goals, assists: x.assists });
+  const id = headline(roleOf(st), x, o, duel);
+  report.press = write(st, id, { clubId: mine, otherId: o.other, score: [gf, ga], goals: id === 'parador' ? x.deeds!.saves : id === 'ladron' ? x.deeds!.steals : x.goals, assists: x.assists });
   if (clubOf(st, p.clubId).tier < 5 && mine === p.clubId) {
     addMoment(st, { type: 'debut', clubId: mine, otherId: o.other, year: st.date.year });
     if (x.goals > 0) addMoment(st, { type: 'primer-gol', clubId: mine, otherId: o.other, year: st.date.year });
+    const last = roleOf(st);
+    if (x.cleanSheet && x.minutes >= 60 && (last === 'POR' || last === 'DFC')) addMoment(st, { type: 'primer-cero', clubId: mine, otherId: o.other, year: st.date.year });
   }
 }
 
 /** Lo más noticiable primero. */
-function headline(archetype: string, x: Facts, o: Outcome, duel: boolean): PressId {
+function headline(role: RoleId, x: Facts, o: Outcome, duel: boolean): PressId {
   if (x.red) return 'expulsion';
   if (x.goals >= 3) return 'hat-trick';
   if (duel && o.won) return 'duelo-ganado';
   if (isDerby(o.mine, o.other) && (o.won || o.lost)) return o.won ? 'derbi-ganado' : 'derbi-perdido';
   if (duel && o.lost) return 'duelo-perdido';
   if (x.goals === 2) return 'doblete';
+  if ((x.deeds?.saves ?? 0) >= S.headline.saves) return 'parador';
   if (x.rating >= 8.8) return 'exhibicion';
+  if (guards(role) && role !== 'POR' && (x.deeds?.steals ?? 0) >= S.headline.steals) return 'ladron';
   if (x.goals === 1) return o.won && o.gf - o.ga === 1 ? 'decisivo' : 'gol';
   if (x.assists > 0) return 'asistente';
   if (o.gf - o.ga >= 3) return 'goleada';
   if (o.ga - o.gf >= 3) return 'paliza';
-  if (x.cleanSheet && BACKS.includes(archetype)) return 'muro';
+  if (x.cleanSheet && guards(role)) return 'muro';
   return x.rating < 5.8 ? 'gris' : 'solido';
 }
 

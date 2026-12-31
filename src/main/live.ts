@@ -25,6 +25,8 @@ import type { Room } from './net.ts';
 import { Pace } from './pace.ts';
 import { bindTouch, goWide, hasGamepad, isTouch } from './touch.ts';
 import { lineupPanel } from '../ui/lineups.ts';
+import { plotLine } from '../ui/plot.ts';
+import { MatchNotes } from '../app/plot.ts';
 import { endPanel, showBanner, matchShell, padLabels, pausePanel, showPower, updateGoal, updateHud } from '../ui/hud.ts';
 
 const { tickDt: TICK, maxTicksPerFrame, goalSeconds: GOAL } = BALANCE_CONFIG.match;
@@ -81,7 +83,6 @@ export class LiveMatch {
   /** Dos personas con los dedos en la misma pantalla. */
   private readonly duo: boolean;
 
-  /** `rival`: mandos de la segunda persona en un partido rápido. */
   /** Una llamada o cambiar de pestaña pausa el partido. */
   private readonly onHide = () => { if (document.hidden && !this.ended) this.setPaused(true); };
 
@@ -104,8 +105,7 @@ export class LiveMatch {
     this.resize();
     window.addEventListener('resize', this.onResize);
     this.controls.clear();
-    this.controls.enabled = true;
-    if (this.rival) { this.rival.clear(); this.rival.enabled = true; }
+    this.controls.enabled = true; if (this.rival) { this.rival.clear(); this.rival.enabled = true; }
     this.controls.onPause = () => this.setPaused(!this.paused);
     bindTouch(this.controls, this.rival);
     void goWide();
@@ -130,7 +130,7 @@ export class LiveMatch {
   private wait(on: boolean): void {
     this.waiting = on;
     document.querySelector('.match')!.classList.toggle('waiting', on);
-    document.getElementById('overlay')!.innerHTML = on ? lineupPanel(lineupView(this.game.view()!, this.game.match!), this.cup()) : '';
+    document.getElementById('overlay')!.innerHTML = on ? lineupPanel(lineupView(this.game.view()!, this.game.match!), this.cup(), this.game.quick ? '' : plotLine(this.game.view()!)) : '';
   }
   private cup(): string { const m = this.game.match!; return this.game.quick ? 'Amistoso' : competitionName(this.game.view()!, m.competitionId, m.teams.local.clubId); }
   /** De las alineaciones al campo: con la salida de los equipos o directo al saque. */
@@ -215,8 +215,7 @@ export class LiveMatch {
       if (this.cinema.on) return;
     }
     this.spot = direct(this.scene, match, dt, this.spot);
-    this.scene.fade = this.dark;
-    this.scene.charge = this.controls.power;
+    this.scene.fade = this.dark; this.scene.charge = this.controls.power;
     showPower(this.controls.power);
     if (this.duo) showPower(this.rival!.power, '2');
     if (!this.paused || !this.still) this.scene.draw(match, this.visuals, this.paused ? 0 : this.ended ? dt : flow, this.paused ? 0 : dt);
@@ -234,6 +233,8 @@ export class LiveMatch {
       updateGoal(dareView(this.game.dare) ?? goal);
       if (this.game.dare && this.game.dare.state !== this.dared) this.dareTurn(this.game.dare.state);
       if (goal?.done && goal.sure && !this.goalDone) { this.goalDone = true; this.toast('🎯 Objetivo cumplido'); }
+      const note = this.game.quick ? null : this.notes.next(match);
+      if (note?.title) this.banner(note.title, note.text); else if (note) this.toast(note.text);
       this.scene.minimap(document.getElementById('minimap') as HTMLCanvasElement, match, this.visuals);
       const heat = this.scene.camera.tension;
       this.crowd.update(match, heat, dt, this.paused);
@@ -309,6 +310,7 @@ export class LiveMatch {
   }
 
   private warned = -1;
+  private readonly notes = new MatchNotes();
   private dared = '';
   /** Salta un reto, o se resuelve. */
   private dareTurn(state: string): void {
@@ -331,8 +333,7 @@ export class LiveMatch {
       else if (e.type === 'falta' || e.type === 'fuera-de-juego') { this.sound.whistle(); this.toast(e.text); }
       else if (e.text) this.toast(`${e.text} · ${e.who}`, e.type);
     }
-    this.seen = m.events.length;
-    if (fresh.length) this.desk.call(fresh);
+    this.seen = m.events.length; if (fresh.length) this.desk.call(fresh);
     if (m.coach?.warned && m.coach.warned.at !== this.warned) { this.warned = m.coach.warned.at; this.toast(HOOK_WARNING[m.coach.warned.why]); }
     if (m.userId && !m.controlledPlayerId && !this.ended && !this.news.length) {
       // Expulsado o sustituido: el resto se juega solo.
@@ -382,8 +383,7 @@ export class LiveMatch {
     updateHud(hudView(this.game.view()!, this.mine));
     document.getElementById('banner')!.className = '';
     const [state, m, overlay] = [this.game.view()!, this.mine, document.getElementById('overlay')!];
-    this.talk?.stop();
-    this.talk = null;
+    this.talk?.stop(); this.talk = null;
     if (this.game.needsShootout()) overlay.innerHTML = endPanel(hudView(state, m), title, true);
     else this.after = new LiveAfter(overlay, hudView(state, m), afterView(state, m, this.game.quick !== null), m.pitch, title);
     overlay.querySelector<HTMLButtonElement>('.btn.go')?.focus();

@@ -38,6 +38,7 @@ export function hudView(st: CareerState, m: MatchState) {
     penalty: m.penalty != null,
     corner: m.cornerAim != null && controlled !== undefined && m.ballOwnerId === controlled.id,
     aerial: controlled !== undefined && aerialFor(m, controlled),
+    keeper: controlled?.position === 'POR', shot: m.shot !== null && m.shot.side !== side,
     rivalHas: m.players.some((p) => p.id === m.ballOwnerId && p.side !== side),
     owns: controlled !== undefined && m.ballOwnerId === controlled.id,
   };

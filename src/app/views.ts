@@ -1,3 +1,5 @@
+import { PLOTS } from '../config/plots.ts';
+import { currentPlot } from '../engine/career/plot.ts';
 import { missing, parentOf } from '../engine/career/academy.ts';
 import { YOUTH } from '../data/youth.ts';
 import { SECOND_KITS } from '../data/kits.ts';
@@ -47,7 +49,7 @@ export function playerView(st: CareerState) {
     energy: Math.round(p.energy), morale: Math.round(p.morale), care: Math.round(p.physicalCare), form: mood(p.form), charisma: Math.round(p.charisma), reputation: Math.round(p.reputation),
     status: STATUS[p.squadStatus], bank: euros(p.bank), value: euros(userValue(st)), nation: CATALOG.nations.find((n) => n.id === p.nationality)?.name ?? '',
     club: clubView(clubOf(st, p.clubId)), loan: st.contract.kind === 'cesion', academy: academyText(st),
-    attributes: (Object.keys(ATTRIBUTE_NAMES) as AttributeKey[]).filter((k) => k !== 'goalkeeping' || p.archetype === 'POR').map((k) => ({ name: ATTRIBUTE_NAMES[k], value: Math.round(p.attributes[k]) })),
+    attributes: (Object.keys(ATTRIBUTE_NAMES) as AttributeKey[]).filter((k) => (p.archetype === 'POR' ? !['finishing', 'dribbling', 'tackling', 'setPieces'].includes(k) : k !== 'goalkeeping')).map((k) => ({ name: ATTRIBUTE_NAMES[k], value: Math.round(p.attributes[k]) })),
     relations: [['DT', 'coach'], ['Vestuario', 'dressingRoom'], ['Afición', 'fans'], ['Prensa', 'press'], ['Directiva', 'board'], ['Los tuyos', 'innerCircle']]
       // En el barrio no hay ni prensa ni directiva que contentar.
       .filter(([, key]) => !isYouth(st) || (key !== 'press' && key !== 'board'))
@@ -70,7 +72,9 @@ export function nextMatchView(st: CareerState) {
   const role = userRole(st);
   const p = st.player;
   const away = f.home === userTeamId(st, currentSlot(st)!);
-  const style = STYLES[styleOf(clubOf(st, away ? f.away : f.home))];
+  // Si hoy el rival cambia de plan, se cuenta el de hoy.
+  const plot = currentPlot(st);
+  const style = STYLES[(plot && PLOTS[plot.id].mods.style) ?? styleOf(clubOf(st, away ? f.away : f.home))];
   return {
     style, competition: competitionName(st, f.competitionId), round: roundName(st, f.competitionId, f.round),
     home: clubView(clubOf(st, f.home)), away: clubView(clubOf(st, f.away)), street: isStreet(st), canPlay: role !== 'fuera',

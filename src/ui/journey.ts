@@ -31,8 +31,8 @@ export function agentPanel(st: CareerState): string {
 }
 export function numberPanel(st: CareerState): string {
   const n = numberView(st);
-  return `<section class="panel number"><h3>Tu dorsal <span>${n.mine}</span></h3><p class="fine">${n.ten === null ? 'Llevas el 10. Todos los niños lo piden.' : n.ten === 'libre' ? 'El 10 está libre.' : `El 10 es de ${esc(n.ten.name)} (${n.ten.ovr}). Para quitárselo: ser titular, tener al DT contigo y rendir más.`}</p>
-  <div class="row"><label class="short">Número<input id="f-number" type="number" min="1" max="99" value="${n.mine === 10 ? 9 : 10}" ${n.asked ? 'disabled' : ''}></label>${btn('number', n.asked ? 'Ya pediste este curso' : 'Pedir dorsal', { off: n.asked })}</div></section>`;
+  return `<section class="panel number"><h3>Tu dorsal <span>${n.mine}</span></h3><p class="fine">${n.ten === null ? `Llevas el ${n.star}. ${n.star === 1 ? 'La portería es tuya.' : 'Todos los niños lo piden.'}` : n.ten === 'libre' ? `El ${n.star} está libre.` : `El ${n.star} es de ${esc(n.ten.name)} (${n.ten.ovr}). Para quitárselo: ser titular, tener al DT contigo y rendir más.`}</p>
+  <div class="row"><label class="short">Número<input id="f-number" type="number" min="1" max="99" value="${n.mine === n.star ? n.star + 11 : n.star}" ${n.asked ? 'disabled' : ''}></label>${btn('number', n.asked ? 'Ya pediste este curso' : 'Pedir dorsal', { off: n.asked })}</div></section>`;
 }
 /** Antes de colgar las botas. */
 export function goodbye(st: CareerState): string {

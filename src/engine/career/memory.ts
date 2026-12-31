@@ -2,6 +2,7 @@ import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { CareerState, Club, Memory, SquadPlayer } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
+import { roleOf } from './roles.ts';
 import { currentSlot, isNational, nextUserFixture } from './schedule.ts';
 import { clubOf, inLeague, makeSquadPlayer, userOvr, isMinor } from './world.ts';
 
@@ -27,9 +28,9 @@ export function plant(st: CareerState, eventId: string | null | undefined, who: 
 export function pledge(st: CareerState, to: 'prensa' | 'dt', who: string): boolean {
   const m = memoryOf(st);
   if (m.pledge) return false;
-  const a = st.player.archetype;
-  const kind = a === 'DC' || a === 'EXT' ? 'goles' : a === 'MC' ? 'participar' : 'victorias';
-  m.pledge = { to, who, kind, need: M.pledge.need, done: 0, left: M.pledge.matches, clubId: st.player.clubId, ...(st.player.injury ? { hurt: true as const } : {}) };
+  const a = roleOf(st);
+  const kind = a === 'DC' || a === 'EXT' ? 'goles' : a === 'MC' || a === 'MCO' ? 'participar' : a === 'MCD' ? 'victorias' : 'ceros';
+  m.pledge = { to, who, kind, need: kind === 'ceros' ? M.pledge.sheets : M.pledge.need, done: 0, left: M.pledge.matches, clubId: st.player.clubId, ...(st.player.injury ? { hurt: true as const } : {}) };
   return true;
 }
 /** Una buena charla de vestuario hace un amigo; las siguientes lo afianzan. */
@@ -53,7 +54,7 @@ export function remember(st: CareerState, hurt = false): void {
   const p = m.pledge;
   const now = st.player.injury !== null;
   // Lesionado no se falta a la palabra: lo que no juegas no cuenta, y quien te oyó lo entiende.
-  const out = p && r && ((hurt && r.minutes === 0) || (!hurt && now && p.done + (p.kind === 'victorias' ? 0 : r.goals + (p.kind === 'participar' ? r.assists : 0)) < p.need));
+  const out = p && r && ((hurt && r.minutes === 0) || (!hurt && now && p.done + (p.kind === 'victorias' || p.kind === 'ceros' ? 0 : r.goals + (p.kind === 'participar' ? r.assists : 0)) < p.need));
   if (out) {
     if (!hurt) p.done += p.kind === 'goles' ? r.goals : p.kind === 'participar' ? r.goals + r.assists : 0;
     if (!p.hurt && now) {
@@ -64,14 +65,14 @@ export function remember(st: CareerState, hurt = false): void {
   } else if (p && r) {
     delete p.hurt;
     const mine = r.home === st.player.clubId || r.home.startsWith('nat-') && r.home === `nat-${st.player.nationality}` ? 0 : 1;
-    p.done += p.kind === 'goles' ? r.goals : p.kind === 'participar' ? r.goals + r.assists : Number(r.score[mine]! > r.score[1 - mine]!);
+    p.done += p.kind === 'goles' ? r.goals : p.kind === 'participar' ? r.goals + r.assists : p.kind === 'ceros' ? Number(r.minutes > 0 && r.score[1 - mine]! === 0) : Number(r.score[mine]! > r.score[1 - mine]!);
     p.left--;
     const kept = p.done >= p.need;
     if (p.to === 'dt' && p.clubId !== st.player.clubId) m.pledge = null;
     else if (kept || p.left <= 0) {
       m.pledge = null;
       if (kept) m.kept++; else m.broken++;
-      const deed = `${p.need} ${{ goles: 'goles', participar: 'goles o asistencias', victorias: 'victorias' }[p.kind]} en ${M.pledge.matches} partidos`;
+      const deed = `${p.need} ${{ goles: 'goles', participar: 'goles o asistencias', victorias: 'victorias', ceros: 'portería a cero' }[p.kind]} en ${M.pledge.matches} partidos`;
       note(st, `${kept ? 'Cumpliste' : 'No cumpliste'} lo prometido ${p.to === 'dt' ? 'al DT' : 'a la prensa'}: ${deed}.`);
       raise(`promesa-${kept ? 'cumplida' : 'rota'}-${p.to}`, p.who, { deed });
       return;

@@ -3,7 +3,7 @@ import type { Look } from './match.ts';
 
 /** Algo que volverá: el hecho ya pasó, la consecuencia espera su fecha. */
 export interface Echo { eventId: string; who: string; due: number; year: number; clubId: ClubId }
-export type PromiseKind = 'goles' | 'participar' | 'victorias';
+export type PromiseKind = 'goles' | 'participar' | 'victorias' | 'ceros';
 export interface Pledge { to: 'prensa' | 'dt'; who: string; kind: PromiseKind; need: number; done: number; left: number; clubId: ClubId; /** Ya se habló de tu lesión: la promesa espera sin contar partidos. */ hurt?: true }
 export interface Friend { id: PlayerId; name: string; look: Look; clubId: ClubId; bond: number; /** Curso en que ya os enfrentasteis. */ faced: number }
 /** Alguien de tu equipo: partidos juntos y goles a medias. */

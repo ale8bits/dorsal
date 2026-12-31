@@ -3,6 +3,7 @@ import type { MatchPlayer, MatchState } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { bell, bySkill, byId, dirOf, dist, goalOf, has, isKeeper, nearestRival, rnd, emote, saveKind } from './geometry.ts';
 import { isControlled, isHuman } from './duel.ts';
+import { ballGained, played } from './flow.ts';
 import { minuteOf, pass, shoot } from './kicks.ts';
 import { awardFoul, awardOffside, cardFor, hurt } from './rules.ts';
 import { MATCHDAY } from '../../config/matchday.ts';
@@ -10,6 +11,8 @@ import { playOn } from './advantage.ts';
 import { aiMove, airMove, follow, letsDrop } from './aerial.ts';
 import { strictness } from './referee.ts';
 import { shotEnded, trackOf } from './track.ts';
+import { credit } from './roles.ts';
+import { RATE } from '../../config/roles.ts';
 
 const M = BALANCE_CONFIG.match;
 const FX = BALANCE_CONFIG.skills.fx;
@@ -33,11 +36,13 @@ export function gainBall(s: MatchState, p: MatchPlayer): void {
       s.lastPasser = { fromId: passer.id, toId: p.id, clock: s.clock };
     } else if (s.pass.side !== p.side) {
       p.rating += 0.08;
-      if (mine) mine.steals++;
+      credit(p, 'steal');
+      if (mine) { mine.steals++; played(s, p, 'robo'); }
       if (passer) passer.rating -= 0.04;
       s.lastPasser = null;
     }
   }
+  ballGained(s, p);
   // En su área, el portero la coge con las manos, salvo que se la ceda un compañero.
   if (isKeeper(p)) p.hands = ownBox(s, p) && !(s.pass?.side === p.side);
   // Alto se baja con el pecho; por abajo, si viene fuerte, se amansa con la suela.
@@ -97,7 +102,7 @@ export function resolveLooseBall(s: MatchState): void {
     const cared = mate && (human || isHuman(s, p));
     // El disparo de un compañero se deja pasar.
     if (s.shot?.side === p.side && s.shot.shooterId !== p.id && speed > 9) continue;
-    const extra = (p.heading ? H.reach : 0) + (intended ? M.assist.reach : mate && stray ? M.assist.stray : 0);
+    const extra = (p.heading ? H.reach : 0) + (intended ? M.assist.reach : mate && stray ? M.assist.stray : 0) + (s.pass && s.pass.side !== p.side && has(s, p, 'anticipo') ? FX.anticipo : 0);
     if (d > (human && !mate && p.side !== passer.side ? M.assist.rivalReach : M.player.controlRadius + extra)) continue;
     if (s.pass?.side === p.side && s.pass.offside.includes(p.id)) { awardOffside(s, p); return; }
     if (p.heading && p.action !== 'barrida' && far(s, p, d)) continue;
@@ -196,7 +201,7 @@ function keeperTouch(s: MatchState, p: MatchPlayer, d: number, speed: number): b
   const shot = s.shot && s.shot.side !== p.side ? s.shot : null;
   if (!shot) {
     if (d > 1.3 || b.z > 2.6) return false;
-    if (speed > 6 && byId(s, s.lastTouchId)?.side !== p.side) p.rating += 0.05;
+    if (speed > 6 && byId(s, s.lastTouchId)?.side !== p.side) p.rating += b.z > 1 ? RATE.claim : 0.05;
     const high = b.z;
     gainBall(s, p);
     // Por alto la baja del aire; rasa, se agacha a por ella.
@@ -204,17 +209,20 @@ function keeperTouch(s: MatchState, p: MatchPlayer, d: number, speed: number): b
     p.think = 1.2;
     return true;
   }
-  const reach = bySkill(g.reach, p.skill.goalkeeping) * (p.action === 'estirada' ? 1 : 0.62) * (shot.dive ? 1.5 : 1);
+  const reach = bySkill(g.reach, p.skill.goalkeeping) * (p.action === 'estirada' ? 1 : 0.62) * (shot.dive ? 1.5 : 1) * (has(s, p, 'reflejos') ? FX.reflejos[1]! : 1);
   // Se decide cuando el balón pasa a su altura, no antes.
   if (shot.keeperActed || Math.abs(b.x - p.pos.x) > 0.8 || d > reach) return false;
   if (shot.dive && (Math.abs(b.y) > s.pitch.goalWidth / 2 || b.z > s.pitch.goalHeight)) return false;
   shot.keeperActed = true;
   p.save = saveKind(b.y - p.pos.y, b.z);
   const stretch = Math.hypot(b.y - p.pos.y, Math.max(0, b.z - 1.5)) / reach;
-  const chance = shot.dive ? shot.dive.save : bySkill(g.save, p.skill.goalkeeping) - stretch * g.stretchPenalty - Math.max(0, speed - 18) * g.speedPenalty
+  // Fuera de la línea y con el balón cerca, quien sabe achicar tapa casi todo.
+  const tight = Math.abs(p.pos.x + dirOf(p.side) * s.pitch.length / 2) > 2.2 && has(s, p, 'achique') ? FX.achique : 0;
+  const chance = shot.dive ? shot.dive.save + (has(s, p, 'parapenaltis') && shot.dive.save > 0 ? FX.parapenaltis : 0) : tight + bySkill(g.save, p.skill.goalkeeping) - stretch * g.stretchPenalty - Math.max(0, speed - 18) * g.speedPenalty
     - (p.energy < 30 ? 0.05 : 0) - (shot.tricky ?? 0) + (s.bite?.side === p.side && !shot.dive ? s.bite.gloves ?? 0 : 0) + (has(s, p, 'muralla') ? FX.muralla : 0);
   if (rnd(s) > chance || (!shot.dive && rnd(s) < bySkill(g.errorChance, p.skill.goalkeeping))) { p.touchLock = 0.5; return false; }
   p.rating += 0.3 + shot.xg * 0.5;
+  if (s.flow && p.id === s.userId) s.flow.deeds.saves++;
   shotEnded(s, 'parada');
   s.events.push({ minute: minuteOf(s), type: 'parada', side: p.side, playerId: p.id });
   emote(byId(s, shot.shooterId), 'lamento', 1.8);
@@ -266,8 +274,9 @@ export function tryTackle(s: MatchState, p: MatchPlayer, slide: boolean): void {
   if (rnd(s) < foulChance * strictness(s, p.side)) { const card = cardFor(s, slide, p.side); if (!playOn(s, p, owner, slide, card)) awardFoul(s, p, owner, slide, card); return; }
   if (rnd(s) < chance) {
     const mine = trackOf(s, p);
-    if (mine) mine.steals++;
+    if (mine) { mine.steals++; played(s, p, 'robo'); }
     p.rating += 0.12;
+    credit(p, 'steal');
     owner.rating -= 0.05;
     owner.touchLock = 0.55;
     owner.actionLock = 0.2;

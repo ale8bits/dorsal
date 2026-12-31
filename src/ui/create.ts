@@ -1,32 +1,49 @@
 import { POSITION } from '../app/labels.ts';
-import { ARCHETYPE_OF, POSITION_TEXT, type startOptions } from '../app/setup.ts';
+import type { StartDraft, StartView } from '../app/origin.ts';
+import { ARCHETYPE_OF, POSITION_TEXT } from '../app/setup.ts';
 import type { Position } from '../types/index.ts';
 import { btn, crest, esc, HAIR_NAMES, HAIRS, hero, SKINS } from './kit.ts';
 
-export interface Draft { name: string; nationId: string; position: Position; roll: number; look: { skin: number; hair: number; hairColor: number; boots: number }; clubId: string; aliases: boolean; heir?: { child: 'hijo' | 'hija'; parent: string; legacy: number } | undefined }
+export interface Draft { name: string; nationId: string; position: Position; roll: number; look: { skin: number; hair: number; hairColor: number; boots: number }; clubId: string; aliases: boolean; start: StartDraft; heir?: { child: 'hijo' | 'hija'; parent: string; legacy: number } | undefined }
 
 /** El campo visto desde arriba, atacando hacia arriba: se toca el puesto. */
 const board = (on: Position): string => `<div class="posboard" role="group" aria-label="Elige tu posición"><i class="mid"></i><i class="box"></i><i class="box own"></i>
   ${(Object.keys(ARCHETYPE_OF) as Position[]).map((p) => `<button data-cmd="position" data-arg="${p}" class="spot ${p === on ? 'on' : ''}" style="left:${POSITION_TEXT[p]!.x}%;top:${POSITION_TEXT[p]!.y}%" aria-pressed="${p === on}" title="${POSITION[p]}">${p}</button>`).join('')}</div>`;
 
-export function create(d: Draft, nations: { id: string; name: string }[], { league, clubs }: ReturnType<typeof startOptions>): string {
-  const club = clubs.find((c) => c.id === d.clubId) ?? clubs[0]!;
+const option = (id: string, label: string, on: boolean): string => `<option value="${esc(id)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
+/** Cómo y cuándo empiezas. La siguiente generación siempre sale del barrio. */
+const beginnings = (v: StartView): string => `<h3>¿Cómo empiezas?</h3>
+    <div class="origins">${v.cards.map((c) => `<button data-cmd="origin" data-arg="${c.id}" class="type ${c.on ? 'on' : ''}" aria-pressed="${c.on}"><b>${esc(c.name)}</b><small>${esc(c.text)}</small></button>`).join('')}</div>
+    <h3>¿Cuándo?</h3><div class="chips when">${v.whens.map((w) => `<button data-cmd="when" data-arg="${w.id}" class="chip ${w.on ? 'on' : ''}" aria-pressed="${w.on}">${esc(w.name)}</button>`).join('')}<span class="fine">${esc(v.whens.find((w) => w.on)!.text)}</span></div>`;
+const custom = (d: Draft, v: StartView): string => (!v.custom ? '' : `<div class="chips"><span>Edad</span>${v.custom.ages.map((a) => `<button class="chip ${a === d.start.age ? 'on' : ''}" data-cmd="age" data-arg="${a}">${a}</button>`).join('')}</div>
+    ${v.street ? '<p class="fine">Con 15 años empiezas en el barrio: tu nivel lo dirá la cancha.</p>' : `<div class="chips"><span>Nivel</span>${v.custom.levels.map((l) => `<button class="chip ${l === d.start.ovr ? 'on' : ''}" data-cmd="level" data-arg="${l}">${l}</button>`).join('')}</div>`}`);
+const clubList = (v: StartView): string => `<label>${v.players ? 'Club' : 'O cualquier otro'}<select id="f-club">${v.groups.map((g) => `<optgroup label="${esc(g.league)}">${g.clubs.map((c) => option(c.id, c.name, c.id === v.club.id)).join('')}</optgroup>`).join('')}</select></label>`;
+
+function clubs(v: StartView): string {
+  if (v.players) return `<h3>¿Quién quieres ser?</h3><div class="row">${clubList(v)}<label>Futbolista<select id="f-real">${v.players.map((p) => option(p.id, `${p.name} · ${p.position} · ${p.ovr}`, p.name === v.name)).join('')}</select></label></div><p class="fine">${esc(v.say)}</p>`;
+  return `<h3>Te quieren tres equipos ${v.league ? `<span>${esc(v.league)}</span>` : ''}</h3>
+    <div class="teams">${v.clubs.map((c) => `<button data-cmd="club" data-arg="${c.id}" class="type ${c.id === v.club.id ? 'on' : ''}" aria-pressed="${c.id === v.club.id}">${crest(c, 40)}<b>${esc(c.name)}</b><small>${esc(c.say)}</small>${'jersey' in c ? `<em>Te dan el ${c.jersey}</em>` : `<em>Nivel ${c.ovr}</em>`}</button>`).join('')}</div>
+    ${v.street ? '<p class="fine">El dorsal lo pone el club. Juega unos partidos y podrás pedir otro.</p>' : `<div class="row">${clubList(v)}<p class="fine">${esc(v.club.name)}: ${esc(v.say)}</p></div>`}`;
+}
+
+export function create(d: Draft, nations: { id: string; name: string }[], v: StartView): string {
   const dots = (cmd: string, list: string[], on: number) => list.map((c, i) => `<button class="dot ${i === on ? 'on' : ''}" style="background:${c}" data-cmd="${cmd}" data-arg="${i}" aria-label="Opción ${i + 1}"></button>`).join('');
+  const own = !v.players && !v.legends;
   return `<main class="create">
-  <section class="stage">${hero(d.look, club, club.jersey, { size: 380, mood: 'corre', keeper: d.position === 'POR' })}<h2>${esc(d.name || 'Sin nombre')}</h2><p>15 años · ${esc(POSITION[d.position])}</p></section>
+  <section class="stage">${hero(v.look, v.club, v.jersey, { size: 380, mood: 'corre', keeper: v.position === 'POR' })}<h2>${esc(v.name || 'Sin nombre')}</h2><p>${v.age} años · ${esc(POSITION[v.position])}${v.ovr ? ` · Nivel ${v.ovr}` : ''}</p></section>
   <section class="panel form">
-    <h1>${d.heir ? 'La siguiente generación' : 'Crea tu futbolista'}</h1>${d.heir ? `<p class="note">${d.heir.child === 'hija' ? 'Hija' : 'Hijo'} de ${esc(d.heir.parent)}. Su legado de ${d.heir.legacy} sube tu techo y también lo que se espera de ti.</p>` : ''}
-    <div class="row"><label>Nombre<input id="f-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
-    <label>País<select id="f-nation">${nations.map((n) => `<option value="${n.id}" ${n.id === d.nationId ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label></div>
+    <h1>${d.heir ? 'La siguiente generación' : 'Nueva carrera'}</h1>${d.heir ? `<p class="note">${d.heir.child === 'hija' ? 'Hija' : 'Hijo'} de ${esc(d.heir.parent)}. Su legado de ${d.heir.legacy} sube tu techo y también lo que se espera de ti.</p>` : beginnings(v)}
+    ${custom(d, v)}
+    ${v.legends ? `<h3>¿Quién vuelve?</h3><label>Leyenda<select id="f-legend">${v.legends.map((l) => option(l.id, `${l.name} · ${l.position}`, l.name === v.name)).join('')}</select></label>` : ''}
+    ${own ? `<div class="row"><label>Nombre<input id="f-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
+    <label>País<select id="f-nation">${nations.map((n) => option(n.id, n.name, n.id === d.nationId)).join('')}</select></label></div>
     <h3>¿Dónde juegas?</h3>
-    <div class="where">${board(d.position)}<div class="job"><b>${esc(POSITION[d.position])}</b><p>${esc(POSITION_TEXT[d.position]!.text)}</p><p class="fine">Toca otro puesto del campo para cambiar. Atacas hacia arriba.</p></div></div>
-    <h3>Te quieren tres equipos <span>${esc(league)}</span></h3>
-    <div class="teams">${clubs.map((c) => `<button data-cmd="club" data-arg="${c.id}" class="type ${c.id === club.id ? 'on' : ''}" aria-pressed="${c.id === club.id}">${crest(c, 40)}<b>${esc(c.name)}</b><small>${esc(c.say)}</small><em>Te dan el ${c.jersey}</em></button>`).join('')}</div>
-    <p class="fine">El dorsal lo pone el club. Juega unos partidos y podrás pedir otro.</p>
-    <h3>Aspecto</h3>
+    <div class="where">${board(d.position)}<div class="job"><b>${esc(POSITION[d.position])}</b><p>${esc(POSITION_TEXT[d.position]!.text)}</p><p class="fine">Toca otro puesto del campo para cambiar. Atacas hacia arriba.</p></div></div>` : ''}
+    ${clubs(v)}
+    ${own ? `<h3>Aspecto</h3>
     <div class="look"><span>Piel</span>${dots('skin', SKINS, d.look.skin)}</div>
-    <div class="look"><span>Pelo</span><button class="chip" data-cmd="hair" data-arg="1">${HAIR_NAMES[d.look.hair]} ›</button>${dots('haircolor', HAIRS, d.look.hairColor)}</div>
-    ${d.heir ? '' : `<label class="check"><input type="checkbox" id="f-alias" ${d.aliases ? 'checked' : ''}> Usar clubes y jugadores ficticios</label>`}
-    <div class="actions">${btn(d.heir ? 'resume' : 'title', 'Volver')}${btn('start', 'Empezar en el barrio', { tone: 'go' })}</div>
+    <div class="look"><span>Pelo</span><button class="chip" data-cmd="hair" data-arg="1">${HAIR_NAMES[d.look.hair]} ›</button>${dots('haircolor', HAIRS, d.look.hairColor)}</div>` : ''}
+    ${d.heir || v.players ? '' : `<label class="check"><input type="checkbox" id="f-alias" ${d.aliases ? 'checked' : ''}> Usar clubes y jugadores ficticios</label>`}
+    <div class="actions">${btn(d.heir ? 'resume' : 'title', 'Volver')}${btn('start', v.street ? 'Empezar en el barrio' : `Empezar en ${v.club.name}`, { tone: 'go' })}</div>
   </section></main>`;
 }

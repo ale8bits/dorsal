@@ -11,6 +11,8 @@ export const PRACTICE = {
   freeKick: { depth: [18, 21, 24], side: [-11, 0, 11] },
   /** De portero: desde dónde te tiran y con cuánta fuerza. */
   shooter: { from: [12, 22], wide: 12, wait: 1.1, power: { no: 0.3, suave: 0.3, normal: 0.52, crack: 0.78 } },
+  /** Los demás ejercicios de portero: por dónde van de difíciles. */
+  guard: { no: 0, suave: 0, normal: 2, crack: 5 },
   chase: 4.5,
   slow: 0.4,
 } as const;

@@ -5,7 +5,7 @@ import { TALKS } from '../data/talks.ts';
 import { acceptOffer, renegotiateClause, type OfferResult } from '../engine/career/contracts.ts';
 import { applyEffects, chooseEvent, resolveDecision } from '../engine/career/drama.ts';
 import { completeWorld, hydrateCareer } from '../engine/career/hydrate.ts';
-import { advance, leaveMarket, performanceOf, prepareMatch, settleMatchday, userRole } from '../engine/career/matchday.ts';
+import { advance, leaveMarket, performanceOf, prepareMatch, settleMatchday, userRole, isStreet } from '../engine/career/matchday.ts';
 import { shop } from '../engine/career/life.ts';
 import { equipped, useSkill } from '../engine/career/skills.ts';
 import { publish } from '../engine/career/social.ts';
@@ -16,12 +16,15 @@ import { askNumber } from '../engine/career/number.ts';
 import { endCareer, farewellMatch } from '../engine/career/farewell.ts';
 import { checkDare, dareMinute, openDare } from '../engine/match/dare.ts';
 import { closeReview, sayGoodbye, startSeason } from '../engine/career/season.ts';
+import { openPlot, prepare } from '../engine/career/plot.ts';
 import { openWeek, dismissMoment, storyOf } from '../engine/career/story.ts';
-import { currentSlot, isKnockout, nextUserFixture, userTeamId } from '../engine/career/schedule.ts';
+import { currentSlot, isKnockout, nextUserFixture, userTeamId, isNational } from '../engine/career/schedule.ts';
 import { teamSheet } from '../engine/career/squads.ts';
 import { answerTalk, nextTalk, startTalk, type Conversation } from '../engine/career/talk.ts';
-import { blocked, doWeekAction, physio, returnEarly, type Focus, type WeekAction } from '../engine/career/week.ts';
-import { clubOf, createCareer, type CareerOptions } from '../engine/career/world.ts';
+import { blocked, doWeekAction, physio, returnEarly, type WeekAction } from '../engine/career/week.ts';
+import { drillOf, roleOf } from '../engine/career/roles.ts';
+import { beginCareer } from '../engine/career/origin.ts';
+import { clubOf, type CareerOptions } from '../engine/career/world.ts';
 import { createDrill, drillQuality, stepDrill, type Drill } from '../engine/match/drills.ts';
 import { lineOf } from '../engine/match/formations.ts';
 import { minuteOf } from '../engine/match/kicks.ts';
@@ -42,7 +45,7 @@ import { bootColor } from './life.ts';
 import { extrasOf } from './after.ts';
 import { makeCaptain } from '../engine/match/captain.ts';
 import { answerHalftime } from '../engine/match/halftime.ts';
-import type { AskId, CareerState, Dare, MoveRequest, ClausePolicy, Difficulty, DramaEffects, DrillType, HalftimeId, MatchInput, MatchState, PostKind, TalkKind, SwitchMode, MatchReport } from '../types/index.ts';
+import type { AskId, CareerState, Dare, MoveRequest, ClausePolicy, Difficulty, DramaEffects, DrillType, Focus, HalftimeId, MatchInput, MatchState, PostKind, TalkKind, SwitchMode, MatchReport } from '../types/index.ts';
 
 /** Lo que `platform` ofrece para guardar. */
 export interface SavePort {
@@ -113,9 +116,7 @@ export class Game {
 
   start(options: CareerOptions): void {
     this.backup();
-    this.state = createCareer(CATALOG, options);
-    startSeason(this.state);
-    advance(this.state);
+    this.state = beginCareer(CATALOG, options);
     this.persist();
   }
   private backup(): void {
@@ -148,7 +149,9 @@ export class Game {
     storyOf(st);
     const f = nextUserFixture(st);
     const slot = currentSlot(st);
-    if (st.phase === 'semana' && f && slot) openWeek(st, f, userRole(st), userTeamId(st, slot));
+    if (st.phase !== 'semana' || !f || !slot) return;
+    openWeek(st, f, userRole(st), userTeamId(st, slot));
+    openPlot(st, f, userRole(st), userTeamId(st, slot), !isNational(slot) && isStreet(st));
   }
   exportText(): string { return this.state ? serializeCareer(this.state) : ''; }
 
@@ -180,14 +183,15 @@ export class Game {
     if (!st || st.phase !== 'semana') return false;
     const reason = blocked(st, 'entrenar');
     if (reason) { this.message = reason; return false; }
-    this.openDrill(focus === 'fisico' ? 'circuito' : focus === 'tactica' ? 'pases' : focus === 'balon-parado' ? 'faltas' : st.player.archetype === 'POR' ? 'paradas' : 'regates');
+    this.openDrill(drillOf(st, focus), focus);
     return true;
   }
-  tutorial(): void { if (this.state) this.openDrill('tutorial'); }
-  private openDrill(type: DrillType): void {
+  tutorial(): void { if (this.state) this.openDrill(roleOf(this.state) === 'POR' ? 'tutorial-portero' : 'tutorial'); }
+  private openDrill(type: DrillType, focus?: Focus): void {
     const st = this.state!;
     const club = clubOf(st, st.player.clubId);
     this.drill = createDrill(type, teamSheet(st, club, 'titular', false), teamSheet(st, club, null, false), st.seed + st.season.year * 900 + st.season.cursor * 9 + st.season.actionsLeft, club.tier === 5);
+    if (focus) this.drill.focus = focus;
     this.drill.match.perks = equipped(st);
   }
   tickDrill(input: MatchInput): void { if (this.drill) stepDrill(this.drill, input); }
@@ -195,9 +199,8 @@ export class Game {
   finishDrill(): void {
     const d = this.drill;
     this.drill = null;
-    if (!d || d.type === 'tutorial') return;
-    const focus = ({ circuito: 'fisico', pases: 'tactica', faltas: 'balon-parado', paradas: 'tecnica', regates: 'tecnica' } as const)[d.type];
-    this.weekAction({ type: 'entrenar', focus, quality: drillQuality(d) });
+    if (!d?.focus) return;
+    this.weekAction({ type: 'entrenar', focus: d.focus, quality: drillQuality(d) });
   }
   rest(quality: number): boolean { return this.weekAction({ type: 'descansar', quality }); }
   beginTalk(kind: TalkKind): boolean {
@@ -212,7 +215,7 @@ export class Game {
     const [st, c] = [this.state, this.talk];
     if (!st || !c || !answerTalk(st, c, option)) return;
     // El hueco se gasta con la primera respuesta: levantarse antes no cuesta nada.
-    if (c.step === 0) st.season.actionsLeft--;
+    if (c.step === 0) { st.season.actionsLeft--; prepare(st, c.kind); }
     this.persist();
   }
   nextTalk(): void { if (this.talk && !nextTalk(this.talk)) this.talk = null; }
@@ -298,8 +301,7 @@ export class Game {
   }
   finishMatch(): void {
     if (this.quick) { this.match = this.shootout = null; return; }
-    if (!this.state || this.match?.phase !== 'final') return;
-    if (this.state.phase === 'despedida') {
+    if (!this.state || this.match?.phase !== 'final') return; if (this.state.phase === 'despedida') {
       const { score, goals } = performanceOf(this.match, this.state.player.id);
       endCareer(this.state, { score, goals });
       this.match = null;

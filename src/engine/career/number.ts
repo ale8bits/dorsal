@@ -46,11 +46,12 @@ export function askNumber(st: CareerState, n: number): { ok: true } | { ok: fals
   }
   j.askedNumber = st.season.year;
   p.jersey = n;
-  if (n === 10) {
+  const star = p.position === 'POR' ? 1 : 10;
+  if (n === star) {
     p.relationships.fans = clamp(p.relationships.fans + N.tenFans, 0, 100);
     p.reputation = clamp(p.reputation + N.tenFame, 0, 100);
     p.morale = clamp(p.morale + N.tenMorale, 0, 100);
   }
-  pushLog(st, n === 10 ? `🔟 El 10 es tuyo${owner ? `: ${owner.name} te lo cede` : ''}.` : `👕 Desde hoy llevas el ${n}${owner ? `, que era de ${owner.name}` : ''}.`);
+  pushLog(st, n === star ? `${star === 1 ? '🧤' : '🔟'} El ${star} es tuyo${owner ? `: ${owner.name} te lo cede` : ''}.` : `👕 Desde hoy llevas el ${n}${owner ? `, que era de ${owner.name}` : ''}.`);
   return { ok: true };
 }

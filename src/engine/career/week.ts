@@ -1,32 +1,27 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { AttributeKey, CareerState } from '../../types/index.ts';
+import type { AttributeKey, CareerState, Focus } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { payPhysio, rollInjury } from './health.ts';
 import { trainingFactor } from './life.ts';
+import { prepare } from './plot.ts';
 import { overall } from './rating.ts';
+import { trainingOf } from './roles.ts';
 import { clubOf } from './world.ts';
 import type { OfferResult } from './contracts.ts';
 
 const B = BALANCE_CONFIG;
-export type Focus = 'fisico' | 'tecnica' | 'tactica' | 'balon-parado';
 export type WeekAction =
   /** `quality`: 1 es un entrenamiento normal; los jugables lo mueven. */
   | { type: 'entrenar'; focus: Focus; quality?: number }
   | { type: 'descansar'; quality?: number } | { type: 'vestuario' } | { type: 'prensa' } | { type: 'familia' } | { type: 'hablar-dt' } | { type: 'plaza' };
 
-export const FOCUS: Record<Focus, readonly AttributeKey[]> = {
-  fisico: ['pace', 'stamina', 'strength'],
-  tecnica: ['finishing', 'dribbling', 'tackling', 'goalkeeping'],
-  tactica: ['passing', 'vision', 'positioning'],
-  'balon-parado': ['setPieces', 'finishing'],
-};
-
+/** Qué mejora cada sesión depende de tu puesto. */
 export function train(st: CareerState, focus: Focus, factor = 1): void {
   const p = st.player;
   const { headroom } = B.aging;
   const talent = clamp((p.potential - overall(p.attributes, p.archetype)) / headroom.divisor, headroom.min, headroom.max);
-  for (const key of FOCUS[focus]) {
-    p.attributes[key] = clamp(p.attributes[key] + B.weekly.trainingGain * talent * factor * trainingFactor(st), B.rating.attributeMin, B.rating.attributeMax);
+  for (const [key, share] of Object.entries(trainingOf(st, focus).keys) as [AttributeKey, number][]) {
+    p.attributes[key] = clamp(p.attributes[key] + B.weekly.trainingGain * share * talent * factor * trainingFactor(st), B.rating.attributeMin, B.rating.attributeMax);
   }
 }
 
@@ -66,6 +61,7 @@ export function doWeekAction(st: CareerState, action: WeekAction): OfferResult {
     case 'hablar-dt': r.coach = up(r.coach, 4); break;
   }
   st.season.actionsLeft--;
+  prepare(st, action.type === 'entrenar' ? action.focus : action.type);
   return { ok: true };
 }
 

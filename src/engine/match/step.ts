@@ -18,7 +18,10 @@ import { placeForKickoff, substitute } from './setup.ts';
 import { watchAdvantage } from './advantage.ts';
 import { prepareStrike } from './aerial.ts';
 import { assisted } from './aid.ts';
+import { stepFlow } from './flow.ts';
+import { stepPlot } from './plot.ts';
 import { trackStep } from './track.ts';
+import { stepClean } from './roles.ts';
 import { resolveLooseBall, tryTackle, ownBox } from './touch.ts';
 
 const M = BALANCE_CONFIG.match;
@@ -51,6 +54,8 @@ export function stepMatch(s: MatchState, input: MatchInput = NO_INPUT, second: M
   s.ownerImmune = Math.max(0, s.ownerImmune - DT);
   s.callForBall = Math.max(0, s.callForBall - DT);
   stepHelp(s);
+  stepFlow(s);
+  stepPlot(s);
   if (s.pass) s.pass.age += DT;
   handOver(s);
   autoSwitch(s, input, second);
@@ -76,6 +81,7 @@ export function stepMatch(s: MatchState, input: MatchInput = NO_INPUT, second: M
   if (s.takerId && s.ownerImmune <= 0) playDeadBall(s);
   if (s.tick % 6 === 0) updatePassTarget(s, input);
   trackStep(s);
+  stepClean(s);
   watchAdvantage(s);
   removeSentOff(s);
   if (s.phase === 'en-juego' && halfIsOver(s)) endHalf(s);
