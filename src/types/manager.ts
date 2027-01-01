@@ -29,7 +29,7 @@ export interface JobOffer { clubId: ClubId; left: number }
 
 export type GoalKind = 'deportivo' | 'financiero' | 'cantera' | 'aficion';
 export type GoalPriority = 'critica' | 'alta' | 'media' | 'baja';
-export type DtGoalId = 'liga' | 'copa' | 'europa' | 'saldo' | 'masa' | 'jovenes' | 'racha-casa' | 'grada' | 'ventas' | 'estrella' | 'subir';
+export type DtGoalId = 'liga' | 'copa' | 'europa' | 'saldo' | 'masa' | 'jovenes' | 'racha-casa' | 'grada' | 'ventas' | 'estrella' | 'subir' | 'clasificar' | 'torneo' | 'grupo';
 export interface DtGoal {
   id: DtGoalId; kind: GoalKind; priority: GoalPriority;
   target: number; now: number;
@@ -87,6 +87,8 @@ export interface ManagerState {
   /** `null`: sin equipo. */
   clubId: ClubId | null;
   phase: 'despacho' | 'informe' | 'cierre' | 'despido';
+  /** Simulando varios seguidos: nadie te interrumpe ni se te acaba ningún plazo. */
+  rush?: true;
   /** Fechas transcurridas en toda la partida. */
   clock: number;
   board: Percent; fans: Percent;

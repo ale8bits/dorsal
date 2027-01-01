@@ -113,7 +113,7 @@ export class LiveMatch {
     document.addEventListener('visibilitychange', this.onHide);
     this.sound.start();
     this.crowd = new Crowd(this.sound, match, crowdSize(match.pitch.boundary === 'muros' ? 5 : state.clubs.find((c) => c.id === match.teams.local.clubId)?.tier ?? 2), { local: h.home.name, visitante: h.away.name });
-    this.cinema = new Cinema(this.scene);
+    this.cinema = new Cinema(this.scene, () => this.sound.whistle());
     this.turn = match.seed % 5;
     if (match.tick === 0) this.wait(true); else this.sound.whistle(); this.seen = match.events.length;
     if (match.half === 2) {
@@ -176,7 +176,7 @@ export class LiveMatch {
   }
   private resize(): void {
     const el = document.querySelector('.match');
-    if (el) this.scene.resize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1);
+    if (el) this.scene.resize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1, isTouch());
     this.still = false;
   }
 
@@ -347,7 +347,7 @@ export class LiveMatch {
   private locker(state: NonNullable<Game['state']>, m: MatchState): void {
     this.controls.enabled = false;
     this.talk = new LiveTalk(document.getElementById('overlay')!, halftimeView(state, m), {
-      say: (id) => this.game.say(id), door: () => this.sound.door(), cheer: () => this.sound.roar(),
+      say: (id, fresh) => this.game.say(id, fresh), door: () => this.sound.door(), cheer: () => this.sound.roar(),
       done: () => { this.talk = null; this.controls.enabled = true; m.phaseTimer = Math.min(m.phaseTimer, 0.05); this.resume(); },
     });
   }

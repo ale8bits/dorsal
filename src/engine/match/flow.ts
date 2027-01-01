@@ -2,9 +2,10 @@ import { FLOW as F } from '../../config/plots.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { DeedId, Flow, MatchPlayer, MatchState, PlayKind } from '../../types/index.ts';
 import { credit } from './roles.ts';
-import { dirOf, isKeeper, isOffside, laneRisk } from './geometry.ts';
+import { dirOf, isKeeper, isOffside, laneRisk, rnd } from './geometry.ts';
 
-const { tickDt: DT } = BALANCE_CONFIG.match;
+const M = BALANCE_CONFIG.match;
+const { tickDt: DT } = M;
 export const newFlow = (): Flow => ({ chain: [], left: 0, total: 0, last: null, cold: 0, dribbles: 0, sent: null, back: null, deeds: { saves: 0, steals: 0, made: 0, beats: 0 } });
 const DEED: Partial<Record<PlayKind, DeedId>> = { robo: 'steals', hueco: 'made', centro: 'made', regate: 'beats' };
 
@@ -66,6 +67,8 @@ export function wallMate(s: MatchState, p: MatchPlayer): MatchPlayer | null {
   if (!user || user.vel.x * dirOf(user.side) < F.back.run || isOffside(s, user)) return null;
   const at = { x: user.pos.x + user.vel.x * 0.8, y: user.pos.y + user.vel.y * 0.8 };
   if (laneRisk(s, p.side, p.pos, at) > F.back.risk) return null;
+  // Si no la pides, unas veces te la devuelve y otras juega él.
+  if (s.callForBall <= 0 && rnd(s) > M.receive.ai.wall) { f.back = null; return null; }
   f.sent = { kind: 'filtrado', from: p.id, wall: true };
   return user;
 }

@@ -2,7 +2,8 @@ import { MANAGER } from '../../config/manager.ts';
 import type { CareerState, Club } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
 import type { Rng } from '../core/rng.ts';
-import { clubOf } from '../career/world.ts';
+import { clubOf, isNationId } from '../career/world.ts';
+import { callUp, nationFit } from './nation.ts';
 import { emptyAcademy, openAcademy } from './academy.ts';
 import { benches, dt, imprint, myClub, nameOf, note, pct } from './core.ts';
 import { moneyFor, signSquad } from './finance.ts';
@@ -21,6 +22,7 @@ export type FitReason = 'fama' | 'fama-corta' | 'estilo' | 'estilo-no' | 'pais' 
 export function fitOf(st: CareerState, club: Club): { score: number; reasons: FitReason[] } {
   const m = dt(st);
   const reasons: FitReason[] = [];
+  if (isNationId(club.id)) return { score: nationFit(st, club), reasons: [m.fame >= club.reputation - 6 ? 'fama' : 'fama-corta', ...(club.id.slice(4) === m.nation ? ['pais' as const] : [])] };
   const gap = m.fame - club.reputation;
   // Que te sobre prestigio ayuda poco; que te falte pesa mucho.
   let score = J.base + (gap < 0 ? gap * J.fame : gap * J.over);
@@ -39,26 +41,28 @@ export function fitOf(st: CareerState, club: Club): { score: number; reasons: Fi
 export function takeJob(st: CareerState, clubId: string, rng: Rng): void {
   const m = dt(st);
   const club = clubOf(st, clubId);
+  const country = isNationId(clubId);
   const old = myClub(st);
-  if (old) { endLoans(st, rng); endStint(st, 'otro-club'); vacate(st, old, rng); }
+  if (old) { endLoans(st, rng); endStint(st, 'otro-club'); if (!isNationId(old.id)) vacate(st, old, rng); }
   // Quien estaba queda libre, o se va si era el interino.
   m.coaches = m.coaches.filter((c) => !(c.clubId === clubId && c.interim));
   for (const c of m.coaches) if (c.clubId === clubId) Object.assign(c, { clubId: null, security: 50, since: m.clock });
   m.openings = m.openings.filter((o) => o.clubId !== clubId);
   Object.assign(m, {
     clubId, phase: 'despacho', board: MANAGER.board.start, fans: Math.round(pct(MANAGER.board.fansStart + (club.now?.mood ?? 0) * MANAGER.board.fansNow)), ultimatum: null, offers: [], applied: [], picks: [], deals: {}, form: [], homeRun: 0, swing: null,
-    money: moneyFor(st, club),
+    money: country ? { balance: 0, transfers: 0, room: 0, scale: 0, season: {}, sheets: [] } : moneyFor(st, club),
   });
   m.stints.push({ clubId, from: { ...st.date }, to: null, played: 0, won: 0, drawn: 0, lost: 0, titles: 0 });
-  st.player.clubId = clubId;
+  // De selección no hay liga propia: se sigue mirando la de tu último club.
+  if (!country) st.player.clubId = clubId;
   imprint(club, { name: m.name, style: m.style });
   m.plan = newPlan(m.style);
   m.shape = {};
-  signSquad(st, club);
+  if (country) { callUp(st, club); Object.assign(m, { staff: [], hire: [] }); } else signSquad(st, club);
   syncShape(st);
-  openStaff(st, club, rng);
+  if (!country) openStaff(st, club, rng);
   m.trade = { ...newTrade(), free: m.trade.free };
-  openAcademy(st, club, rng);
+  if (country) m.academy = emptyAcademy(); else openAcademy(st, club, rng);
   openGoals(st);
   trackGoals(st);
   Object.assign(m.press, { press: null, vow: null, inbox: [], feed: [] });
@@ -82,7 +86,7 @@ export function leaveClub(st: CareerState, why: 'despedido' | 'dimision', rng: R
   note(st, why === 'despedido' ? 'despedido' : 'dimites', { club: club.identity.name });
   if (why === 'despedido') m.fame = Math.max(MANAGER.fameMoves.floor, m.fame + MANAGER.fameMoves.sacked);
   Object.assign(m, { clubId: null, ultimatum: null, goals: [], deals: {}, picks: [], shape: {}, staff: [], hire: [], form: [], homeRun: 0, applied: [], offers: [], swing: null, phase: why === 'despedido' ? 'despido' : 'despacho' });
-  vacate(st, club, rng);
+  if (!isNationId(club.id)) vacate(st, club, rng);
   rescue(st, rng, club.reputation);
 }
 export function resign(st: CareerState, rng: Rng): OfferResult {
@@ -138,7 +142,7 @@ export function decline(st: CareerState, clubId: string): void { const m = dt(st
 /** Tras cada fecha, antes de que los clubes decidan: respuestas a tus candidaturas y llamadas por sorpresa. */
 export function turnJobs(st: CareerState, rng: Rng): void {
   const m = dt(st);
-  for (const o of m.offers) o.left--;
+  if (!m.rush) for (const o of m.offers) o.left--;
   m.offers = m.offers.filter((o) => o.left > 0);
   for (const id of m.applied) {
     if (!m.openings.some((o) => o.clubId === id)) continue;

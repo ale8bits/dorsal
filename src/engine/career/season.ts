@@ -1,3 +1,4 @@
+import { ROOTS } from '../../config/giants.ts';
 import { growProtege } from './protege.ts';
 import { ARCHIVE, closeAcademy, missing, parentOf } from './academy.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
@@ -142,8 +143,8 @@ export function promoteAndRelegate(st: CareerState, own: Club): string[] {
     const up = standings(st, low).slice(0, n).map((r) => clubOf(st, r.clubId));
     const down = standings(st, high).slice(-n).map((r) => clubOf(st, r.clubId));
     const tier = down[0]!.tier;
-    up.forEach((c) => { c.competitionId = high; c.tier = tier; c.baseOvr += 4; });
-    down.forEach((c) => { c.competitionId = low; c.tier = 4; c.baseOvr -= 3; });
+    up.forEach((c) => { c.competitionId = high; c.tier = tier; c.baseOvr += 4; if (c.root !== undefined) c.root += 2; });
+    down.forEach((c) => { c.competitionId = low; c.tier = 4; c.baseOvr -= 3; if (c.root !== undefined) c.root -= 1; });
     if (up.includes(own)) notes.push('⬆️ ¡Ascenso a Primera!');
     if (down.includes(own)) notes.push('⬇️ Descenso a Segunda.');
   }
@@ -161,7 +162,9 @@ export function ageClubs(st: CareerState): void {
   }
   for (const club of st.clubs) {
     if (club.competitionId === ARCHIVE) continue;
-    club.baseOvr = clamp(club.baseOvr + Math.round((rng() - 0.5) * 2), 52, 92);
+    // El tuyo, si eres quien entrena, sube y baja por lo que haces.
+    club.root = club.id === st.manager?.clubId ? club.baseOvr : club.root ?? club.baseOvr;
+    club.baseOvr = clamp(Math.round(club.baseOvr + (rng() - 0.5) * 2.4 + (club.root - club.baseOvr) * ROOTS), 52, 92);
     club.squad = club.squad.map((q) => {
       if (q.id === NEMESIS_ID) return q;
       const age = ageAt(q.birth, st.date);

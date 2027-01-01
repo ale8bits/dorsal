@@ -11,7 +11,7 @@ import { buildAcademy, promoteKid, releaseKid } from '../engine/manager/academy.
 import { cancelBid, keepLoan, offerFee, offerWage, openBid, toggleWatch } from '../engine/manager/bids.ts';
 import { answerMail, readMail, waiting } from '../engine/manager/events.ts';
 import { answerPress, skipPress } from '../engine/manager/press.ts';
-import { QUESTIONS } from '../data/press.ts';
+import { questionOf } from '../data/press.ts';
 import { acceptBuyer, listPlayer, pushBuyer, rejectBuyer } from '../engine/manager/sales.ts';
 import { sendScout } from '../engine/manager/scouts.ts';
 import { sit } from '../engine/manager/table.ts';
@@ -81,7 +81,7 @@ export class Dugout {
   };
   mail(key: string, n: number): boolean { return this.run((st) => answerMail(st, key, n, dice(st))); }
   read(key: string): boolean { return this.done((st) => readMail(st, key)); }
-  press(tone: Tone): boolean { return this.run((st) => { const p = dt(st).press.press; return answerPress(st, tone, p ? QUESTIONS[p.id].say[tone] : '', dice(st)); }); }
+  press(tone: Tone): boolean { return this.run((st) => { const p = dt(st).press.press; return answerPress(st, tone, p ? questionOf(p).say[tone].replace(/\{(\w+)\}/g, (_, k: string) => p.vars[k] ?? '') : '', dice(st)); }); }
   silence(): boolean { return this.done((st) => skipPress(st)); }
   /** Órdenes desde la banda. Valen para este partido; la pizarra del despacho no cambia. Devuelve por qué no se puede. */
   order(m: MatchState, o: { sub?: [string, string]; formation?: Formation; mentality?: Mentality; style?: PlayStyle }): string | null {
@@ -105,7 +105,7 @@ export class Dugout {
   finish(match: MatchState, shootout?: 'local' | 'visitante'): boolean {
     return this.done((st) => {
       const { local, visitante } = match.teams;
-      if (match.watched !== true) st.tune = retune(st.tune ?? 0, (local.goals - visitante.goals) * (local.clubId === st.player.clubId ? 1 : -1), 6.9);
+      if (match.watched !== true) st.tune = retune(st.tune ?? 0, (local.goals - visitante.goals) * (local.clubId === dt(st).clubId ? 1 : -1), 6.9);
       settleDt(st, { match, ...(shootout ? { shootout } : {}) });
     });
   }
@@ -119,17 +119,18 @@ export class Dugout {
       advanceDt(st);
     });
   }
-  /** Varios partidos seguidos; se para si pasa algo que tengas que ver. */
+  /** Varios partidos seguidos, los que sean: lo que pase espera al final. Solo se corta si te echan o acaba el curso. */
   skip(matches: number): boolean {
     return this.done((st) => {
       const m = dt(st);
+      m.rush = true;
       for (let i = 0; i < matches && m.phase === 'despacho' && m.clubId; i++) {
-        const calm = m.ultimatum === null && m.offers.length === 0;
+        if (i === matches - 1) delete m.rush;
         settleDt(st, null);
-        if ((m.phase as string) !== 'informe' || i === matches - 1 || (calm && (m.ultimatum || m.offers.length))) break;
+        if ((m.phase as string) !== 'informe' || i === matches - 1) break;
         advanceDt(st);
-        if (waiting(st).length) break;
       }
+      delete m.rush;
     });
   }
 }

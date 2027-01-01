@@ -16,6 +16,8 @@ La tanda anterior (gala, defensas, regate y el toque largo al deslizar) está he
 
 7. **v26:** oír al comentarista en un celular de verdad (depende de la voz en español que tenga instalada) y la opinión de los precios y la negociación. Siguen sin jugadores reales: Jarabacoa, San Cristóbal, Atlético Vega Real, Anzoátegui, O'Higgins y Recoleta.
 
+8. **v27:** falta la opinión de jugarla: si los compañeros controlan y pasan mejor, si la cámara se aleja bien con los dedos en los botones y si gastar se siente. Las selecciones del mánager llevan una lista fija de 20 jugadores reales: todavía no se puede convocar a otros.
+
 ## Cómo funciona «Dos celulares»
 
 - Uno crea la partida y el otro la busca; si no aparece, se escribe la dirección. Mismo wifi, o uno conectado a la zona wifi del otro.

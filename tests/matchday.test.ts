@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bestOf, extrasOf } from '../src/app/after.ts';
 import { aimedPads } from '../src/app/live.ts';
-import { halftimeDue } from '../src/app/halftime.ts';
+import { halftimeDue, sayings } from '../src/app/halftime.ts';
 import { MATCHDAY } from '../src/config/matchday.ts';
+import { HALFTIME_FOUND, HALFTIME_GAIN } from '../src/config/halftime.ts';
 import { HALFTIME_OPTIONS } from '../src/data/halftime.ts';
+import { FOUND } from '../src/data/halftime-more.ts';
 import { REFEREE_STYLES, refereeName } from '../src/data/referees.ts';
 import { airMove } from '../src/engine/match/aerial.ts';
 import { playOn, watchAdvantage } from '../src/engine/match/advantage.ts';
@@ -105,12 +107,14 @@ test('fallar una clara duele, y el juego espera un poco más; un tiro lejano, no
 });
 test('descanso: cada respuesta cambia el segundo tiempo, una sola vez', () => {
   const at = () => { const m = start(); m.userId = m.controlledPlayerId = striker(m).id; m.phase = 'descanso'; m.phaseTimer = 2; m.userTrust = 40; m.coach = { trust: 50, restAt: null }; for (const p of m.players) p.energy = 50; return m; };
-  for (const id of Object.keys(HALFTIME_OPTIONS) as HalftimeId[]) {
+  for (const id of [...Object.keys(HALFTIME_OPTIONS), ...Object.keys(FOUND)] as HalftimeId[]) {
     const [m, before] = [at(), at()];
     answerHalftime(m, id);
     assert.equal(m.said?.id, id);
-    const state = (x: MatchState) => JSON.stringify([x.players.map((p) => p.energy), x.userTrust, x.coach, x.teams.local.mentality]);
+    const state = (x: MatchState) => JSON.stringify([x.players.map((p) => [p.energy, p.skill]), x.userTrust, x.coach, x.teams.local.mentality]);
     assert.notEqual(state(m), state(before), id);
+    const mine = (x: MatchState) => JSON.stringify(x.players.filter((p) => p.side === 'local').map((p) => p.skill));
+    assert.equal(mine(m) !== mine(before), id in HALFTIME_GAIN, `${id}: atributos`);
     const once = state(m);
     answerHalftime(m, id === 'animar' ? 'calma' : 'animar');
     assert.equal(state(m), once);
@@ -144,4 +148,18 @@ test('una chilena acaba en el suelo y luego se vuelve a jugar', () => {
   me.action = 'chilena'; me.actionLock = 0.9;
   for (let i = 0; i < 70; i++) stepMatch(m, NO_INPUT);
   assert.notEqual(me.action, 'chilena');
+});
+test('descanso: siempre sale una frase nueva hasta conocerlas todas, también de portero y de central', () => {
+  for (const [position, list] of [['DC', HALFTIME_FOUND.ATA], ['DFC', HALFTIME_FOUND.DEF], ['POR', HALFTIME_FOUND.POR]] as const) {
+    const st = { heard: [] as string[] } as unknown as Parameters<typeof sayings>[0];
+    for (let i = 0; i < list.length * 2; i++) {
+      const s = sayings(st, position, i * 977);
+      assert.ok(s.fresh && !st.heard!.includes(s.fresh), `${position} ${i}`);
+      assert.ok(i === 0 || i >= list.length || s.known);
+      if (s.known) assert.notEqual(s.known.split(':')[0], s.fresh.split(':')[0]);
+      st.heard!.push(s.fresh);
+    }
+    assert.equal(sayings(st, position, 5).fresh, null);
+    for (const id of list) { assert.equal(FOUND[id]!.length, 2, id); assert.ok(HALFTIME_GAIN[id], id); }
+  }
 });

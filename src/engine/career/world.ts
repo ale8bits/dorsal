@@ -106,6 +106,9 @@ export function europeanSpots(order: (league: string) => string[]) {
 export const seats = (order: (league: string) => string[]) => { const { european, europeMinor } = europeanSpots(order); return { european, europeMinor }; };
 export const extraNames = (catalog: Catalog): string[] => Object.values(catalog.extras ?? {}).flat().map((p) => p.name);
 export const nationClubId = (id: string): string => `nat-${id}`;
+export const isNationId = (id: string | null | undefined): boolean => id?.startsWith('nat-') === true;
+/** Tu selección: la de tu país o, de mánager, la que diriges. */
+export const ownNation = (st: CareerState): string => (isNationId(st.manager?.clubId) ? st.manager!.clubId!.slice(4) : st.player.nationality);
 
 export function buildClubs(catalog: Catalog, seed: number, year: number, aliases: boolean): Club[] {
   const clubs = catalog.leagues.flatMap((league) => league.clubs.map((c) => makeClub(c, league, year, catalog, streamRng(seed, 'career', hash(c.id)), aliases, aliases ? undefined : catalog.rosters[c.id])));

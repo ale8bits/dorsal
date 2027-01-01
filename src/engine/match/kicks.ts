@@ -56,8 +56,8 @@ function misjudged(power: number, d: number): number {
   const [from, to] = passWindow(d);
   return power <= P.tap || (power >= from && power <= to) ? 0 : power < from ? power - from : power - to;
 }
-/** `power`: solo en los pases que mide una persona. */
-export function pass(s: MatchState, p: MatchPlayer, to: MatchPlayer | null, asked: PassKind, aim?: Vec2, power = 0): void {
+/** `power`: solo en los pases que mide una persona. `soft`: con qué velocidad debe llegar, si ya está calculado. */
+export function pass(s: MatchState, p: MatchPlayer, to: MatchPlayer | null, asked: PassKind, aim?: Vec2, power = 0, soft?: number): void {
   const off = to && asked === 'raso' ? misjudged(power, dist(p.pos, to.pos)) : 0;
   const kind = asked;
   const lofted = kind === 'centro' || kind === 'cambio-banda';
@@ -102,11 +102,11 @@ export function pass(s: MatchState, p: MatchPlayer, to: MatchPlayer | null, aske
     if (to || charged) s.ball.soft = true;
   } else {
     const decel = M.surfaces[s.pitch.surface].rollDecel;
-    const arrive = kind === 'filtrado' ? F.arriveThrough : off < 0 ? Math.max(P.slowest, F.arrive + off * P.slower) : F.arrive;
-    const v = clamp(Math.max(push, Math.sqrt(arrive * arrive + 2 * decel * d)) * (1 + bell(s) * 0.05 * (charged ? 0.4 : 1)) * (kind === 'filtrado' && charged ? M.through.pace[0]! + M.through.pace[1]! * power : 1), F.min, F.max);
+    const arrive = soft ?? (kind === 'filtrado' ? F.arriveThrough : off < 0 ? Math.max(P.slowest, F.arrive + off * P.slower) : F.arrive);
+    const v = clamp(Math.max(push, Math.sqrt(arrive * arrive + 2 * decel * d)) * (1 + bell(s) * 0.05 * (charged || soft ? 0.4 : 1)) * (kind === 'filtrado' && charged ? M.through.pace[0]! + M.through.pace[1]! * power : 1), soft ? soft : F.min, F.max);
     release(s, p, Math.cos(angle) * v, Math.sin(angle) * v, 0);
   }
-  s.pass = { fromId: p.id, toId: to?.id ?? null, side: p.side, age: 0, offside, ...seen };
+  s.pass = { kind, fromId: p.id, toId: to?.id ?? null, side: p.side, age: 0, offside, ...seen };
   passSent(s, p, kind);
   s.shot = null;
   s.teams[p.side].stats.passes++;

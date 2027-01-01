@@ -1,5 +1,5 @@
 import { PRESS } from '../../config/press.ts';
-import type { CareerState, Fixture, Press, QuestionId, SheetEvent, Side, Tone } from '../../types/index.ts';
+import type { CareerState, Fixture, ManagerState, Press, QuestionId, SheetEvent, Side, Tone } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
 import { CONTINENTAL, standings } from '../career/schedule.ts';
 import { isDerby } from '../career/story.ts';
@@ -7,6 +7,7 @@ import { clubOf, pick } from '../career/world.ts';
 import type { Rng } from '../core/rng.ts';
 import { benches, dt, expected, myClub } from './core.ts';
 import { applyEffect, expireMail, letter, maybeEvent } from './events.ts';
+import { isNation } from './nation.ts';
 import { pickEleven, shapeOf } from './lineup.ts';
 import type { Played } from './shape.ts';
 import { crowdTalks, post, tell } from './social.ts';
@@ -15,6 +16,8 @@ import { rankIn, windowOf } from './trade.ts';
 const nameOf = (st: CareerState, id: string): string => clubOf(st, id).identity.name;
 const rivalOf = (f: Fixture, mine: string): string => (f.home === mine ? f.away : f.home);
 
+/** Cada vez que sale un tema se pregunta de otra forma. */
+function worded(m: ManagerState, p: Press): Press { const asked = (m.press.asked ??= {}); const n = asked[p.id] ?? 0; asked[p.id] = n + 1; return { ...p, n }; }
 /** Lo que te preguntan antes del partido. */
 function before(st: CareerState, f: Fixture, rng: Rng): Press {
   const m = dt(st);
@@ -42,7 +45,7 @@ function before(st: CareerState, f: Fixture, rng: Rng): Press {
   if (signed) ask('fichaje', { who: signed.name }, signed.id);
   const e = expected(club.ovr, rival.ovr, f.home === club.id);
   if (e > 0.62) ask('favorito'); else if (e < 0.38) ask('pequeno');
-  const table = standings(st, club.competitionId);
+  const table = isNation(st) ? [] : standings(st, club.competitionId);
   if (table[0]?.clubId === club.id && table[0].played >= 5) ask('lider');
   ask('rutina');
   return pick(rng, list);
@@ -53,7 +56,7 @@ export function openWeek(st: CareerState, f: Fixture, rng: Rng): void {
   const club = myClub(st);
   if (!club) return;
   maybeEvent(st, f, rng);
-  m.press.press = rng() < PRESS.press || isDerby(f.home, f.away) ? before(st, f, rng) : null;
+  m.press.press = rng() < PRESS.press || isDerby(f.home, f.away) ? worded(m, before(st, f, rng)) : null;
   const played = m.stints.at(-1)!.played;
   const goal = m.goals.find((g) => g.id === 'liga');
   if (played > 0 && played % PRESS.letterEvery === 0 && goal && goal.now > 0) {
@@ -62,7 +65,7 @@ export function openWeek(st: CareerState, f: Fixture, rng: Rng): void {
     if (kid) letter(st, 'cantera', { who: kid.name });
   }
   const w = windowOf(st);
-  if (w.open && w.which === 'invierno' && !m.press.inbox.some((x) => x.id === 'mercado' && x.date.year === st.date.year)) {
+  if (!isNation(st) && w.open && w.which === 'invierno' && !m.press.inbox.some((x) => x.id === 'mercado' && x.date.year === st.date.year)) {
     letter(st, 'mercado', { cash: String(m.money.transfers), n: String(w.left) });
     const n = club.squad.filter((q) => !m.deals[q.id]?.loan && (m.deals[q.id]?.until ?? 9999) <= st.season.year + 1).length;
     if (n) letter(st, 'contratos', { n: String(n) });
@@ -89,7 +92,7 @@ export function closeMatch(st: CareerState, f: Fixture, sign: number, played: Pl
   m.press.vow = null;
   const best = rated[0];
   const id: QuestionId = sign > 0 ? (gap >= PRESS.rout ? 'goleada' : best && best.rating >= 8.2 && rng() < 0.6 ? 'figura' : 'victoria') : sign < 0 ? (gap >= PRESS.rout ? 'paliza' : 'derrota') : 'empate';
-  m.press.press = rng() < PRESS.press ? { id, when: 'despues', vars: { rival, score, who: best?.q?.name ?? '' }, ...(id === 'figura' ? { who: best!.q!.id } : {}) } : null;
+  m.press.press = rng() < PRESS.press ? worded(m, { id, when: 'despues', vars: { rival, score, who: best?.q?.name ?? '' }, ...(id === 'figura' ? { who: best!.q!.id } : {}) }) : null;
 }
 /** Tu respuesta a los micrófonos. Lo de antes del partido se mide después. */
 export function answerPress(st: CareerState, tone: Tone, say: string, rng: Rng): OfferResult {

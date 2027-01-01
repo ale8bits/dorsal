@@ -1,3 +1,4 @@
+import { MORE_SETS } from './events-more.ts';
 import type { MomentType, OriginId, SceneReply, Script, SetId, TalkKind, Tone } from '../types/index.ts';
 
 /** Guiones de la carrera de jugador. Voces: yo, madre, dani, entre (tu entrenador), capi, agente, presi, director, prensa1, prensa2, médico, rival (el de tu quinta), hincha. */
@@ -164,6 +165,7 @@ export const FORCED: Script = [
 
 /** Dónde pasa cada decisión. */
 export const EVENT_SETS: Record<string, { at: SetId; with: readonly string[]; by?: string; night?: true }> = {
+  ...MORE_SETS,
   'vestuario-dividido': { at: 'vestuario', with: ['yo', 'mate', 'joven'] }, filtracion: { at: 'pasillo', with: ['yo', 'mate'] }, ultimatum: { at: 'vestuario', with: ['entre', 'yo'] }, 'crisis-forma': { at: 'casa', with: ['yo'], night: true },
   racha: { at: 'fuera', with: ['yo', 'mate'] }, noche: { at: 'calle', with: ['yo', 'mate'], night: true }, patrocinador: { at: 'despacho', with: ['director', 'yo', 'agente'] }, familia: { at: 'casa', with: ['yo'], night: true }, pareja: { at: 'calle', with: ['yo', 'dani'], night: true },
   amigo: { at: 'barrio', with: ['yo', 'dani'] }, ultras: { at: 'campo', with: ['yo', 'hincha', 'entre'] }, veto: { at: 'despacho', with: ['presi', 'yo', 'agente'] }, mentor: { at: 'campo', with: ['yo', 'mate'] }, 'lesion-companero': { at: 'clinica', with: ['mate', 'médico', 'yo'] },

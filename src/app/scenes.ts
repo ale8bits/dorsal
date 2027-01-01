@@ -171,7 +171,8 @@ export function afterMove(game: Game, was: Before, cmd: string, arg: string): { 
   const now: (Scene | null)[] = [];
   const { injury } = st.player;
   if (cmd === 'sim') now.push(matchDay(st, was));
-  if (cmd === 'skip') now.push(journey(st, was));
+  // También al salir del mercado, si «Simular 5» se había quedado a medias.
+  if (cmd === 'skip' || (cmd === 'next' && st.run?.length)) now.push(journey(st, was));
   if (injury && !was.hurt) {
     const what = INJURY_NAMES[injury.type];
     now.push(show(stageOf(st, undefined, { what, what_low: lower(what), n: `${injury.matchdaysLeft} ${injury.matchdaysLeft === 1 ? 'fecha' : 'fechas'}` }), pickBy(T.HURT, turn(st)), true));

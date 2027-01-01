@@ -139,6 +139,8 @@ export interface CareerState {
   lastReport: MatchReport | null;
   /** Los partidos de la última simulación seguida, hasta que los ves. */
   run?: MatchReport[];
+  /** Partidos que faltan de «Simular 5» si el mercado lo cortó: siguen al salir de él. */
+  toPlay?: number;
   lastReview: SeasonReview | null;
   dramaCooldown: number;
   history: SeasonRecord[];
@@ -156,6 +158,10 @@ export interface CareerState {
   journey?: Journey;
   /** De qué va el próximo partido y lo que llevas preparado. */
   plot?: Plot;
+  /** Frases del descanso que ya te han salido: las demás son nuevas. */
+  heard?: string[];
+  /** Lo último que te preguntaron y los últimos sucesos, para no repetir. */
+  asked?: string[];
   /** Mesa de negociación abierta. */
   table?: BargainTable;
   life?: Life;

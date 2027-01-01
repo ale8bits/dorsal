@@ -1,5 +1,6 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { CareerState, DramaEffects, Talk, TalkKind, Temper } from '../../types/index.ts';
+import type { CareerState, DramaEffects, SquadPlayer, Talk, TalkKind, Temper } from '../../types/index.ts';
+import { characterOf, TEMPER_OF, topTrait } from './character.ts';
 import { applyEffects } from './drama.ts';
 import { guards, roleOf } from './roles.ts';
 import { leanByTone } from './persona.ts';
@@ -20,6 +21,11 @@ export interface Conversation {
 }
 
 const temperOf = (name: string): Temper => TEMPERS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TEMPERS.length]!;
+
+/** Apunta lo que ya salió; solo lo reciente. */
+export function remember(st: CareerState, ids: string[]): void { st.asked = [...(st.asked ?? []).filter((x) => !ids.includes(x)), ...ids].slice(-T.memory); }
+/** A los conocidos se les habla según cómo son. */
+function temperFor(q: SquadPlayer, st: CareerState): Temper { const c = characterOf(q, st.date); return c.known ? TEMPER_OF[topTrait(c)] : temperOf(q.name); }
 
 /** Qué charlas encajan con lo que acaba de pasarte. */
 function fits(st: CareerState, t: Talk): boolean {
@@ -45,15 +51,19 @@ export function startTalk(st: CareerState, kind: TalkKind, talks: readonly Talk[
   const club = clubOf(st, st.player.clubId);
   const bag = talks.filter((t) => t.kind === kind && fits(st, t));
   // Lo que viene a cuento sale antes que lo genérico.
-  const chosen = shuffled(rng, bag).sort((a, b) => Number(!!b.when) - Number(!!a.when)).slice(0, T.rounds[kind]);
+  // Y antes que nada, lo que nunca te han preguntado; si ya salió todo, lo más antiguo.
+  const order = (t: Talk) => { const at = st.asked?.lastIndexOf(t.id) ?? -1; return at >= 0 ? at : t.when ? -2 : -1; };
+  const chosen = shuffled(rng, bag).sort((a, b) => order(a) - order(b)).slice(0, T.rounds[kind]);
+  remember(st, chosen.map((t) => t.id));
   // Tu amigo siempre se sienta contigo.
   const pal = memoryOf(st).friend?.id;
   const mates = shuffled(rng, club.squad).sort((a, b) => Number(b.id === pal) - Number(a.id === pal));
   return {
     kind, step: 0, answer: null,
     rounds: shuffled(rng, chosen).map((talk, i) => {
-      const who = kind === 'hablar-dt' ? club.coachName : kind === 'vestuario' ? mates[i]!.name : talk.who ?? pick(rng, T.reporters);
-      return { talk, who, temper: temperOf(who), order: shuffled(rng, talk.options.map((_, k) => k)) };
+      const mate = kind === 'vestuario' ? mates[i]! : null;
+      const who = kind === 'hablar-dt' ? club.coachName : mate ? mate.name : talk.who ?? pick(rng, T.reporters);
+      return { talk, who, temper: mate ? temperFor(mate, st) : temperOf(who), order: shuffled(rng, talk.options.map((_, k) => k)) };
     }),
   };
 }

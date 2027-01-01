@@ -47,7 +47,8 @@ export type PlayerAction =
 export type AirMove = 'cabezazo' | 'volea' | 'chilena';
 export type RefereeStyle = 'normal' | 'dialogante' | 'estricto' | 'tarjetero' | 'casero';
 /** Lo que puedes contestar en el vestuario al descanso. */
-export type HalftimeId = 'animar' | 'balon' | 'calma' | 'atacar' | 'cerrar' | 'aceptar' | 'contestar' | 'promesa';
+export type HalftimeId = 'animar' | 'balon' | 'calma' | 'atacar' | 'cerrar' | 'aceptar' | 'contestar' | 'promesa'
+  | 'punteria' | 'encarar' | 'pausa' | 'zancada' | 'choque' | 'falta' | 'espacios' | 'aguante' | 'apretar' | 'toque' | 'vertical' | 'ayudas' | 'rabia' | 'colmillo' | 'abrazo' | 'video' | 'silencio' | 'historia' | 'broma' | 'capitan' | 'marcaje' | 'anticipar' | 'salida' | 'linea' | 'reflejos' | 'achique' | 'saque' | 'mandar' | 'guantes';
 /** Tu partido apuntado: por dónde anduviste (casillas, fila a fila) y qué hiciste. */
 export interface UserTrack {
   cells: number[];
@@ -229,7 +230,7 @@ export interface MatchState {
   /** Tiro en vuelo: el portero solo tira el dado una vez por tiro. */
   shot: { shooterId: PlayerId; side: Side; xg: number; how?: AirMove; keeperActed: boolean; reaction: number; /** Lo que le resta al portero para pararlo. */ tricky?: number; /** Penalti: a dónde se lanza el portero, ya elegido, y cuánto le vale. */ dive?: { y: number; high: boolean; save: number } } | null;
   /** Pase en vuelo. */
-  pass: { fromId: PlayerId; toId: PlayerId | null; side: Side; age: number; offside: PlayerId[]; /** Dónde estaba la línea y cuánto la pasaba cada uno de `offside`. */ line?: number; ahead?: number[]; still?: OffsideStill } | null;
+  pass: { /** Qué clase de pase es. */ kind?: string; fromId: PlayerId; toId: PlayerId | null; side: Side; age: number; offside: PlayerId[]; /** Dónde estaba la línea y cuánto la pasaba cada uno de `offside`. */ line?: number; ahead?: number[]; still?: OffsideStill } | null;
   /** Partido caliente: derbi, clásico o cuentas pendientes. */
   spicy?: boolean;
   /** Quién pita y cómo. */

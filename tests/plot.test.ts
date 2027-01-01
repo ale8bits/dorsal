@@ -105,9 +105,9 @@ test('encadenar jugadas distintas mejora el remate; repetir lo mismo, no', () =>
   assert.ok(dribbleRead(m, me) > 0);
 });
 
-test('si la sueltas y arrancas, te la devuelven: sale la pared', () => {
-  let walls = 0;
-  for (let seed = 1; seed <= 24; seed++) {
+test('si la sueltas, arrancas y la pides, te la devuelven; si no la pides, solo a veces', () => {
+  const walls = { pides: 0, callas: 0 };
+  for (const how of ['pides', 'callas'] as const) for (let seed = 1; seed <= 24; seed++) {
     const m = live(seed);
     m.phase = 'en-juego'; m.takerId = null;
     const me = m.players.find((p) => p.id === 'user')!;
@@ -116,10 +116,10 @@ test('si la sueltas y arrancas, te la devuelven: sale la pared', () => {
     me.pos = { x: 0, y: 0 }; mate.pos = { x: 8, y: 6 }; mate.vel = { x: 0, y: 0 };
     m.ballOwnerId = 'user'; m.ball.x = 0.4; m.ball.y = 0; m.ownerImmune = 1;
     stepMatch(m, { ...idle, move: { x: 0.8, y: 0.6 }, command: { type: 'pase', kind: 'raso', power: 0.2 } });
-    for (let i = 0; i < 60 * 4 && !m.flow!.chain.includes('pared'); i++) stepMatch(m, { ...idle, move: { x: 1, y: 0 }, sprint: true });
-    if (m.flow!.chain.includes('pared')) walls++;
+    for (let i = 0; i < 60 * 4 && !m.flow!.chain.includes('pared'); i++) { if (how === 'pides') m.callForBall = 1; stepMatch(m, { ...idle, move: { x: 1, y: 0 }, sprint: true }); }
+    if (m.flow!.chain.includes('pared')) walls[how]++;
   }
-  assert.ok(walls >= 12, `solo ${walls} de 24`);
+  assert.ok(walls.pides >= 15 && walls.callas < walls.pides && walls.callas >= 5, JSON.stringify(walls));
 });
 
 test('quien te marca va pegado a ti, y el partido cambia a mitad de la segunda parte', () => {

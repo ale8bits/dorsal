@@ -7,6 +7,7 @@ import { bySkill, dirOf, dist, expectedGoals, goalOf, has, interceptPoint, isKee
 import { dribbleMove } from './flair.ts';
 import { isControlled } from './duel.ts';
 import { wallMate } from './flow.ts';
+import { firm, meeting } from './lead.ts';
 import { shadowOf } from './plot.ts';
 import { diveTo } from './dive.ts';
 import { pass, shoot } from './kicks.ts';
@@ -208,8 +209,11 @@ export function onBallDecision(s: MatchState, p: MatchPlayer): Movement {
   const { length: L, width: W } = s.pitch;
   const pressure = nearestRival(s, p.side, p.pos);
   const drive = driveTarget(s, p);
+  // Hasta que no está en el pie no sale: ni a la primera ni aunque se la pidan.
+  if ((p.settle ?? 0) > 0 && s.takerId !== p.id) return drive;
   const runner = wallMate(s, p);
-  if (runner) { pass(s, p, runner, 'filtrado'); return drive; }
+  const back = runner && meeting(s, p, runner);
+  if (back) { pass(s, p, runner, 'filtrado', back.at, 0, back.arrive); return drive; }
   p.think -= M.tickDt;
   if (p.think > 0 && (s.forcedKick === null || s.takerId === p.id)) return drive;
   p.think = 0.25 + rnd(s) * 0.3;
@@ -233,6 +237,8 @@ export function onBallDecision(s: MatchState, p: MatchPlayer): Movement {
     if (inBox.length > 0) { pass(s, p, inBox[Math.floor(rnd(s) * inBox.length)]!, 'centro'); return drive; }
   }
 
+  // Devolverla siempre a quien te la dio es jugar contra una pared.
+  const giver = s.lastPasser?.toId === p.id && s.callForBall <= 0 ? s.lastPasser.fromId : null;
   let bestMate: MatchPlayer | null = null;
   let bestPass = -Infinity;
   let through = false;
@@ -247,21 +253,26 @@ export function onBallDecision(s: MatchState, p: MatchPlayer): Movement {
     const lane = laneRisk(s, p.side, p.pos, aim);
     const open = clamp(nearestRival(s, p.side, aim) / 8, 0, 1);
     const near = expectedGoals(s, p.side, o.pos);
+    // Libre de verdad: sin nadie encima ni en medio. Si te la van a cortar, mejor otro.
+    const loose = open > 0.45 && lane < 0.35;
+    const stolen = o.id === s.userId && !loose && firm(s, p, o) === null;
     const score = progress / 24 * (0.55 + m.risk) + open * 0.95 - lane * (1.9 - m.risk * 0.5) + near * 1.6
-      - gap / 130 + (run ? 0.18 + m.through : 0) + (gap > 24 ? m.long : 0) + (Math.abs(o.pos.y) > W * 0.27 ? m.wide : 0) + (o.id === s.userId ? looks * ((p.id === s.friendId ? BALANCE_CONFIG.memory.friend.passBonus : 0) + (p.id === s.partner?.id ? BONDS.partner.pass[s.partner.level - 1] ?? 0 : 0) + M.user.base + s.userTrust / 100 * M.user.trust + (s.callForBall > 0 ? M.user.call * (1 - lane * 0.7) : 0)) : 0) + rnd(s) * 0.22 - (!s.restart && isOffside(s, o) ? M.offside.passPenalty : 0);
+      - gap / 130 + (run ? 0.18 + m.through + (mate ? M.mates.through : 0) : 0) + (gap > 24 ? m.long - (gap > 27 ? clamp(1 - open * 1.6, 0, 1) * M.receive.ai.longShot : 0) : 0) + (Math.abs(o.pos.y) > W * 0.27 ? m.wide : 0) + (o.id === s.userId ? looks * ((p.id === s.friendId ? BALANCE_CONFIG.memory.friend.passBonus : 0) + (p.id === s.partner?.id ? BONDS.partner.pass[s.partner.level - 1] ?? 0 : 0) + (M.user.base + s.userTrust / 100 * M.user.trust) * (loose ? 1 : M.user.covered) + (loose ? M.user.free : 0) + (s.callForBall > 0 ? M.user.call * (1 - lane * 0.7) : 0)) : 0) + rnd(s) * 0.22 - (!s.restart && isOffside(s, o) ? M.offside.passPenalty : 0) - (stolen ? M.user.cut : 0) - (o.id === giver ? M.receive.ai.giveBack : 0);
     if (score > bestPass) { bestPass = score; bestMate = o; through = run && lane < 0.5; }
   }
   const space = clamp((nearestAhead(s, p, d) - 2) / 9, 0, 1);
-  const dribble = 0.4 + space * 0.9 + (p.skill.dribbling - 70) / 220 - clamp(1 - pressure / 3, 0, 1) * 0.45 - (isKeeper(p) ? 1 : 0) + m.carry;
+  const dribble = 0.4 + space * 0.9 + (p.skill.dribbling - 70) / 220 - clamp(1 - pressure / 3, 0, 1) * 0.45 - (isKeeper(p) ? 1 : 0) + m.carry + (mate ? M.mates.carry * space : 0);
 
   // Las figuras encaran cuando las aprietan.
-  if ((has(s, p, 'ruleta') || has(s, p, 'elastica')) && !isControlled(s, p.id) && pressure < 2.2 && p.pos.x * d > -5 && rnd(s) < 0.4) { dribbleMove(s, p, { x: drive.target.x - p.pos.x, y: drive.target.y - p.pos.y }, false); if (s.ballOwnerId !== p.id) return drive; }
+  if ((has(s, p, 'ruleta') || has(s, p, 'elastica')) && !isControlled(s, p.id) && pressure < 2.2 && p.pos.x * d > -5 && rnd(s) < 0.4 + (mate ? M.mates.dribble : 0)) { dribbleMove(s, p, { x: drive.target.x - p.pos.x, y: drive.target.y - p.pos.y }, false); if (s.ballOwnerId !== p.id) return drive; }
 
   if (shotScore > 0.42 + rnd(s) * 0.35 && shotScore > bestPass * 0.8) {
     shoot(s, p, clamp(0.35 + toGoal / 40 + rnd(s) * 0.2, 0.3, 1), undefined, (rnd(s) - 0.5) * 0.7);
   } else if (bestMate && bestPass > dribble) {
     const far = dist(p.pos, bestMate.pos) > 27;
-    pass(s, p, bestMate, through || wantsAhead(s, bestMate) ? 'filtrado' : far ? 'cambio-banda' : 'raso');
+    // Al hueco solo si se llega; si no, al pie.
+    const gap = through || wantsAhead(s, bestMate) ? meeting(s, p, bestMate) : null;
+    if (gap) pass(s, p, bestMate, 'filtrado', gap.at, 0, gap.arrive); else pass(s, p, bestMate, far ? 'cambio-banda' : 'raso', undefined, 0, far || bestMate.id !== s.userId ? undefined : firm(s, p, bestMate) ?? undefined);
   } else if (isKeeper(p) || (pressure < 1.6 && p.pos.x * d < -L * 0.33)) {
     pass(s, p, null, 'cambio-banda', { x: p.pos.x + d * 45, y: p.pos.y * 0.5 + (rnd(s) - 0.5) * 30 }); // despeje
   }

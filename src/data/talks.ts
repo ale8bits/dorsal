@@ -1,3 +1,4 @@
+import { TALKS_MORE } from './talks-more.ts';
 import type { Talk, TalkKind, TalkTone, Temper } from '../types/index.ts';
 
 type Row = [text: string, options: [TalkTone, string][], extra?: Partial<Talk>];
@@ -7,6 +8,7 @@ const plan = (id: string, who: string, text: string, options: Talk['options']): 
 
 const street = (id: string, who: string, text: string, options: Talk['options'], when?: NonNullable<Talk['when']>): Talk => ({ id, kind: 'plaza', who, text, options, ...(when ? { when } : {}) });
 export const TALKS: Talk[] = [
+  ...TALKS_MORE,
   ...rows('hablar-dt', [
     ['¿Querías verme? Tengo cinco minutos antes del vídeo.', [['ambicioso', 'Quiero jugar más. Estoy listo.'], ['humilde', '¿Qué tengo que mejorar para ayudar más?'], ['tactico', 'He visto cómo presiona el próximo rival. Creo que puedo hacer daño ahí.'], ['broma', 'Venía a pedirle el puesto, míster. El suyo.']]],
     ['En el último entrenamiento te noté lejos del grupo. ¿Qué pasó?', [['humilde', 'Tiene razón, no fue mi mejor día. No se repite.'], ['excusa', 'El césped estaba fatal y dormí poco.'], ['ambicioso', 'Me guardo para el partido. Ahí me va a ver.'], ['tactico', 'No entendí mi posición en la salida de balón. ¿La repasamos?']]],

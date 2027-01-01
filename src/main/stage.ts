@@ -3,7 +3,7 @@ import type { Controls } from '../platform/browser.ts';
 import type { Sound } from '../platform/sound.ts';
 import { Scene } from '../render/scene.ts';
 import { Pace } from './pace.ts';
-import { bindTouch, goWide } from './touch.ts';
+import { bindTouch, goWide, isTouch } from './touch.ts';
 
 export const TICK = BALANCE_CONFIG.match.tickDt;
 
@@ -63,7 +63,7 @@ export abstract class Stage {
   }
   private resize(): void {
     const el = document.querySelector('.match');
-    if (el) this.scene.resize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1);
+    if (el) this.scene.resize(el.clientWidth, el.clientHeight, window.devicePixelRatio || 1, isTouch());
   }
   private frame(now: number): void {
     this.raf = requestAnimationFrame((t) => this.frame(t));

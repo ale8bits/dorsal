@@ -5,7 +5,7 @@ import { lockerRoom, replies } from '../ui/locker.ts';
 import { Pace } from './pace.ts';
 
 const SPEED = 44;
-interface Hooks { say(id: HalftimeId): void; door(): void; cheer(): void; done(): void }
+interface Hooks { say(id: HalftimeId, fresh: string | null): void; door(): void; cheer(): void; done(): void }
 
 /** La charla del descanso: habla el DT, contestas tú y se vuelve al campo. */
 export class LiveTalk {
@@ -65,7 +65,7 @@ export class LiveTalk {
   private choose(n: number): void {
     const o = this.view.options[n];
     if (this.state !== 'elige' || !o) return;
-    this.hooks.say(o.id);
+    this.hooks.say(o.id, this.view.fresh);
     this.state = 'fin';
     this.queue = this.view.after(o);
     this.show(this.queue.shift()!);

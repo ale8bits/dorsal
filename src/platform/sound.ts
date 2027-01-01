@@ -120,6 +120,16 @@ export class Sound {
   }
   /** Latido: dos golpes graves, más fuertes con la tensión (0–1). */
   heart(k: number): void { this.tone(62, 40, 0.13, 0.1 + k * 0.16, 'sine'); this.tone(54, 36, 0.16, 0.07 + k * 0.12, 'sine', 0.2); }
+  /** Una moneda que cae; cada una suena algo más grave que la anterior. */
+  coin(n: number): void { const f = 2500 - n * 90; this.tone(f, f * 0.99, 0.1, 0.045, 'triangle'); this.tone(f * 1.5, f * 1.48, 0.16, 0.025, 'sine', 0.02); }
+  /** Algo que se va cargando. */
+  charge(n: number): void { this.tone(300 + n * 70, 340 + n * 75, 0.09, 0.05, 'triangle'); }
+  /** Caja registradora; con `bright`, tres notas que suben. */
+  paid(bright: boolean): void {
+    if (bright) [660, 880, 1320].forEach((f, i) => this.tone(f, f, 0.26, 0.07, 'triangle', i * 0.08));
+    else { this.noise(2400, 900, 0.08, 0.16); this.tone(1560, 1540, 0.5, 0.07, 'triangle', 0.05); this.tone(2090, 2070, 0.55, 0.05, 'sine', 0.05); }
+    this.tone(120, 55, 0.12, 0.2, 'sine');
+  }
   door(slam = false): void { this.noise(slam ? 300 : 700, 120, slam ? 0.3 : 0.45, slam ? 0.4 : 0.1, 0.01); this.tone(slam ? 90 : 140, 50, 0.2, slam ? 0.3 : 0.08, 'sine', slam ? 0 : 0.35); }
   ring(): void { for (let i = 0; i < 4; i++) this.tone(i % 2 ? 1180 : 1480, i % 2 ? 1180 : 1480, 0.11, 0.05, 'square', i * 0.13); }
   /** Con el juego en segundo plano, el sonido se apaga del todo. */

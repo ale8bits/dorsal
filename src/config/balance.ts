@@ -108,7 +108,7 @@ export const BALANCE_CONFIG = {
     /** Puestos de las ligas europeas que solo están si naciste allí: ocupan los de Grecia y Escocia. */
     guestPlaces: { europeanPlaces: 2, uelPlaces: 1, ueclPlaces: 2, leagues: ['liga-be', 'liga-hr', 'liga-ch', 'liga-dk'] as string[] },
     /** Goles esperados de un partido igualado y peso de la diferencia de OVR. */
-    sim: { homeGoals: 1.5, awayGoals: 1.25, perOvr: 0.055 },
+    sim: { homeGoals: 1.5, awayGoals: 1.25, perOvr: 0.08 },
     goalShare: { DC: 0.34, EXT: 0.22, MC: 0.13, MCD: 0.05, DFC: 0.04, POR: 0 } as Record<string, number>,
     assistShare: { DC: 0.11, EXT: 0.18, MC: 0.17, MCD: 0.08, DFC: 0.06, POR: 0.01 } as Record<string, number>,
     status: { estrella: 5, titular: -1, rotacion: -5, suplente: -11 },
@@ -243,11 +243,11 @@ export const BALANCE_CONFIG = {
     wall: { size: 4, distance: 9.15, seconds: 7, clear: 2.8, corridor: 1.9, until: 0.82, miss: 0.36, maxDip: 4, /** Parte de la velocidad de la barra que se usa. */ pace: 0.6, /** Lo que tarda la barrera en saltar y volver a moverse. */ jump: 0.7 },
     /** Cómo te tratan los compañeros: peso de pasarte el balón y cuánto cubren tu hueco. */
     /** Tus compañeros en la carrera: más ganas de tirar, desde qué ocasión dejan de buscarte, puntería (menos es mejor) y lo que le cuesta al portero. */
-    mates: { shoot: 0.16, selfish: 4.5, aim: 0.85, keeper: 0.07 },
-    user: { base: 0.1, trust: 0.36, call: 0.85, coverFrom: 14, coverShare: 0.45 },
+    mates: { /** Iniciativa propia: conducir con campo, soltarla a quien se desmarca y encarar. */ carry: 0.16, through: 0.16, dribble: 0.2, shoot: 0.2, selfish: 4.5, aim: 0.85, keeper: 0.07 },
+    user: { /** Cuánto de esas ganas queda si estás tapado y cuánto suma estar libre; lo que resta un pase que te van a cortar. */ covered: 0.35, free: 0.3, cut: 0.9, base: 0.1, trust: 0.36, call: 0.85, coverFrom: 14, coverShare: 0.45 },
     shot: { minSpeed: 15, speedRange: 20, baseError: 0.6, distanceError: 0.12, pressureError: 0.8, /** A una persona se le ayuda: puntería, tramo de la barra que sale mejor y lo que le cuesta al portero. */ human: { aim: 0.6, sweet: [0.45, 0.88], sweetAim: 0.7, keeper: 0.03, range: 55, /** Un tiro lento o lejano se ve venir: desde qué vuelo, cuánto por segundo y tope. */ seen: [0.75, 0.24, 0.32] }, /** Lo atento que está el portero a los tiros que no son de una persona. */ alert: 0.19, /** Altura: cuánto del error va hacia arriba, lo que queda de lo que se pasa del larguero (a 50 y a 99 de remate) y desde dónde un buen tirador sorprende al portero. */ lift: 0.42, over: [0.75, 0.3], far: { from: 18, skill: 72, keeper: 0.2 } },
     /** Control de un pase tuyo o para ti: probabilidad de que se escape (torpeza, m/s de más, tope) y a qué velocidad; alturas para bajarla con el pie o con el pecho. */
-    receive: { /** Lo que tarda una persona en dominarla antes de poder jugarla (técnica 50 y 99), y metros a los que ya está en el pie. */ settle: [0.34, 0.2], foot: 1.8, clumsy: 0.1, fast: 20, perSpeed: 0.008, most: 0.12, loose: 4.5, lift: 0.35, chest: 1.35 },
+    receive: { /** Lo que tarda una persona en dominarla antes de poder jugarla (técnica 50 y 99), y metros a los que ya está en el pie. */ settle: [0.34, 0.2], /** La máquina: control, mirar (mínimo y de más), con un rival a menos de `tight` metros mira menos, y lo que le quita ganas devolverla a quien se la dio. */ ai: { settle: [0.5, 0.36], look: [0.18, 0.45], tight: 2.6, hurry: 0.4, giveBack: 0.5, wall: 0.45, /** Metros al rival más cercano para bajarla en vez de cabecearla: si iba para él y si no. */ chest: [0.5, 1.5], /** Lo que quita ganas de un balón largo a alguien marcado. */ longShot: 0.8 }, foot: 1.8, clumsy: 0.03, fast: 24, perSpeed: 0.003, most: 0.03, /** Lo que no es un pase tuyo: control normal, lo que pierde quien tiene mal pie y por m/s de más, y cuántos balones fuertes que te cruzas rebotan (pase, tiro). */ sure: 0.985, rough: 0.05, hard: 0.003, block: [0.1, 0.7], loose: 4.5, lift: 0.35, chest: 1.35 },
     /** Riñas: desde qué minuto pesa un marcador apretado, cuánto suma empatados o a un gol, lo que trae de serie un derbi y cada falta de más, y tope. Después, las tarjetas. */
     brawl: { late: 75, tied: 0.4, close: 0.25, spicy: 0.08, fouls: 1, perFoul: 0.035, most: 0.55, red: 0.22, redBack: 0.08, yellowBy: 0.9, yellowOn: 0.7, yellowOther: 0.25, energy: 4 },
     /** Botones según a dónde apuntas (`tap`: el toque corto de A tira hasta esos metros, con esa fuerza y altura, si apuntas a menos de esos radianes): distancias (m) para tirar rasa, picarla y dejar de ver tiro claro con la A; margen de los postes y cono de un compañero (radianes). */
@@ -382,7 +382,7 @@ export const BALANCE_CONFIG = {
   /** Entrenamientos jugables: lo que rinden según tus aciertos (1 = entrenamiento normal). */
   drills: { smallPitch: { length: 96, width: 38 }, attempts: { faltas: 5, regates: 5, pases: 8, circuito: 8, paradas: 6, tutorial: 7, penales: 5, salidas: 5, aereos: 6, saque: 7, robos: 6, despejes: 6, anticipar: 6, hueco: 6, centros: 5, definicion: 6, remates: 6, 'tutorial-portero': 4 }, base: 0.5, perfect: 1.35, resultSeconds: 0.9 },
   /** Conversaciones de la semana. `fit`: cómo cae cada tono según el carácter (-1 mal, 0 regular, 1 bien). */
-  talks: {
+  talks: { /** Cuántas conversaciones y sucesos se recuerdan para no repetirlos. */ memory: 110,
     rounds: { 'hablar-dt': 2, vestuario: 2, prensa: 3, familia: 1, plaza: 2 }, gain: { 'hablar-dt': [-3, 1, 4], vestuario: [-3, 2, 5] },
     fit: {
       exigente: { humilde: 1, ambicioso: 0, tactico: 0, broma: -1, excusa: -1 }, cercano: { humilde: 1, ambicioso: 0, tactico: -1, broma: 1, excusa: 0 },

@@ -90,7 +90,7 @@ test('un curso llena el buzón, las redes y las noticias sin repetirse ni crecer
   assert.ok(m.press.inbox.some((x) => x.id === 'bienvenida'));
   let events = 0; const seen = new Set<string>(); const world = new Set<string>();
   for (let i = 0; i < 400 && st.season.year < 2028; i++) {
-    m.board = Math.max(60, m.board);
+    m.board = Math.max(60, m.board); m.ultimatum = null; // aquí no se mira el despido: conserva el puesto
     for (const x of waiting(st)) { if (!seen.has(x.key)) { seen.add(x.key); events++; } if (i % 2) g.dt.mail(x.key, 0); }
     assert.ok(waiting(st).length <= 1);
     for (const x of m.press.world) world.add(x.id);

@@ -1,3 +1,4 @@
+import { isNation } from './nation.ts';
 import { EVENTS, PRESS, type Effect, type Need, type Option } from '../../config/press.ts';
 import type { CareerState, EventId, Fixture, LetterId, Mail, PressState, SquadPlayer } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
@@ -70,10 +71,12 @@ export const letter = (st: CareerState, id: LetterId, vars: Record<string, strin
 export const waiting = (st: CareerState): Mail[] => dt(st).press.inbox.filter((x) => x.left !== undefined && x.choice === undefined);
 
 /** Un imprevisto, si toca y hay con quién. Nunca dos esperando respuesta. */
+/** Los que también le pasan a una selección: nada de dinero, contratos ni cantera. */
+const NATION_EVENTS: readonly EventId[] = ['fiesta', 'pelea', 'virus', 'filtracion', 'familia', 'redes', 'leyenda', 'concentracion', 'pique', 'riesgo', 'capitan', 'puertas'];
 export function maybeEvent(st: CareerState, next: Fixture | undefined, rng: Rng, force?: EventId): boolean {
   const m = dt(st);
-  if (!m.clubId || (!force && (waiting(st).length > 0 || rng() > PRESS.event))) return false;
-  const bag = force ? [force] : (Object.keys(EVENTS) as EventId[]).filter((id) => fits(st, id, next)).flatMap((id) => Array<EventId>(EVENTS[id].weight).fill(id));
+  if (!m.clubId || m.rush || (!force && (waiting(st).length > 0 || rng() > PRESS.event))) return false;
+  const bag = force ? [force] : (Object.keys(EVENTS) as EventId[]).filter((id) => fits(st, id, next) && (!isNation(st) || NATION_EVENTS.includes(id))).flatMap((id) => Array<EventId>(EVENTS[id].weight).fill(id));
   for (let i = 0; i < 6 && bag.length; i++) {
     const id = pick(rng, bag);
     const who = cast(st, EVENTS[id].need, rng);
@@ -102,5 +105,6 @@ export function answerMail(st: CareerState, key: string, n: number, rng: Rng): O
 export function readMail(st: CareerState, key: string): void { const mail = dt(st).press.inbox.find((x) => x.key === key); if (mail) mail.read = true; }
 /** Lo que no contestas a tiempo se decide solo, y no es lo mejor. */
 export function expireMail(st: CareerState, rng: Rng): void {
+  if (dt(st).rush) return;
   for (const mail of waiting(st)) { mail.left!--; if (mail.left! <= 0) { answerMail(st, mail.key, EVENTS[mail.id as EventId].quiet, rng); if (mail.choice === undefined) mail.choice = EVENTS[mail.id as EventId].quiet; } }
 }

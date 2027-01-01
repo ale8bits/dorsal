@@ -25,6 +25,8 @@ export interface Club {
   /** Nivel actual y nivel histórico hacia el que tiende. */
   ovr: number;
   baseOvr: number;
+  /** Su nivel de siempre: con los años vuelve hacia él. Falta hasta su primer cambio de curso. */
+  root?: number;
   reputation: Percent;
   formation: Formation;
   mentality: Mentality;

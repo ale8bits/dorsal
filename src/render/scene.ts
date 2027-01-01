@@ -1,3 +1,4 @@
+import { Touches } from './names.ts';
 import { surname } from '../config/names.ts';
 import { BALANCE_CONFIG } from '../config/balance.ts';
 import type { KitColors, MatchPlayer, MatchState, MatchVisuals } from '../types/index.ts';
@@ -76,13 +77,14 @@ export class Scene {
     this.ctx = ctx;
   }
 
-  resize(width: number, height: number, ratio: number): void {
+  resize(width: number, height: number, ratio: number, thumbs = false): void {
     // Tope de resolución: mantiene 60 FPS en pantallas 4K.
     const k = Math.min(ratio, 1920 / Math.max(1, width));
     this.canvas.width = Math.round(width * k);
     this.canvas.height = Math.round(height * k);
     this.camera.width = this.canvas.width;
     this.camera.height = this.canvas.height;
+    this.camera.frame(width, thumbs);
   }
   reset(): void { this.particles = []; this.juice.reset(); this.rings = []; this.ghosts = []; this.lastGoals = 0; this.camera.x = this.camera.y = 0; }
 
@@ -155,11 +157,13 @@ export class Scene {
     }
     if (!front) for (const g of [-1, 1] as const) drawGoal(ctx, cam, s, g, 'frente', 0);
     // La mira va por encima de todos: en un área llena no se puede perder de vista.
+    if (!this.camera.focus) this.touches.draw(ctx, cam, s, dt, surname);
     if (s.cornerAim) drawAim(ctx, cam, s.ball, s.cornerAim, this.time);
     this.overlay(v, dt);
     if (dark > 0) { ctx.fillStyle = `rgba(5,8,12,${dark})`; ctx.fillRect(0, 0, cam.width, cam.height); }
   }
 
+  private readonly touches = new Touches();
   private player(s: MatchState, v: MatchVisuals, p: MatchPlayer, dt: number): void {
     const pose = this.gait.pose(p, dt);
     if (p.dive && p.action === 'estirada') { pose.lean = lean(this.camera, p, p.dive); pose.speed = 0; }

@@ -20,6 +20,7 @@ export const GOALS: Record<DtGoalId, string> = {
   liga: 'Acabar la liga entre los {n} primeros', copa: 'Pasar {n} ronda(s) de copa', europa: 'Pasar {n} ronda(s) en el torneo continental',
   saldo: 'Cerrar el curso con {n} en caja', masa: 'Bajar la masa salarial a {n} por semana', jovenes: 'Dar {n} titularidades a menores de 21',
   ventas: 'Ingresar {n} en ventas de jugadores', estrella: 'Fichar a un jugador de nivel {n} o más', subir: 'Subir {n} chico(s) de la cantera',
+  clasificar: 'Clasificarse para el torneo de verano', torneo: 'Pasar {n} ronda(s) en el torneo de verano', grupo: 'Acabar el grupo entre los {n} primeros',
   'racha-casa': 'Ganar {n} partidos seguidos en casa', grada: 'Terminar con la afición por encima del {n} %',
 };
 export const FLOWS: Record<FlowId, string> = {

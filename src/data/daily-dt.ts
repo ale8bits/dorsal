@@ -1,8 +1,10 @@
+import { DAILY_DT_MORE } from './daily-more.ts';
 import type { Effect } from '../config/press.ts';
 import type { Daily, GroupPlanId, Script } from '../types/index.ts';
 
 /** El día a día de quien entrena. Voces: yo, capi, joven, él, otro, presi, director, ayudante, médico, hincha, prensa1, leyenda. */
 export const DAILY_DT: readonly Daily<Effect>[] = [
+  ...DAILY_DT_MORE,
   { id: 'taquilla', cues: [
     { at: 'vestuario', with: ['él', 'otro', 'yo'], shot: 'general', title: 'La taquilla de la ventana', sound: 'puerta', say: '{who} ha dejado sus cosas en la taquilla de {other}. Es la que da a la ventana. Es la buena.' },
     { by: 'otro', say: 'Míster, dígale algo. Esa taquilla es mía desde hace años.', pose: { otro: 'cruzado', él: 'palma' }, ask: [{ id: '0', label: 'Quien llegó antes, elige' }, { id: '1', label: 'Se la juegan a penaltis' }, { id: '2', label: 'Sois adultos, arregladlo' }] }],

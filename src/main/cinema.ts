@@ -13,7 +13,8 @@ export class Cinema {
   private fresh = true;
   private done: () => void = () => {};
   private readonly scene: Scene;
-  constructor(scene: Scene) { this.scene = scene; }
+  private readonly whistle: () => void;
+  constructor(scene: Scene, whistle: () => void = () => {}) { this.scene = scene; this.whistle = whistle; }
 
   get on(): boolean { return this.queue.length > 0; }
   play(films: Film[], done: () => void): void {
@@ -30,9 +31,12 @@ export class Cinema {
     const film = this.queue[0]!;
     const first = this.fresh;
     this.fresh = false;
+    const before = this.t;
     this.t += dt;
+    if (film.whistles?.some((w) => before < w && this.t >= w)) this.whistle();
     if (this.t >= film.seconds) { this.next(); return; }
     const shot = film.at(this.t);
+    this.caption(shot.text ?? film.text);
     const { scene } = this;
     scene.zone = scene.offside = scene.nextId = scene.charge = null;
     scene.camera.focus = shot.focus;
@@ -49,6 +53,10 @@ export class Cinema {
     this.t = 0;
     this.title();
     if (!this.on) { this.scene.acting = false; this.scene.camera.focus = this.scene.offsideCall = null; this.scene.fade = 1; this.done(); }
+  }
+  private caption(text: string): void {
+    const el = document.getElementById('film')?.lastElementChild;
+    if (el && el.textContent !== text) el.textContent = text;
   }
   private title(): void {
     const film = this.queue[0];

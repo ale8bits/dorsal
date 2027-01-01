@@ -8,7 +8,7 @@ export function skillsTab(st: CareerState): string {
   const v = skillsView(st);
   const p = playerView(st);
   return `<section class="panel wide"><h3>Jugadas <span>Un punto por temporada y otro cada tres objetivos seguidos</span></h3>
-  <p class="slots"><b>${v.points}</b> ${v.points === 1 ? 'punto' : 'puntos'} por gastar · Llevas <b>${v.used}</b> de <b>${v.slots}</b> al campo</p>
+  <p class="slots-note"><b>${v.points}</b> ${v.points === 1 ? 'punto' : 'puntos'} por gastar · Llevas <b>${v.used}</b> de <b>${v.slots}</b> al campo</p>
   <div class="grid skills">${v.list.map((s) => btn('skill', s.name, {
     arg: s.id, tone: s.on ? 'on' : '', off: !s.known && (!s.able || v.points < 1), sub: `${s.text}. ${hint(s.how)}`, price: s.on ? 'La llevas · Quitar' : s.known ? 'Aprendida · Llevar' : s.able ? 'Aprender' : s.need,
   })).join('')}</div></section>

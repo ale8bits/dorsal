@@ -5,6 +5,7 @@ import { addWeeks } from '../core/calendar.ts';
 import type { Rng } from '../core/rng.ts';
 import { createMatch } from '../match/setup.ts';
 import { closeClubGroups, openClubWorld } from '../career/clubworld.ts';
+import { crestOf } from '../../config/giants.ts';
 import { simulateScore } from '../career/matchday.ts';
 import { liveSheet, simulatedSheet } from '../career/matchsheet.ts';
 import { advanceKnockout, CONTINENTAL, currentSlot, fixturesOf, isKnockout, isNational, nextUserFixture, weeksOf } from '../career/schedule.ts';
@@ -24,6 +25,8 @@ import { trackGoals, wonRound } from './goals.ts';
 import { edgeOf, lineupBoost } from './lineup.ts';
 import { playedLive, playedSim, turnShape } from './shape.ts';
 import { freshCandidates } from './staff.ts';
+import { isNation, leagueChampion } from './nation.ts';
+import { closeGroups, openTournament } from '../career/national.ts';
 import { learn } from './tactics.ts';
 import { turnJobs } from './jobs.ts';
 import { turnMarket } from './market.ts';
@@ -66,9 +69,9 @@ export function settleDt(st: CareerState, live: { match: MatchState; shootout?: 
   const club = myClub(st);
   let starters: string[] = [];
   if (mine && club) starters = live ? startersOf(live.match, mine.home === club.id ? 'local' : 'visitante') : teamSheet(st, club, null, false).starters.map((p) => p.id);
-  if (!isNational(slot)) for (const f of fixturesOf(st, slot)) {
+  for (const f of fixturesOf(st, slot)) {
     const [h, a] = [levelOf(st, f.home, f.away), levelOf(st, f.away, f.home)];
-    f.score = f === mine && live ? [live.match.teams.local.goals, live.match.teams.visitante.goals] : simulateScore(rng, h, a, f === mine ? TEAM.open[m.plan.mentality] : 1);
+    f.score = f === mine && live ? [live.match.teams.local.goals, live.match.teams.visitante.goals] : simulateScore(rng, h + crestOf(f.home), a + crestOf(f.away), f === mine ? TEAM.open[m.plan.mentality] : 1);
     if (isKnockout(slot, f) && f.score[0] === f.score[1]) f.penalties = f === mine && live?.shootout ? (live.shootout === 'local' ? f.home : f.away) : rng() < 0.5 + (h - a) * 0.01 ? f.home : f.away;
   }
   const weeks = weeksOf(st, slot);
@@ -86,7 +89,7 @@ export function settleDt(st: CareerState, live: { match: MatchState; shootout?: 
   else if (club) turnShape(st, null, [], 'local', 0, weeks, dice(st));
   if (club) {
     learn(m, mine !== undefined);
-    if (m.clock % TEAM.staff.every === TEAM.staff.every - 1) freshCandidates(st, dice(st));
+    if (!isNation(st) && m.clock % TEAM.staff.every === TEAM.staff.every - 1) freshCandidates(st, dice(st));
     const cup = slot.kind !== 'L';
     const won3 = mine !== undefined && (mine.home === club.id ? 1 : -1) * (mine.score![0] - mine.score![1]) > 0;
     const won = mine !== undefined && cup && isKnockout(slot, mine) && (mine.penalties ?? (mine.score![0] > mine.score![1] ? mine.home : mine.away)) === club.id;
@@ -100,11 +103,13 @@ export function settleDt(st: CareerState, live: { match: MatchState; shootout?: 
     });
   }
   if (!isNational(slot)) worldNews(st, fixturesOf(st, slot), slot.kind === 'L');
+  closeGroups(st, slot);
   closeClubGroups(st, slot);
   const alive = closePhase(st, slot);
   if (club && alive.includes(club.id)) { wonRound(st, st.season.fixtures.findLast((f) => f.home === club.id || f.away === club.id)!.competitionId); note(st, 'pasa'); }
-  const champions = slot.kind === 'L' || isNational(slot) ? [] : advanceKnockout(st, slot);
-  if (mine && club && champions.includes(club.id)) { lift(st, TITLE[mine.competitionId]!, mine.competitionId); book(st, { premios: m.money.scale * MANAGER.money.title }); }
+  const champions = slot.kind === 'L' || slot.kind === 'Q' ? [] : advanceKnockout(st, slot);
+  if (slot.kind === 'Q' && mine && leagueChampion(st) === club?.id) champions.push(mine.competitionId === 'naciones' ? club!.id : '');
+  if (mine && club && champions.includes(club.id)) { lift(st, TITLE[mine.competitionId] ?? 'seleccion', mine.competitionId); book(st, { premios: m.money.scale * MANAGER.money.title }); }
   st.date = addWeeks(st.date, weeks);
   st.season.cursor++;
   m.clock++;
@@ -122,11 +127,11 @@ function turn(st: CareerState): void {
   turnJobs(st, rng);
   turnMarket(st, rng);
   turnScouts(st, rng);
-  turnTrade(st, rng);
+  if (!isNation(st)) turnTrade(st, rng);
   if (!myClub(st)) return;
-  growKids(st, rng);
+  if (!isNation(st)) growKids(st, rng);
   turnPress(st, rng);
-  if (windowOf(st, st.season.cursor - 1).open && !windowOf(st).open) note(st, 'mercado-cierra');
+  if (!isNation(st) && windowOf(st, st.season.cursor - 1).open && !windowOf(st).open) note(st, 'mercado-cierra');
 }
 
 /** Avanza hasta tu próximo partido. Sin equipo, una fecha cada vez: puede llegar una oferta. */
@@ -136,12 +141,13 @@ export function advanceDt(st: CareerState): void {
   for (let guard = 0; guard < 60; guard++) {
     const slot = currentSlot(st);
     if (!slot) {
+      if (isNation(st) && openTournament(st)) continue;
       if (openClubWorld(st)) continue;
       finishDt(st);
       return;
     }
     // La ventana de invierno no tiene partidos.
-    if (slot.kind === 'I') { st.season.cursor++; if (m.clubId) note(st, 'mercado-abre'); continue; }
+    if (slot.kind === 'I') { st.season.cursor++; if (m.clubId && !isNation(st)) note(st, 'mercado-abre'); continue; }
     const next = nextDtFixture(st);
     if (next) { m.phase = 'despacho'; openWeek(st, next, dice(st)); return; }
     settleDt(st, null);

@@ -7,11 +7,11 @@ import { clubView, matchVisuals } from './views.ts';
 import { REFEREE_STYLES, refereeName } from '../data/referees.ts';
 
 /** Escenas que se intercalan con el partido parado. Solo se ven: no tocan el partido. */
-export interface Shot { players: MatchPlayer[]; focus: { x: number; y: number; view: number }; ball?: MatchState['ball']; owner?: string | null; line?: OffsideLine }
+export interface Shot { /** Cambia el rótulo mientras se ve. */ text?: string; players: MatchPlayer[]; focus: { x: number; y: number; view: number }; ball?: MatchState['ball']; owner?: string | null; line?: OffsideLine }
 /** Fuera de juego: la línea del último defensa y la de quien estaba adelantado. */
 /** `who` y `last`: el adelantado y el último defensa; la línea se pone donde acaba el dibujo de cada uno. `dir`: hacia dónde se ataca. */
 export interface OffsideLine { x: number; at: Vec2; label: string; k: number; who: string; last: string | null; dir: number }
-export interface Film { seconds: number; title: string; text: string; tone: string; at(t: number): Shot }
+export interface Film { /** Segundos en los que suena el silbato. */ whistles?: number[]; seconds: number; title: string; text: string; tone: string; at(t: number): Shot }
 
 const DOWN = Math.PI / 2;
 const clamp01 = (k: number): number => Math.max(0, Math.min(1, k));
@@ -132,14 +132,12 @@ export function changeFilm(m: MatchState, events: MatchEvent[], turn: number): F
 }
 
 export const metres = (by: number): string => (by < 1 ? `${Math.max(1, Math.round(by * 100))} cm` : `${by.toFixed(2).replace('.', ',')} m`);
-/** Fuera de juego: la jugada a cámara lenta, parada justo al salir el pase, con la línea. `frames`: 30 por segundo, la última es ahora. */
+/** Fuera de juego, en cuatro tiempos: el instante parado con la línea; la cámara se aleja y se ve que justo ahí sale el pase; la jugada entera; y el árbitro pita. `frames`: 30 por segundo, la última es ahora. */
 export function offsideFilm(m: MatchState, e: MatchEvent, frames: Frame[]): Film | null {
   const who = find(m, e.playerId);
   const at = frames.length - 1 - Math.round((e.offside?.ago ?? 99) * 30);
   if (!who || !e.offside || at < 0) return null;
   const { line, by, still } = e.offside;
-  const from = Math.max(0, at - 24);
-  const run = (at - from) / 15;
   const stop = replayState(m, frames[at]!);
   // La parada usa la foto que se guardó al salir el pase, no el fotograma más parecido.
   if (still) {
@@ -151,20 +149,32 @@ export function offsideFilm(m: MatchState, e: MatchEvent, frames: Frame[]): Film
   // En el encuadre caben los dos: el adelantado y el defensa que marca la línea.
   const mark = stop.players.find((p) => p.id === still?.last)?.pos ?? spot;
   const close = Math.min(44, Math.max(17, Math.abs(mark.y - spot.y) * 1.9 + 9));
+  const near = { x: (line + spot.x) / 2, y: (spot.y + mark.y) / 2 + close * 0.13, view: close };
+  // Alejada, entran también quien pasa y el balón.
+  const far = { x: (stop.ball.x + spot.x) / 2, y: (stop.ball.y + spot.y) / 2, view: Math.min(75, Math.max(close + 8, Math.abs(stop.ball.x - spot.x) * 1.35 + 14, Math.abs(stop.ball.y - spot.y) * 2 + 14)) };
+  const from = Math.max(0, at - 30);
+  const [zoom, play] = [2.3, 4.6];
+  const pass = play + (at - from) / 20;
+  const end = play + (frames.length - 1 - from) / 20;
+  const seconds = end + 1.9;
+  const drawn = (k: number): OffsideLine => ({ x: line, at: { ...spot }, label: metres(by), k, who: who.id, last: still?.last ?? null, dir: who.side === 'local' ? 1 : -1 });
+  const blow = { x: clampTo(far.x, m.pitch.length / 2 - 6), y: clampTo(far.y, m.pitch.width / 2 - 6) };
   return {
-    seconds: run + 3.4, tone: 'fuera-de-juego', title: 'FUERA DE JUEGO', text: `${who.name} · adelantado ${metres(by)}`,
+    seconds, tone: 'fuera-de-juego', title: 'FUERA DE JUEGO', text: `${who.name} · adelantado ${metres(by)}`, whistles: [0.15, end + 0.35],
     at: (t) => {
-      const s = t > run ? stop : replayState(m, frames[Math.min(at, from + Math.floor(t * 15))]!);
-      const k = smooth((t - run - 0.15) / 0.7);
-      const wide = Math.min(46, 30 + Math.abs(stop.ball.x - spot.x) * 0.5);
-      const mid = (stop.ball.x + spot.x) / 2;
-      return {
-        players: s.players, ball: s.ball, owner: s.ballOwnerId, focus: { x: mid + ((line + spot.x) / 2 - mid) * k, y: spot.y * 0.6 * (1 - k) + ((spot.y + mark.y) / 2 + close * 0.13) * k, view: wide + (close - wide) * k },
-        ...(t > run ? { line: { x: line, at: { ...spot }, label: metres(by), k: smooth((t - run) / 0.5), who: who.id, last: still?.last ?? null, dir: who.side === 'local' ? 1 : -1 } } : {}),
-      };
+      if (t < play) {
+        const k = smooth((t - zoom) / 0.9);
+        return { players: stop.players, ball: stop.ball, owner: stop.ballOwnerId, focus: { x: near.x + (far.x - near.x) * k, y: near.y + (far.y - near.y) * k, view: near.view + (far.view - near.view) * k }, line: drawn(smooth((t - 0.5) / 0.5)), ...(t > zoom ? { text: 'Justo aquí sale el pase' } : {}) };
+      }
+      if (t < end) {
+        const s = replayState(m, frames[Math.min(frames.length - 1, from + Math.floor((t - play) * 20))]!);
+        return { players: s.players, ball: s.ball, owner: s.ballOwnerId, focus: { x: (s.ball.x + far.x) / 2, y: (s.ball.y + far.y) / 2, view: Math.max(30, far.view) }, text: t < pass ? 'La jugada completa' : `${who.name} ya estaba adelantado` };
+      }
+      return { players: [act(official(m, m.referee?.who), blow, { x: 0, y: 0 }, { gesture: 'agradece' })], focus: { x: blow.x, y: blow.y - 0.4, view: 12 }, text: 'El árbitro lo señala' };
     },
   };
 }
+const clampTo = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
 
 /** Salida al campo, himno y saludo de manos. */
 export function openingFilm(m: MatchState, home: string, away: string, cup: string): Film {

@@ -1,7 +1,9 @@
+import { DRAMA_MORE } from './events-more.ts';
 import type { DramaEvent } from '../types/index.ts';
 
 /** {who} = compañero, {club} = tu club. Los efectos son sumas sobre valores 0–100 (dinero en semanas de sueldo). */
 export const DRAMA_EVENTS: DramaEvent[] = [
+  ...DRAMA_MORE,
   { id: 'vestuario-dividido', title: 'Vestuario dividido', text: '{who} y otros dos veteranos han dejado de hablarse con el grupo joven. Todos te miran a ti.',
     options: [
       { label: 'Reunir a todos sin el DT', effects: { dressingRoom: 9, coach: -3, charisma: 3 }, result: 'Hubo gritos, luego risas. Salisteis juntos.' },

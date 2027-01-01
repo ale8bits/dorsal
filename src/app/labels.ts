@@ -3,7 +3,7 @@ import { YOUTH } from '../data/youth.ts';
 import { COMPETITION_NAMES, CUP_NAMES } from '../data/catalog.ts';
 import { isEuropean, summerCup } from '../engine/career/national.ts';
 import { CONTINENTAL } from '../engine/career/schedule.ts';
-import { clubOf } from '../engine/career/world.ts';
+import { clubOf, ownNation } from '../engine/career/world.ts';
 import type { Archetype, CareerStage, CareerState, Mentality, Position, SquadStatus } from '../types/index.ts';
 
 export const STAGE: Record<CareerStage, string> = {
@@ -34,7 +34,7 @@ export const reserveLeague = (country: string): string => (RESERVES[country] ?? 
 export const leagueName = (id: string): string => COMPETITION_NAMES[id] ?? id;
 /** Nombre oficial. La copa depende del país del club; el torneo continental, de tu selección. */
 export function competitionName(st: CareerState, id: string, clubId: string | null = null, year = st.season.year): string {
-  const europe = isEuropean(st.player.nationality);
+  const europe = isEuropean(ownNation(st));
   if (id === 'copa') {
     const club = clubOf(st, clubId ?? st.player.clubId);
     if (club.parentId) return (RESERVES[club.identity.country] ?? RESERVE).cup ?? 'Copa';

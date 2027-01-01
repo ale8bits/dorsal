@@ -1,7 +1,9 @@
+import { DAILY_MORE } from './daily-more.ts';
 import type { Daily, DramaEffects } from '../types/index.ts';
 
 /** El día a día del jugador. Voces: yo, capi, joven, mate, entre, madre, padre, dani, agente, hincha, médico, peque, prensa1. */
 export const DAILY: readonly Daily<DramaEffects>[] = [
+  ...DAILY_MORE,
   { id: 'novatada', cues: [
     { at: 'vestuario', with: ['yo', 'capi', 'joven'], shot: 'general', title: 'La novatada', sound: 'puerta', say: 'Alguien ha llenado de harina las botas del más joven. Todos aguantan la risa. Él te mira a ti.' },
     { by: 'joven', shot: 'medio', say: 'Has sido tú, ¿verdad? Dime que has sido tú.', pose: { joven: 'cruzado' }, ask: [{ id: '0', label: 'Le dejas tus botas' }, { id: '1', label: 'Te ríes con todos' }, { id: '2', label: 'Señalas al capitán' }] }],

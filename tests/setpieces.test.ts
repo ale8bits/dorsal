@@ -518,12 +518,17 @@ test('las escenas: cambios con cinco salidas y cinco entradas, y el fuera de jue
   assert.ok(call?.offside && Math.abs(call.offside.by - 1.4) < 0.4 && Math.abs(call.offside.line - 30) < 0.4, JSON.stringify(call));
   const film = offsideFilm(o, call, frames)!;
   // La imagen parada es la del pase: los pies de cada uno, exactamente donde estaban, y la línea con su defensa.
-  const shot = film.at(film.seconds - 0.5);
+  const shot = film.at(1.4);
   const [late, last] = [shot.players.find((p) => p.id === 'L9')!, shot.players.find((p) => p.id === shot.line!.last)!];
   assert.ok(Math.abs(late.pos.x - shot.line!.at.x) < 1e-9 && Math.abs(last.pos.x - shot.line!.x) < 1e-9);
   assert.ok(Math.abs(late.pos.x - last.pos.x - call.offside.by) < 1e-9);
   assert.match(film.text, /adelantado 1,\d\d m/);
-  assert.ok(film.at(film.seconds - 0.5).line!.at.x > film.at(film.seconds - 0.5).line!.x);
+  assert.ok(shot.line!.at.x > shot.line!.x);
+  // Después se aleja y cabe quien da el pase; luego, la jugada entera, y al final pita.
+  const wide = film.at(4.4);
+  assert.ok(wide.focus.view > shot.focus.view && wide.text && !film.at(5).line && film.at(5).ball);
+  assert.equal(film.at(film.seconds - 0.5).players.length, 1);
+  assert.ok(film.whistles!.every((w) => w < film.seconds));
 });
 
 test('en el saque de centro también se pasa, y quien saca no se la da a sí mismo', () => {

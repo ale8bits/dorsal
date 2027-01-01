@@ -20,7 +20,7 @@ import { placesOf, southLeagues } from '../engine/career/libertadores.ts';
 import { phaseCuts, phaseTable } from '../engine/career/continental.ts';
 import { CONTINENTAL, currentSlot, nextUserFixture, standings, userTeamId } from '../engine/career/schedule.ts';
 import { groupTable, nationalOf } from '../engine/career/national.ts';
-import { clubOf, europeanSpots, nationClubId, userOvr } from '../engine/career/world.ts';
+import { clubOf, europeanSpots, nationClubId, userOvr, isNationId, ownNation } from '../engine/career/world.ts';
 import { ageAt, canRetire, stageFor } from '../engine/core/calendar.ts';
 import type { AttributeKey, CareerState, ClausePolicy, Club, KitColors, MatchState, MatchVisuals, Side } from '../types/index.ts';
 import { supportOf } from './support.ts';
@@ -99,7 +99,7 @@ export function tableView(st: CareerState) {
 
 /** Grupo de tu selección y tu sitio en ella; null hasta que haya algo que contar. */
 export function nationalView(st: CareerState) {
-  const id = nationClubId(st.player.nationality);
+  const id = nationClubId(ownNation(st));
   const last = st.season.fixtures.findLast((f) => f.group && (f.home === id || f.away === id));
   if (!last && !st.national?.caps) return null;
   const n = nationalOf(st);
@@ -131,12 +131,12 @@ export function phaseView(st: CareerState) {
 }
 
 export function cupsView(st: CareerState) {
-  return ['copa', ...CONTINENTAL, 'clubes', 'mundial', 'continental'].map((id) => ({
+  return (isNationId(st.manager?.clubId) ? ['mundial', 'continental'] : ['copa', ...CONTINENTAL, 'clubes', 'mundial', 'continental']).map((id) => ({
     name: competitionName(st, id),
     ties: st.season.fixtures.filter((f) => f.competitionId === id && !f.group).map((f) => ({
       round: roundName(st, id, f.round), home: clubView(clubOf(st, f.home)), away: clubView(clubOf(st, f.away)),
       score: f.score ? `${f.score[0]}-${f.score[1]}${f.penalties ? ' (p)' : ''}` : '–',
-      mine: [f.home, f.away].some((x) => x === st.player.clubId || x === `nat-${st.player.nationality}`),
+      mine: [f.home, f.away].some((x) => x === st.player.clubId || x === nationClubId(ownNation(st))),
     })),
   })).filter((c) => c.ties.length > 0);
 }
@@ -145,8 +145,8 @@ export function squadView(st: CareerState) {
   const club = clubOf(st, st.player.clubId);
   const order = ['POR', 'LI', 'DFC', 'LD', 'MCD', 'MC', 'MCO', 'EI', 'ED', 'DC'];
   const rows = [
-    ...club.squad.map((q) => ({ name: q.name, jersey: q.jersey, position: q.position, age: ageAt(q.birth, st.date), ovr: q.ovr, mine: false })),
-    { name: st.player.name, jersey: st.player.jersey, position: st.player.position, age: ageAt(st.player.birth, st.date), ovr: userOvr(st), mine: true },
+    ...club.squad.map((q) => ({ id: q.id, name: q.name, jersey: q.jersey, position: q.position, age: ageAt(q.birth, st.date), ovr: q.ovr, mine: false })),
+    { id: '', name: st.player.name, jersey: st.player.jersey, position: st.player.position, age: ageAt(st.player.birth, st.date), ovr: userOvr(st), mine: true },
   ].sort((a, b) => order.indexOf(a.position) - order.indexOf(b.position) || b.ovr - a.ovr);
   return { club: clubView(club), coach: club.coachName, formation: club.formation, rows };
 }

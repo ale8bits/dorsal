@@ -10,6 +10,7 @@ import { clubOf, makeSquadPlayer, pick } from '../career/world.ts';
 import { dice, dt, myClub, note, pct } from './core.ts';
 import { book, moneyFor, signSquad, splitOf, shareOf, potOf, weeklyFlows } from './finance.ts';
 import { closeGoals, openGoals, trackGoals } from './goals.ts';
+import { callNations, callUp, closeCalls, groupPlace, isNation, openNation } from './nation.ts';
 import { summerMarket } from './market.ts';
 import { verdict } from './board.ts';
 import { resetShape, syncShape } from './shape.ts';
@@ -50,8 +51,9 @@ export function finishDt(st: CareerState): void {
   const club = myClub(st);
   const fameBefore = m.fame;
   const summer = MANAGER.money.weeksPerYear - (st.date.year * 52 + st.date.week - (year * 52 + BALANCE_CONFIG.career.seasonStartWeek));
-  const table = club ? standings(st, club.competitionId) : [];
-  const position = club ? table.findIndex((r) => r.clubId === club.id) + 1 : 0;
+  const country = isNation(st);
+  const table = club && !country ? standings(st, club.competitionId) : [];
+  const position = country ? groupPlace(st).place : club ? table.findIndex((r) => r.clubId === club.id) + 1 : 0;
   const places = new Map<string, { position: number; teams: number }>();
   for (const id of new Set(m.coaches.filter((c) => c.clubId).map((c) => clubOf(st, c.clubId!).competitionId))) {
     const rows = standings(st, id);
@@ -60,11 +62,11 @@ export function finishDt(st: CareerState): void {
   }
   let prize = 0;
   let goals = m.goals;
-  const competitionId = club?.competitionId ?? '';
+  const competitionId = country ? groupPlace(st).competitionId : club?.competitionId ?? '';
   const notes: string[] = [];
   if (club) {
-    prize = Math.round(m.money.scale * MANAGER.money.leaguePrize * (table.length - position) / Math.max(1, table.length - 1));
-    if (position === 1) lift(st, 'liga', club.competitionId);
+    if (!country) prize = Math.round(m.money.scale * MANAGER.money.leaguePrize * (table.length - position) / Math.max(1, table.length - 1));
+    if (position === 1 && !country) lift(st, 'liga', club.competitionId);
     book(st, { ...weeklyFlows(st, Math.max(0, summer)), premios: prize });
     goals = structuredClone(closeGoals(st));
     // Quien llegó a mitad de curso responde solo por su parte.
@@ -109,18 +111,21 @@ export function finishDt(st: CareerState): void {
     }
     if (leavers.length) note(st, 'se-van', { list: leavers.slice(0, 3).join(', '), n: String(leavers.length) });
     fillSquad(st, club);
-    signSquad(st, club);
+    if (country) callUp(st, club); else signSquad(st, club);
     syncShape(st);
     resetShape(st);
-    freshCandidates(st, rng);
-    leavers.push(...summerAcademy(st, rng).map((name) => `${name} (cantera)`));
-    grant = newBudget(st, club);
+    if (!country) {
+      freshCandidates(st, rng);
+      leavers.push(...summerAcademy(st, rng).map((name) => `${name} (cantera)`));
+      grant = newBudget(st, club);
+    }
   }
   m.review = { year, clubId: club?.id ?? '', competitionId, position, goals, board: Math.round(board), fans: Math.round(fans), fame: [Math.round(fameBefore), Math.round(m.fame)], prize, flows, notes, leavers, grant };
   m.phase = 'cierre';
   st.phase = 'fin-temporada';
   // Con el curso cerrado, la directiva decide.
   if (club && verdict(st, rng)) m.phase = 'cierre';
+  callNations(st, rng);
 }
 /** Lo que la directiva pone para el curso que empieza: según el tamaño del club, su saldo y lo contenta que esté contigo. */
 function newBudget(st: CareerState, club: Club): { transfers: number; room: number } {
@@ -157,7 +162,9 @@ export function openDt(st: CareerState): void {
   const [mood, purse] = MANAGER.market.fade;
   for (const c of st.clubs) if (c.now) c.now = { mood: c.now.mood * mood, purse: 1 + (c.now.purse - 1) * purse };
   st.date = { year: st.date.year, week: BALANCE_CONFIG.career.seasonStartWeek };
+  closeCalls(st);
   openSeason(st);
+  openNation(st);
   st.phase = 'semana';
   m.review = null;
   m.form = [];

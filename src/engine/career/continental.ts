@@ -5,7 +5,7 @@ import type { Rng } from '../core/rng.ts';
 import { libertadoresSpots } from './libertadores.ts';
 import { groupTable, grouped } from './national.ts';
 import { bracket, CONTINENTAL, knockout, roundRobin, shuffled } from './schedule.ts';
-import { clubOf, draw, inLeague } from './world.ts';
+import { clubOf, draw, inLeague, isNationId } from './world.ts';
 
 const S = BALANCE_CONFIG.season;
 const C = BALANCE_CONFIG.continental;
@@ -55,7 +55,7 @@ export function openSeason(st: CareerState): void {
   if (st.libertadores.length === 32 || st.libertadores.length === 16) fixtures.push(...fourGroups(rng, st, 'libertadores', st.libertadores));
   const count: Record<string, number> = {};
   // Los años de torneo hay fechas de clasificación entre medias.
-  const calendar: SlotKind[] = S.calendar.flatMap((kind, i): SlotKind[] => ((st.date.year + 1) % 2 === 0 && BALANCE_CONFIG.national.qualifyingAfter.includes(i) ? [kind as SlotKind, 'Q'] : [kind as SlotKind]));
+  const calendar: SlotKind[] = S.calendar.flatMap((kind, i): SlotKind[] => (((st.date.year + 1) % 2 === 0 || isNationId(st.manager?.clubId)) && BALANCE_CONFIG.national.qualifyingAfter.includes(i) ? [kind as SlotKind, 'Q'] : [kind as SlotKind]));
   const slots = calendar.map((kind): Slot => ({ kind, round: (count[kind] = (count[kind] ?? 0) + 1) }));
   st.season = { year: st.date.year, slots, cursor: 0, fixtures, actionsLeft: BALANCE_CONFIG.energy.actionsPerWeek, renegotiated: false, teamMatches: 0 };
 }

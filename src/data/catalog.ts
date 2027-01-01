@@ -33,6 +33,7 @@ export const CATALOG: Catalog = {
 };
 
 export const COMPETITION_NAMES: Record<string, string> = {
+  naciones: 'Liga de Naciones', seleccion: 'Selecciones',
   ...Object.fromEntries([...LEAGUES, ...Object.values(HOMES)].map((l) => [l.id, l.name])),
   europa: 'UEFA Champions League', libertadores: 'CONMEBOL Libertadores', sudamerica: 'Clubes de Sudamérica', uel: 'UEFA Europa League', uecl: 'UEFA Conference League', clubes: 'Copa Mundial de Clubes de la FIFA', despedida: 'Partido de despedida', mundo: 'Clubes del mundo', mundial: 'Copa Mundial de la FIFA',
 };

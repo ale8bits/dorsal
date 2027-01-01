@@ -66,7 +66,7 @@ export class Game {
   /** Le diste la camiseta a alguien de la grada. */
   gave = false;
   /** Lo que respondes en el vestuario al descanso. */
-  say(id: HalftimeId): void { if (this.match) answerHalftime(this.match, id); }
+  say(id: HalftimeId, fresh: string | null): void { if (this.match) answerHalftime(this.match, id); if (fresh && this.state) this.state.heard = [...(this.state.heard ?? []), fresh]; }
   /** Mundo del que salen clubes y colores de lo que se está jugando. */
   view(): CareerState | null { return this.quick ?? this.state; }
   /** Amistoso suelto: usa un mundo aparte y no toca la carrera. */
@@ -362,13 +362,15 @@ export class Game {
     if (st.phase === 'informe') advance(st);
     else if (st.phase === 'fin-temporada') { this.honour(); closeReview(st); }
     else if (st.phase === 'mercado' && !leaveMarket(st)) this.message = 'Tu contrato ha terminado: elige una oferta.';
+    if (st.toPlay && st.phase === 'semana') { this.skip(st.toPlay); return; } // lo que quedaba de «Simular 5»
     this.persist();
   }
-  /** Simula descansando y entrenando con cabeza; se para ante decisiones y mercados. */
+  /** Simula descansando y entrenando con cabeza. Son `matches` de verdad: lo que pase se te cuenta al final. Solo lo cortan el mercado, que al salir sigue, y el fin de temporada. */
   skip(matches: number): void {
     const st = this.state;
     if (!st) return;
     const run: MatchReport[] = [];
+    delete st.toPlay; let drama = false;
     for (let i = 0; i < matches; i++) {
       if (st.phase !== 'semana') break;
       for (let k = 0; k < BALANCE_CONFIG.energy.actionsPerWeek; k++) {
@@ -377,15 +379,16 @@ export class Game {
       settleMatchday(st, null);
       this.honour();
       if (st.lastReport) run.push(st.lastReport);
-      chooseEvent(st, DRAMA_EVENTS);
-      if (st.pendingDecision || i === matches - 1) break;
+      // Un suceso a mitad de camino espera al último partido.
+      drama ||= st.pendingDecision !== null;
+      st.pendingDecision = i === matches - 1 && drama ? { eventId: '', who: '' } : null;
+      if (i === matches - 1) { chooseEvent(st, DRAMA_EVENTS); break; }
       advance(st);
-      if (st.story?.moments.length) break;
+      if ((st.phase as string) === 'mercado') st.toPlay = matches - 1 - i;
     }
     if (run.length > 1) st.run = structuredClone(run);
     this.persist();
   }
-  /** Ya viste los resultados de la simulación. */
   closeRun(): void { if (this.state) { delete this.state.run; this.persist(); } }
   accept(offerId: string): boolean { return this.state !== null && this.result(acceptOffer(this.state, offerId)); }
   retire(): boolean {

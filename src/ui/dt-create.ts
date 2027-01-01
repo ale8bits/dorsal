@@ -22,7 +22,7 @@ const pickers = (cmd: string, list: { id: string; name: string; text: string; on
 export function createDt(d: DtDraft, nations: { id: string; name: string }[], v: CreateView): string {
   const c = v.chosen;
   return `<main class="create dt-create">
-  <section class="stage">${hero(d.look, c?.club ?? v.fallback, 0, { size: 340 })}<h2>${esc(d.name || 'Sin nombre')}</h2><p>${c ? `DT del ${esc(c.club.name)}` : 'DT sin equipo'}</p></section>
+  <section class="stage">${hero(d.look, c?.club ?? v.fallback, 0, { size: 340 })}<h2>${esc(d.name || 'Sin nombre')}</h2><p>${c ? `DT ${c.nation ? 'de' : 'del'} ${esc(c.club.name)}` : 'DT sin equipo'}</p></section>
   <section class="panel form"><h1>Tu entrenador</h1>
     <div class="row"><label>Nombre<input id="dt-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
     <label>País<select id="dt-nation">${nations.map((n) => option(n.id, n.name, n.id === d.nationId)).join('')}</select></label></div>
@@ -32,10 +32,10 @@ export function createDt(d: DtDraft, nations: { id: string; name: string }[], v:
     <h3>¿Dónde empiezas?</h3>
     <div class="chips"><button class="chip ${v.jobless ? '' : 'on'}" data-cmd="dt-jobless" data-arg="" aria-pressed="${!v.jobless}">Elegir club</button><button class="chip ${v.jobless ? 'on' : ''}" data-cmd="dt-jobless" data-arg="1" aria-pressed="${v.jobless}">Sin equipo, a esperar ofertas</button></div>
     ${v.jobless ? '<p class="note">Empiezas en casa con el teléfono al lado. Te llamarán clubes modestos: elige uno, o deja pasar fechas y busca banquillos vacíos.</p>' : `
-    <label>Liga<select id="dt-league">${v.leagues.map((l) => option(l.id, l.name, l.on)).join('')}</select></label>
+    <label>Liga o selecciones<select id="dt-league">${v.leagues.map((l) => option(l.id, l.name, l.on)).join('')}</select></label>
     <div class="clubs">${v.clubs.map((x) => `<button class="type club ${x.on ? 'on' : ''}" data-cmd="dt-club" data-arg="${x.club.id}" aria-pressed="${x.on}">${crest(x.club, 38)}<span><b>${esc(x.club.name)}</b>${stars(x.stars)}</span><em class="h${x.hard}">${x.level}</em>
-      <small>Fichajes <b>${x.transfers}</b></small><small>Sueldos <b>${x.bill}/sem</b></small><small class="wide">Piden: ${x.ask}</small>${x.real ? `<small class="wide ${x.real.tone}">${x.real.mood}</small>` : ''}</button>`).join('')}</div>
-    ${c ? `${c.real ? `<h3>Así está hoy ${esc(c.club.name)}</h3>${realLine(c.real)}` : ''}<p class="fine">${esc(c.club.name)} viene de jugar con: ${esc(c.school)}. Podrás comprometer ${c.room} por semana en sueldos nuevos.</p>` : ''}`}
+      ${x.nation ? '<small class="wide">Piden: clasificarse y llegar lejos</small>' : `<small>Fichajes <b>${x.transfers}</b></small><small>Sueldos <b>${x.bill}/sem</b></small><small class="wide">Piden: ${x.ask}</small>`}${x.real ? `<small class="wide ${x.real.tone}">${x.real.mood}</small>` : ''}</button>`).join('')}</div>
+    ${c ? `${c.real ? `<h3>Así está hoy ${esc(c.club.name)}</h3>${realLine(c.real)}` : ''}<p class="fine">${esc(c.club.name)} viene de jugar con: ${esc(c.school)}. ${c.nation ? 'Juegas solo las fechas de selecciones y, si te clasificas, el torneo de verano.' : `Podrás comprometer ${c.room} por semana en sueldos nuevos.`}</p>` : ''}`}
     <label class="check"><input type="checkbox" id="dt-alias" ${d.aliases ? 'checked' : ''}> Usar clubes y jugadores ficticios</label>
     <div class="actions">${btn('create', 'Volver')}${btn('dt-start', c ? `Firmar por ${c.club.name}` : 'Empezar sin equipo', { tone: 'go' })}</div>
   </section></main>`;

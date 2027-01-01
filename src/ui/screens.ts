@@ -6,6 +6,7 @@ import { isCoarse, TOUCH_KEYS } from './touch.ts';
 import { museum } from './museum.ts';
 import { agentPanel, numberPanel } from './journey.ts';
 import type { CareerState, Difficulty, SceneLevel } from '../types/index.ts';
+import { characterCard, looking } from './character.ts';
 import { logo } from './logo.ts';
 import { playButtons } from './week.ts';
 import { levelPicker } from './scene.ts';
@@ -56,22 +57,25 @@ export function phase(st: CareerState): string {
 function national(st: CareerState): string {
   const n = V.nationalView(st);
   if (!n) return '';
-  return `<section class="panel"><h3>${esc(n.name)} <span>${n.caps} · ${n.goals}</span></h3>${bar('Crédito con el seleccionador', n.standing)}
+  return `<section class="panel"><h3>${esc(n.name)} ${st.manager ? '' : `<span>${n.caps} · ${n.goals}</span>`}</h3>${st.manager ? '' : bar('Crédito con el seleccionador', n.standing)}
   ${n.rows.length ? `<p class="fine">${esc(n.competition)}</p>${groupRows(n.rows)}` : ''}</section>`;
 }
 
+/** Lo que se mira cuando diriges una selección: su grupo y el cuadro del torneo. */
+export const nationTable = (st: CareerState): string => `<div class="col">${national(st)}</div><div class="col">${cups(st)}</div>`;
 export function table(st: CareerState): string {
   const t = V.tableView(st);
   return `<section class="panel wide"><h3>${esc(t.name)}</h3><table><thead><tr><th></th><th>Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr></thead><tbody>
   ${t.rows.map((r) => `<tr class="${r.mine ? 'mine' : ''} ${r.position <= t.up ? 'euro' : r.zone} ${r.position > t.rows.length - t.down ? 'down' : ''}"><td>${r.position}</td><td>${crest(r.club, 22)} ${esc(r.club.name)}</td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${r.goalsFor - r.goalsAgainst}</td><td><b>${r.points}</b></td></tr>`).join('')}</tbody></table>
   <p class="fine">${t.up ? 'Borde verde: ascenso.' : t.south ? 'Borde verde: Copa Libertadores.' : t.europe ? 'Borde verde: Champions League. Naranja: Europa League. Azul: Conference League.' : ''}${t.down ? ' Borde rojo: descenso.' : ''}</p></section>
-  <div class="col">${phase(st)}${clubWorld(st)}${national(st)}${V.cupsView(st).map((c) => `<section class="panel"><h3>${esc(c.name)}</h3>${c.ties.map((x) => `<p class="tie ${x.mine ? 'mine' : ''}"><small>${x.round}</small><span>${esc(x.home.name)}</span><b>${x.score}</b><span>${esc(x.away.name)}</span></p>`).join('')}</section>`).join('')}</div>`;
+  <div class="col">${phase(st)}${clubWorld(st)}${national(st)}${cups(st)}</div>`;
 }
+const cups = (st: CareerState): string => `${V.cupsView(st).map((c) => `<section class="panel"><h3>${esc(c.name)}</h3>${c.ties.map((x) => `<p class="tie ${x.mine ? 'mine' : ''}"><small>${x.round}</small><span>${esc(x.home.name)}</span><b>${x.score}</b><span>${esc(x.away.name)}</span></p>`).join('')}</section>`).join('')}`;
 
 export function squad(st: CareerState): string {
   const s = V.squadView(st);
-  return `<section class="panel wide"><h3>${esc(s.club.name)} <span>${s.formation} · DT ${esc(s.coach)}</span></h3><table><thead><tr><th>N.º</th><th>Jugador</th><th>Pos.</th><th>Edad</th><th>OVR</th></tr></thead><tbody>
-  ${s.rows.map((r) => `<tr class="${r.mine ? 'mine' : ''}"><td>${r.jersey}</td><td>${esc(r.name)}</td><td>${r.position}</td><td>${r.age}</td><td><b class="pill">${r.ovr}</b></td></tr>`).join('')}</tbody></table></section><div class="col">${numberPanel(st)}</div>`;
+  return `<section class="panel wide"><h3>${esc(s.club.name)} <span>${s.formation} · DT ${esc(s.coach)}</span></h3><p class="fine">Toca un nombre para ver cómo es.</p><table><thead><tr><th>N.º</th><th>Jugador</th><th>Pos.</th><th>Edad</th><th>OVR</th></tr></thead><tbody>
+  ${s.rows.map((r) => `<tr class="${r.mine ? 'mine' : ''}"><td>${r.jersey}</td><td>${r.mine ? esc(r.name) : `<button class="who" data-cmd="mate" data-arg="${esc(r.id)}" aria-expanded="${looking.id === r.id}">${esc(r.name)}</button>`}</td><td>${r.position}</td><td>${r.age}</td><td><b class="pill">${r.ovr}</b></td></tr>${!r.mine && looking.id === r.id ? `<tr class="soul-row"><td colspan="5">${characterCard(st, r.id)}</td></tr>` : ''}`).join('')}</tbody></table></section><div class="col">${numberPanel(st)}</div>`;
 }
 
 export function contract(st: CareerState): string {

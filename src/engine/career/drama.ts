@@ -27,8 +27,12 @@ export function chooseEvent(st: CareerState, events: readonly DramaEvent[]): voi
     || (e.when === 'lineage' && st.lineage !== undefined)
     || (e.when === 'form-low' && player.form < -0.3) || (e.when === 'form-high' && player.form > 0.45));
   // Lo que encaja con tu momento pesa triple.
-  const bag = possible.flatMap((e) => (e.when ? [e, e, e] : [e]));
-  st.pendingDecision = { eventId: pick(rng, bag).id, who: pick(rng, clubOf(st, player.clubId).squad).name };
+  // Y lo que ya te pasó hace poco no vuelve mientras quede algo nuevo.
+  const fresh = possible.filter((e) => !st.asked?.includes(e.id));
+  const bag = (fresh.length ? fresh : possible).flatMap((e) => (e.when ? [e, e, e] : [e]));
+  const event = pick(rng, bag);
+  st.asked = [...(st.asked ?? []).filter((x) => x !== event.id), event.id].slice(-BALANCE_CONFIG.talks.memory);
+  st.pendingDecision = { eventId: event.id, who: pick(rng, clubOf(st, player.clubId).squad).name };
   st.dramaCooldown = D.cooldownWeeks;
 }
 

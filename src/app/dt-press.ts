@@ -1,5 +1,5 @@
 import { EVENTS, type Effect } from '../config/press.ts';
-import { ACCOUNTS, EVENT_TEXT, LETTERS, POSTS, QUESTIONS, TONES, WORLD } from '../data/press.ts';
+import { ACCOUNTS, EVENT_TEXT, LETTERS, POSTS, questionOf, TONES, WORLD } from '../data/press.ts';
 import { dt } from '../engine/manager/core.ts';
 import { waiting } from '../engine/manager/events.ts';
 import { clubOf } from '../engine/career/world.ts';
@@ -42,7 +42,7 @@ export function pressView(st: CareerState) {
   const p = dt(st).press.press;
   return {
     urgent: waiting(st).map((x) => mailView(st, x)),
-    press: p ? { when: p.when === 'previa' ? 'Antes del partido' : 'Tras el partido', ask: fill(QUESTIONS[p.id].ask, p.vars), answers: (Object.keys(TONES) as Tone[]).map((tone) => ({ tone, name: TONES[tone], say: QUESTIONS[p.id].say[tone] })) } : null,
+    press: p ? { when: p.when === 'previa' ? 'Antes del partido' : 'Tras el partido', ask: fill(questionOf(p).ask, p.vars), answers: (Object.keys(TONES) as Tone[]).map((tone) => ({ tone, name: TONES[tone], say: fill(questionOf(p).say[tone], p.vars) })) } : null,
   };
 }
 export type PressView = NonNullable<ReturnType<typeof pressView>['press']>;

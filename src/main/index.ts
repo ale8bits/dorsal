@@ -33,6 +33,8 @@ import { Room } from './net.ts';
 import type { OriginId, SceneLevel, StartWhen, SwitchMode } from '../types/index.ts';
 import type { QuickSetup } from '../app/quick.ts';
 import { socialTab } from '../ui/social.ts';
+import { looking } from '../ui/character.ts';
+import { Till } from './spend.ts';
 import { skillsTab } from '../ui/skills.ts';
 import * as story from '../ui/story.ts';
 import * as screens from '../ui/screens.ts';
@@ -99,6 +101,7 @@ try {
   if (saved.difficulty) game.difficulty = saved.difficulty;
   if (saved.scenes) director.level = saved.scenes;
 } catch { /* ajustes ilegibles: valen los de serie */ }
+const till = new Till(sound);
 const saveSettings = () => storage.write('ballszn_fc_ajustes', JSON.stringify({ half: game.halfSeconds, muted: sound.muted, music: !music.off, voice: !voice.off, speaker: voice.want, offside: game.offside, difficulty: game.difficulty, switching: game.switching, keys: layout(), scenes: director.level }));
 
 const settings = () => screens.settings(game.halfSeconds, sound.muted, game.offside, game.difficulty, !music.off, director.level, { on: !voice.off, name: voice.name, choices: voice.choices });
@@ -180,6 +183,7 @@ function render(): void {
     root.append(note);
     game.message = '';
   }
+  if (screen === 'career') till.check(game.state, director.now !== null);
 }
 function leaveMatch(): void { live?.unmount(); live = null; leaveWide(); }
 /** En un amistoso de dos, cada uno usa su mitad del teclado. */
@@ -289,6 +293,7 @@ const commands: Record<string, (arg: string) => void> = {
   skip: () => game.skip(5),
   'run-ok': () => game.closeRun(),
   shop: (id) => { game.shop(id); },
+  mate: (id) => { looking.id = looking.id === id ? '' : id; },
   celebrate: (id) => { game.celebrate(id); },
   skill: (id) => { game.skill(id); },
   post: (k) => { game.post(k as PostKind); },
@@ -335,6 +340,7 @@ root.addEventListener('click', (e) => {
   if (!el || (el as HTMLButtonElement).disabled) return;
   sound.start();
   const [cmd, arg] = [el.dataset.cmd!, el.dataset.arg ?? ''];
+  till.note(game.state, cmd, director.now !== null);
   director.run(cmd, arg, () => commands[cmd]?.(arg));
   render();
   if (!live) music.play();

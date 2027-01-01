@@ -37,5 +37,7 @@ export const MATCHDAY = {
     contestar: { coach: -22, trust: 10, own: 6 },
     promesa: { trust: 18, own: 4 },
   },
+  /** Además de los atributos, hablar siempre acerca un poco. */
+  found: { trust: 5, energy: 2 },
   pledge: { done: { coach: 4, dressingRoom: 4, fans: 2, morale: 4 }, failed: { coach: -3, dressingRoom: -3 } },
 } as const;

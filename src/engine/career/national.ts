@@ -3,7 +3,7 @@ import type { CareerState, Club, Fixture, National, Slot, StandingRow } from '..
 import { clamp } from '../core/math.ts';
 import { knockout, roundRobin, shuffled, tally } from './schedule.ts';
 import type { UserRole } from './squads.ts';
-import { draw, nationClubId, userOvr } from './world.ts';
+import { draw, nationClubId, ownNation, userOvr } from './world.ts';
 
 const N = BALANCE_CONFIG.national;
 export const nationalOf = (st: CareerState): National => (st.national ??= { standing: N.standing, called: false, caps: 0, goals: 0 });
@@ -40,7 +40,7 @@ export const grouped = (competitionId: string, group: string, ids: string[], hal
 export const summerCup = (year: number): 'mundial' | 'continental' => ((year + 1) % 4 === 2 ? 'mundial' : 'continental');
 export const isEuropean = (nationId: string): boolean => N.europe.includes(nationId);
 const nations = (st: CareerState): Club[] => st.clubs.filter((c) => c.competitionId === 'seleccion').sort((a, b) => b.ovr - a.ovr || a.id.localeCompare(b.id));
-const confederation = (st: CareerState): Club[] => nations(st).filter((c) => land(c.id.slice(4)) === land(st.player.nationality));
+const confederation = (st: CareerState): Club[] => nations(st).filter((c) => land(c.id.slice(4)) === land(ownNation(st)));
 /** Con quién juegas el torneo continental. Arabia, que no tiene el suyo, va de invitada a la Copa América. */
 const land = (id: string): 'europa' | 'america' | 'resto' => (isEuropean(id) ? 'europa' : N.america.includes(id) ? 'america' : 'resto');
 
@@ -51,12 +51,19 @@ export function openQualifiers(st: CareerState): void {
   // Las partidas antiguas tienen menos selecciones y mezclan continentes.
   const all = summerCup(st.season.year) === 'continental' && near.length >= 12 ? near : nations(st);
   // Grupos de seis: si sobran selecciones se quedan fuera las más flojas, nunca la tuya.
-  const own = all.filter((c) => c.id === nationClubId(st.player.nationality));
+  const own = all.filter((c) => c.id === nationClubId(ownNation(st)));
   const size = Math.min(8, Math.floor(all.length / 6)) * 6;
   const teams = [...own, ...all.filter((c) => !own.includes(c)).slice(0, size - own.length)].sort((a, b) => b.ovr - a.ovr || a.id.localeCompare(b.id));
   const groups: string[][] = Array.from({ length: size / 6 }, () => []);
   for (let i = 0; i < teams.length; i += groups.length) shuffled(rng, teams.slice(i, i + groups.length)).forEach((t, k) => groups[k]!.push(t.id));
   groups.forEach((ids, i) => st.season.fixtures.push(...grouped('clasificacion', 'ABCDEFGH'[i]!, shuffled(rng, ids), true)));
+}
+
+/** Liga de Naciones: con las de tu continente, de seis en seis por nivel. El grupo A reparte el título. */
+export function openLeague(st: CareerState): void {
+  const rng = draw(st, 'career');
+  const near = confederation(st);
+  for (let i = 0; i + 6 <= near.length; i += 6) st.season.fixtures.push(...grouped('naciones', 'ABCDEFGH'[i / 6]!, shuffled(rng, near.slice(i, i + 6).map((c) => c.id)), true));
 }
 
 export function groupTable(st: CareerState, competitionId: string, group: string): StandingRow[] {

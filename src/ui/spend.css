@@ -1,0 +1,22 @@
+.till{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:#05070ecc;cursor:pointer;animation:till-in .16s}
+.till section{position:relative;width:min(400px,calc(100vw - 32px));max-height:calc(100dvh - 20px);padding:20px 22px 24px;text-align:center;background:linear-gradient(#1b2140,#0e1226);border:1px solid #ffffff22;border-top:4px solid var(--gold);border-radius:14px;box-shadow:0 24px 70px #000a;animation:till-up .32s cubic-bezier(.2,1.5,.4,1)}
+.till.punto section,.till.entreno section{border-top-color:var(--lime)}
+.till-icon{display:block;font-style:normal;font-size:3.1rem;line-height:1.1;animation:till-pop .5s .1s cubic-bezier(.2,1.9,.4,1) backwards}
+.slots-note{margin:0 0 12px}.slots-note b{color:var(--gold)}.till h3{display:block;text-align:center;margin:4px 0 2px;font-size:1.35rem}.till p{margin:0 auto 12px;font-size:.9rem;color:var(--soft);max-width:34ch}
+.till-box{position:relative;padding:9px 12px;border-radius:9px;background:#05070e99}.till-box small{display:block;color:var(--soft)}.till-box b{display:block;font-size:1.9rem;font-variant-numeric:tabular-nums;color:var(--gold)}
+.till.punto .till-box b,.till.entreno .till-box b{color:var(--lime)}
+.till-box em{position:absolute;right:12px;top:8px;font-style:normal;font-weight:800;color:#ff7d7d;animation:till-minus 1.5s .4s both}
+.till-box u{position:absolute;left:50%;top:88%;width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#f2b632 60%,#a86f10);opacity:0;animation:till-coin .75s calc(.42s + var(--i)*.075s) ease-in}
+.till.punto .till-box u{background:radial-gradient(circle,#fff,#c8f04b 60%,#c8f04b00)}
+.till-stamp{position:absolute;right:12px;top:16px;padding:3px 10px;border:3px solid currentColor;border-radius:6px;color:var(--lime);font-size:1rem;letter-spacing:.06em;opacity:0;transform:rotate(9deg) scale(2.4)}
+.till.paid .till-stamp{opacity:1;transform:rotate(9deg) scale(1);transition:transform .16s ease-in,opacity .1s}
+.till-gains{display:grid;gap:8px;margin-top:12px;text-align:left}.till-gains span{display:block;font-size:.9rem}.till-gains span b{float:right;color:var(--lime)}
+.till-bar{height:8px;margin-top:3px;border-radius:5px;background:#05070e;overflow:hidden}.till-bar i{display:block;height:100%;width:var(--b);background:var(--lime);border-radius:5px;animation:till-bar 1s .5s both}
+.fresh{font-style:normal;font-size:.68rem;font-weight:900;letter-spacing:.05em;padding:2px 6px;border-radius:4px;background:var(--gold);color:#14100a;vertical-align:1px}.btn.is-new{border-color:var(--gold)!important}
+@keyframes till-in{from{opacity:0}}@keyframes till-up{from{transform:translateY(30px) scale(.94)}}@keyframes till-pop{from{transform:scale(0) rotate(-20deg)}}
+@keyframes till-minus{0%{opacity:0;transform:translateY(12px)}25%,75%{opacity:1;transform:none}100%{opacity:.75}}
+@keyframes till-coin{0%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(calc(-50% + var(--x)*1px),92px) rotate(200deg)}}
+@keyframes till-bar{from{width:var(--a)}}
+@media(max-height:480px){.till section{padding:10px 18px 12px;width:min(520px,calc(100vw - 32px))}.till-icon{font-size:2rem}.till h3{font-size:1.1rem}.till p{margin-bottom:6px}.till-box b{font-size:1.5rem}.till-gains{margin-top:7px;gap:5px}}
+.soul{display:grid;grid-template-columns:1fr 1fr;gap:10px 26px;padding:8px 4px 12px}.soul h4{display:flex;justify-content:space-between;margin:0 0 4px;font-size:.95rem}.soul h4 span{color:var(--soft);font-weight:400}.who{all:unset;cursor:pointer;display:block;width:100%;padding:6px 0;text-decoration:underline dotted #ffffff55;text-underline-offset:4px}.who:focus-visible{outline:2px solid var(--lime)}
+@media(max-width:620px){.soul{grid-template-columns:1fr}}

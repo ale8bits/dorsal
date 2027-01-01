@@ -6,6 +6,7 @@ import { CONTINENTAL, standings } from '../career/schedule.ts';
 import { TRADE } from '../../config/trade.ts';
 import { tidy } from './papers.ts';
 import { benches, dice, dt, myClub, note, rankOf } from './core.ts';
+import { isNation, nationGoals, trackNation } from './nation.ts';
 import { interestOf, priceOf } from './trade.ts';
 import { billOf, moneyFor, valueOf } from './finance.ts';
 
@@ -20,7 +21,7 @@ export function targetPlace(st: CareerState, club: Club): number {
   const now = Math.round((club.now?.mood ?? 0) * G.now);
   return rank === 1 ? 1 : clamp(rank + (rank > 2 ? G.slack : 0) - now, rank > 2 ? 2 : 1, teams - 1);
 }
-const KIND: Record<DtGoalId, GoalKind> = { liga: 'deportivo', copa: 'deportivo', europa: 'deportivo', saldo: 'financiero', masa: 'financiero', jovenes: 'cantera', ventas: 'financiero', estrella: 'deportivo', subir: 'cantera', 'racha-casa': 'aficion', grada: 'aficion' };
+const KIND: Record<DtGoalId, GoalKind> = { liga: 'deportivo', copa: 'deportivo', europa: 'deportivo', saldo: 'financiero', masa: 'financiero', jovenes: 'cantera', ventas: 'financiero', estrella: 'deportivo', subir: 'cantera', clasificar: 'deportivo', torneo: 'deportivo', grupo: 'deportivo', 'racha-casa': 'aficion', grada: 'aficion' };
 const goal = (id: DtGoalId, priority: GoalPriority, target: number, now = 0, from?: number): DtGoal =>
   ({ id, kind: KIND[id], priority, target, now, ...(from === undefined ? {} : { from }), state: 'abierto' });
 const isYoung = (st: CareerState, birth: Club['squad'][number]['birth']): boolean => ageAt(birth, st.date) <= MANAGER.squad.youth;
@@ -37,6 +38,7 @@ export function openGoals(st: CareerState): void {
   const m = dt(st);
   const club = myClub(st);
   if (!club) { m.goals = []; return; }
+  if (isNation(st)) { m.goals = nationGoals(st, club); return; }
   const rng = dice(st);
   const rank = rankOf(st, club);
   const plays = (ids: readonly string[]) => st.season.fixtures.some((f) => ids.includes(f.competitionId) && (f.home === club.id || f.away === club.id));
@@ -62,6 +64,7 @@ export function trackGoals(st: CareerState): void {
   const m = dt(st);
   const club = myClub(st);
   if (!club) return;
+  if (isNation(st)) trackNation(st);
   for (const g of m.goals) {
     if (g.id === 'liga') g.now = standings(st, club.competitionId).findIndex((r) => r.clubId === club.id) + 1;
     if (g.id === 'saldo') g.now = m.money.balance;
@@ -69,7 +72,7 @@ export function trackGoals(st: CareerState): void {
     if (g.id === 'grada') g.now = Math.round(m.fans);
     if (g.id === 'racha-casa') g.now = Math.max(g.now, m.homeRun);
     // Estos ya no se pueden perder.
-    if (g.state === 'abierto' && ['copa', 'europa', 'jovenes', 'racha-casa', 'ventas', 'estrella', 'subir'].includes(g.id) && g.now >= g.target) { g.state = 'cumplido'; note(st, 'meta-ok', { goal: g.id, target: String(g.target) }); }
+    if (g.state === 'abierto' && ['copa', 'europa', 'torneo', 'jovenes', 'racha-casa', 'ventas', 'estrella', 'subir'].includes(g.id) && g.now >= g.target) { g.state = 'cumplido'; note(st, 'meta-ok', { goal: g.id, target: String(g.target) }); }
   }
 }
 /** Suma una ronda ganada en copa o en Europa. */
@@ -78,7 +81,7 @@ export function wonRound(st: CareerState, competitionId: string): void {
   const g = dt(st).goals.find((x) => x.id === id);
   if (g) g.now++;
 }
-export const reached = (g: DtGoal): boolean => (g.id === 'liga' || g.id === 'masa' ? g.now <= g.target : g.now >= g.target);
+export const reached = (g: DtGoal): boolean => (g.id === 'liga' || g.id === 'masa' || g.id === 'grupo' ? g.now <= g.target : g.now >= g.target);
 /** Fin de curso: se dan por cumplidos o fallados. */
 export function closeGoals(st: CareerState): DtGoal[] {
   trackGoals(st);

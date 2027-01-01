@@ -5,6 +5,7 @@ import { JOURNEY } from '../../config/journey.ts';
 import { defaultAims } from './aims.ts';
 import { turnChapter } from './chapters.ts';
 import { lean, livePersona } from './persona.ts';
+import { crestOf } from '../../config/giants.ts';
 import { COACHING as H } from '../../config/coaching.ts';
 import type { CareerState, DareId, Deeds, DramaEffects, Fixture, HookReason, MatchReport, MatchState, SheetPlayer, StatLine, Honour, SheetEvent } from '../../types/index.ts';
 import { addWeeks } from '../core/calendar.ts';
@@ -152,7 +153,7 @@ export function simulatePerformance(st: CareerState, f: Fixture): Performance {
   const role = userRole(st);
   const mineIsHome = f.home === userTeamId(st, currentSlot(st)!);
   const [h, a] = [clubOf(st, f.home), clubOf(st, f.away)];
-  const score = simulateScore(rng, strength(st, h, mineIsHome ? role : null), strength(st, a, mineIsHome ? null : role));
+  const score = simulateScore(rng, strength(st, h, mineIsHome ? role : null) + crestOf(h.id), strength(st, a, mineIsHome ? null : role) + crestOf(a.id));
   const [gf, ga] = mineIsHome ? score : [score[1], score[0]];
   const p = st.player;
   const day = (rng() + rng() - 1) * 0.9;
@@ -219,7 +220,7 @@ export function settleMatchday(st: CareerState, live: Performance | null): void 
   const perf = mine ? live ?? simulatePerformance(st, mine) : null;
   const rng = draw(st, 'match');
   for (const f of fixturesOf(st, slot)) {
-    f.score = f === mine && perf ? perf.score : simulateScore(rng, clubOf(st, f.home).ovr, clubOf(st, f.away).ovr);
+    f.score = f === mine && perf ? perf.score : simulateScore(rng, clubOf(st, f.home).ovr + crestOf(f.home), clubOf(st, f.away).ovr + crestOf(f.away));
     if (isKnockout(slot, f) && f.score[0] === f.score[1]) f.penalties = f === mine && live?.shootout ? (live.shootout === 'local' ? f.home : f.away) : rng() < 0.5 + (clubOf(st, f.home).ovr - clubOf(st, f.away).ovr) * 0.01 ? f.home : f.away;
   }
   if (mine && perf) applyPerformance(st, mine, perf, isNational(slot));

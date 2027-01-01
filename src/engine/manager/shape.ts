@@ -1,3 +1,4 @@
+import { characterOf } from '../career/character.ts';
 import { TEAM } from '../../config/team.ts';
 import type { CareerState, ChatTone, Club, KnockId, MatchState, SheetEvent, Side } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
@@ -112,7 +113,10 @@ export function chat(st: CareerState, id: string, tone: ChatTone): OfferResult {
   const s = (m.shape[id] ??= shapeOf(m, id));
   if (tone === 'prometer' && s.promise !== undefined) return { ok: false, reason: 'Ya le prometiste minutos. Primero cumple.' };
   const works = tone === 'animar' ? s.morale < 60 || s.form < -0.2 : tone === 'exigir' ? s.morale >= 60 && s.idle <= 1 : true;
-  s.morale = pct(s.morale + TEAM.chats[works ? 'good' : 'bad'][tone]);
+  // A quien lidera le gusta que le exijan; a quien va por libre, no; y a la figura, que la mimen.
+  const { traits } = characterOf(q, st.date);
+  const ear = tone === 'exigir' ? (traits.lider - traits.rebelde) / 100 * 3 : tone === 'animar' ? (traits.humilde - 50) / 100 * 3 : (traits.estrella - 50) / 100 * 3;
+  s.morale = pct(s.morale + TEAM.chats[works ? 'good' : 'bad'][tone] + ear);
   if (tone === 'exigir' && works) s.form = clamp(s.form + 0.25, -1, 1);
   if (tone === 'prometer') s.promise = TEAM.chats.promise;
   m.talks++;

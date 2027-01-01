@@ -10,6 +10,8 @@ export const MANAGER = {
     autobus: { play: 'cierre', formation: '5-3-2', mentality: 'defensiva' },
     bandas: { play: 'bandas', formation: '4-4-2', mentality: 'ofensiva' },
   } satisfies Record<DtStyle, DtStyleRule> as Record<DtStyle, DtStyleRule>,
+  /** Selecciones: prestigio que aceptan siempre, cuánto más que el tuyo, lo que suma ser de allí, azar y cuántas llaman cada verano. */
+  nations: { floor: 68, reach: 14, home: 12, noise: 14, calls: 1 },
   fame: { novato: 12, exjugador: 38, reconocido: 62, elite: 88 } satisfies Record<FameId, number> as Record<FameId, number>,
 
   board: {

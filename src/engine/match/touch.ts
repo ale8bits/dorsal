@@ -59,10 +59,12 @@ export function gainBall(s: MatchState, p: MatchPlayer): void {
   s.shot = null;
   s.callForBall = 0;
   Object.assign(s.ball, { z: p.hands ? s.ball.z : 0, vz: 0, curl: 0 });
-  p.think = 0.18 + rnd(s) * 0.2;
+  // Quien lleva el juego primero la controla, levanta la cabeza y luego decide; con un rival encima, antes.
+  const A = M.receive.ai;
+  p.think = isKeeper(p) ? 0.18 + rnd(s) * 0.2 : bySkill(A.settle, p.skill.dribbling) + (A.look[0] + rnd(s) * A.look[1]) * (nearestRival(s, p.side, p.pos) < A.tight ? A.hurry : 1);
   p.order = null;
   // Una persona primero la controla: hasta que está en el pie no sale otra vez.
-  p.settle = isHuman(s, p) && !isKeeper(p) ? bySkill(M.receive.settle, p.skill.dribbling) : 0;
+  p.settle = isHuman(s, p) && !isKeeper(p) ? bySkill(M.receive.settle, p.skill.dribbling) : isKeeper(p) ? 0 : bySkill(A.settle, p.skill.dribbling);
 }
 
 /** ¿El pase ya no va hacia su destinatario? Entonces lo recoge cualquiera de los suyos. */
@@ -119,12 +121,14 @@ export function resolveLooseBall(s: MatchState): void {
     if (p.heading && d <= H.touch[b.z > M.player.footHeight ? 1 : 0]! && strike(s, p, p.heading)) return;
     if (b.z > M.player.footHeight) {
       // Un pase alto tuyo se baja con el pecho; en el área rival se remata.
-      if (cared && dist(p.pos, goalOf(s, p.side)) > 16) receive(s, p, human ? 0 : speed);
+      // Y uno de la máquina también, si le da tiempo: cabecear siempre era regalarla.
+      const calm = !s.shot && nearestRival(s, p.side, p.pos) > M.receive.ai.chest[intended && mate ? 0 : 1]!;
+      if ((cared || calm) && dist(p.pos, goalOf(s, p.side)) > 16) receive(s, p, human ? 0 : speed);
       else header(s, p);
       return;
     }
-    // Un tiro o un pase fuerte que no va para ti rebota en el cuerpo.
-    if (speed > 13 && !intended && !cared && rnd(s) < 0.6) {
+    // Un tiro rebota en el cuerpo; un pase fuerte que cortas, casi nunca.
+    if (speed > 13 && !intended && !cared && rnd(s) < M.receive.block[s.shot ? 1 : 0]!) {
       b.vx = -b.vx * M.bodyDamping + bell(s) * 2;
       b.vy = b.vy * M.bodyDamping + bell(s) * 3;
       b.vz = rnd(s) * 3;
@@ -136,7 +140,7 @@ export function resolveLooseBall(s: MatchState): void {
       return;
     }
     if (cared) { receive(s, p, human ? 0 : speed); return; }
-    const control = 0.97 - Math.max(0, speed - 13) * 0.025 - (1 - p.skill.dribbling / 100) * M.assist.clumsy + (intended ? M.assist.control : 0);
+    const control = M.receive.sure - Math.max(0, speed - 16) * M.receive.hard - (1 - p.skill.dribbling / 100) * M.receive.rough;
     if (rnd(s) < control) gainBall(s, p);
     else {
       b.vx *= 0.35; b.vy *= 0.35;

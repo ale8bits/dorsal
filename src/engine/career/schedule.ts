@@ -1,7 +1,7 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { CareerState, Fixture, Slot, StandingRow } from '../../types/index.ts';
 import type { Rng } from '../core/rng.ts';
-import { nationClubId } from './world.ts';
+import { isNationId, nationClubId, ownNation } from './world.ts';
 
 /** Torneos continentales de clubes: comparten fechas. */
 export const CONTINENTAL: readonly string[] = ['europa', 'libertadores', 'uel', 'uecl'];
@@ -55,8 +55,8 @@ export function fixturesOf(st: CareerState, slot: Slot): Fixture[] {
     if (slot.kind === 'E') return CONTINENTAL.includes(f.competitionId);
     if (slot.kind === 'W') return f.competitionId === 'clubes';
     if (slot.kind === 'N') return f.competitionId === 'mundial' || f.competitionId === 'continental';
-    if (slot.kind === 'Q') return f.competitionId === 'clasificacion';
-    return slot.kind === 'L' && !['clasificacion', 'copa', 'mundial', 'continental', 'clubes', ...CONTINENTAL].includes(f.competitionId);
+    if (slot.kind === 'Q') return f.competitionId === 'clasificacion' || f.competitionId === 'naciones';
+    return slot.kind === 'L' && !['clasificacion', 'naciones', 'copa', 'mundial', 'continental', 'clubes', ...CONTINENTAL].includes(f.competitionId);
   };
   return st.season.fixtures.filter(own);
 }
@@ -67,11 +67,12 @@ export const isNational = (slot: Slot): boolean => slot.kind === 'N' || slot.kin
 export const currentSlot = (st: CareerState): Slot | undefined => st.season.slots[st.season.cursor];
 
 export function userTeamId(st: CareerState, slot: Slot): string {
-  return isNational(slot) ? nationClubId(st.player.nationality) : st.player.clubId;
+  return isNational(slot) ? nationClubId(ownNation(st)) : st.player.clubId;
 }
 export function nextUserFixture(st: CareerState): Fixture | undefined {
   const slot = currentSlot(st);
-  if (!slot || (isNational(slot) && st.national?.called !== true)) return undefined;
+  // Quien dirige una selección solo juega sus fechas; quien dirige un club, las demás.
+  if (!slot || (st.manager ? isNational(slot) !== isNationId(st.manager.clubId) : isNational(slot) && st.national?.called !== true)) return undefined;
   const id = userTeamId(st, slot);
   return fixturesOf(st, slot).find((f) => f.home === id || f.away === id);
 }

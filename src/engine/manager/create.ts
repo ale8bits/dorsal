@@ -3,7 +3,8 @@ import type { Appearance, Catalog, CareerState, DtStyle, FameId } from '../../ty
 import { streamRng } from '../core/rng.ts';
 import { openSeason } from '../career/continental.ts';
 import { ARCHIVE } from '../career/academy.ts';
-import { createCareer } from '../career/world.ts';
+import { createCareer, isNationId } from '../career/world.ts';
+import { coachable, openNation } from './nation.ts';
 import { emptyAcademy } from './academy.ts';
 import { benches, dice, dt } from './core.ts';
 import { openGoals, trackGoals } from './goals.ts';
@@ -39,10 +40,13 @@ export function managerWorld(catalog: Catalog, o: ManagerOptions): CareerState {
 }
 export function createManager(catalog: Catalog, o: ManagerOptions): CareerState {
   const st = managerWorld(catalog, o);
-  if (o.clubId !== null && !benches(st).some((c) => c.id === o.clubId)) throw new Error(`Ese club no tiene banquillo: ${o.clubId}`);
+  if (o.clubId !== null && ![...benches(st), ...coachable(st)].some((c) => c.id === o.clubId)) throw new Error(`Ese club no tiene banquillo: ${o.clubId}`);
   // Primero el club y luego el calendario: la copa se sortea con los de tu liga.
-  if (o.clubId !== null) st.player.clubId = o.clubId;
+  const country = isNationId(o.clubId);
+  if (o.clubId !== null && !country) st.player.clubId = o.clubId;
+  if (country) dt(st).clubId = o.clubId;
   openSeason(st);
+  if (country) { openNation(st); dt(st).clubId = null; }
   stockFree(st, dice(st));
   if (o.clubId !== null) takeJob(st, o.clubId, dice(st));
   else rescue(st, dice(st), 46);
