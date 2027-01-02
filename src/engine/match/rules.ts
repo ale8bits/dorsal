@@ -90,13 +90,19 @@ export function inBox(s: MatchState, on: MatchPlayer): boolean {
   const deep = s.pitch.length / 2 - x * dirOf(on.side);
   return s.pitch.boundary === 'lineas' ? deep < 16.5 && Math.abs(y) < 20.2 : deep < 6 && Math.abs(y) < 6;
 }
+/** Sin tarjeta, a veces el árbitro para y avisa: si fue fuerte, si repite o porque hoy le da por ahí. A cada uno, una vez. */
+function scolds(s: MatchState, by: MatchPlayer, slide: boolean): boolean {
+  if (s.pitch.boundary !== 'lineas' || by.yellow || s.events.some((e) => e.warn && e.playerId === by.id)) return false;
+  const again = s.events.some((e) => e.type === 'falta' && e.playerId === by.id);
+  return again || (s.seed + s.events.length * 7 + by.jersey) % (slide ? 2 : 5) === 0;
+}
 export function awardFoul(s: MatchState, by: MatchPlayer, on: MatchPlayer, slide: boolean, card = cardFor(s, slide, by.side)): void {
   s.teams[by.side].stats.fouls++;
   by.rating -= 0.12;
   emote(by, 'protesta', 2.2);
   on.action = 'suelo';
   on.actionLock = 0.9;
-  s.events.push({ minute: minuteOf(s), type: 'falta', side: by.side, playerId: by.id });
+  s.events.push({ minute: minuteOf(s), type: 'falta', side: by.side, playerId: by.id, ...(!card && scolds(s, by, slide) ? { warn: true as const } : {}) });
   if (card) book(s, by, card === 'roja');
   if (slide && rnd(s) < BALANCE_CONFIG.discipline.slideInjuryChance) hurt(s, on);
   maybeBrawl(s, by, on);

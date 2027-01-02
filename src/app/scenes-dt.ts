@@ -100,7 +100,7 @@ function noteScene(st: CareerState, n: DtNote, was: DtBefore, game: Game): Scene
   const stage = new Stage(club, voicesOf(st, club, he), { ...varsOf(st, club), ...n.vars });
   const show = (script: Script, more: Record<string, string> = {}, big = false): Scene => ({ big, beats: stage.play(script, more) });
   if (n.id === 'llega' || n.id === 'llega-cedido') return he ? show(pickBy(T.SIGNED, seed), { from: n.vars.from ? `Llega de: ${n.vars.from}.` : '' }) : null;
-  if (n.id === 'firmado') { const c = dt(st).trade.coming?.find((x) => x.name === n.vars.who); const q = c && clubOf(st, c.clubId).squad.find((x) => x.id === c.playerId); return q ? { big: false, beats: new Stage(club, voicesOf(st, club, q), { ...varsOf(st, club), ...n.vars }).play(T.SIGNED_AHEAD) } : null; }
+  if (n.id === 'firmado' || n.id === 'firmado-luego') { const c = dt(st).trade.coming?.find((x) => x.name === n.vars.who); const q = c && clubOf(st, c.clubId).squad.find((x) => x.id === c.playerId); return q ? { big: false, beats: new Stage(club, voicesOf(st, club, q), { ...varsOf(st, club), ...n.vars }).play(T.SIGNED_AHEAD, { when: n.vars.when ?? 'al acabar el curso' }) } : null; }
   if (n.id === 'vendido' || n.id === 'sale-cedido') return he ? show(pickBy(T.SOLD, seed), { to: n.vars.club ?? '' }) : null;
   if (n.id === 'renovado') return he ? show(pickBy(T.RENEWED, seed)) : null;
   if (n.id === 'baja') return he ? asked(game, show(T.RELEASED), stage, 'baja') : null;

@@ -13,7 +13,7 @@ import { fairWage, valueOf, wealthOf } from '../engine/manager/finance.ts';
 import { levelOfStaff } from '../engine/manager/lineup.ts';
 import { regionsOf, slotsOf, tripCost } from '../engine/manager/scouts.ts';
 import { blocked } from '../engine/manager/bids.ts';
-import { findPlayer, interestOf, priceOf, quoteOf, trendOf, untilOf, windowOf, type Lead } from '../engine/manager/trade.ts';
+import { findPlayer, interestOf, priceOf, quoteOf, trendOf, untilOf, gateOf, windowOf, type Lead } from '../engine/manager/trade.ts';
 import { lineOf } from '../engine/match/formations.ts';
 import type { CareerState, Kid, ScoutLine, ScoutProfile, SquadPlayer } from '../types/index.ts';
 import { notesOf } from './dt.ts';
@@ -67,12 +67,15 @@ export function searchView(st: CareerState, f: TradeFilter) {
     orders: ([['nivel', 'Por nivel'], ['precio', 'Más baratos'], ['edad', 'Más jóvenes']] as const).map(([id, name]) => ({ id, name, on: id === f.order })),
   };
 }
+const WHEN = { invierno: 'En el mercado de invierno', verano: 'Al acabar el curso' } as const;
+/** Qué pasa si firmas hoy. */
+const MOVES = { hoy: 'Quien firme se mueve ya.', invierno: 'Quien firme ahora cambia de club en el mercado de invierno.', verano: 'Quien firme ahora cambia de club al acabar el curso.' } as const;
 export function tradeHead(st: CareerState) {
   const m = dt(st);
   const w = windowOf(st);
   const fechas = `${w.left} ${w.left === 1 ? 'fecha' : 'fechas'}`;
   return {
-    open: w.open, text: w.open ? `Mercado de ${w.which} abierto: ${w.left === 1 ? 'queda' : 'quedan'} ${fechas}` : `Mercado cerrado. Abre en ${w.which}${w.which === 'invierno' ? `, dentro de ${fechas}` : ''}. Los libres pueden firmar siempre.`,
+    open: w.open, text: w.open ? `Mercado de ${w.which} abierto: ${w.left === 1 ? 'queda' : 'quedan'} ${fechas}. ${MOVES[gateOf(st)]}` : `Mercado cerrado. Abre en ${w.which}${w.which === 'invierno' ? `, dentro de ${fechas}` : ''}. Los libres pueden firmar siempre.`,
     wealth: euros(wealthOf(m.money)), transfers: euros(m.money.transfers), room: euros(m.money.room), spent: euros(m.trade.spent), sold: euros(m.trade.sold), size: `${myClub(st)!.squad.length}/${TRADE.maxSquad}`, bids: m.trade.bids.length, buyers: m.trade.buyers.length,
   };
 }
@@ -95,10 +98,10 @@ export function dealsView(st: CareerState, years: Readonly<Record<string, number
   return {
     bids, buyers: m.trade.buyers.map((b) => { const q = man(b.playerId); return { id: q.id, name: q.name, position: q.position, ovr: q.ovr, club: clubView(clubOf(st, b.clubId)), kind: b.kind, fee: euros(b.fee), value: euros(quoteOf(st, q)), left: b.left, pushed: b.pushed === true }; }),
     listed: club.squad.filter((q) => m.trade.listed[q.id]).map((q) => ({ id: q.id, name: q.name, how: m.trade.listed[q.id]! })), out: m.trade.loans.map((l) => ({ name: l.player.name, ovr: l.player.ovr, club: clubView(clubOf(st, l.clubId)) })),
-    coming: (m.trade.coming ?? []).map((c) => { const at = clubOf(st, c.clubId); return { name: c.name, ovr: at.squad.find((q) => q.id === c.playerId)?.ovr ?? 0, club: clubView(at), paid: c.fee ? euros(c.fee) : 'Libre' }; }),
-    going: (m.trade.going ?? []).map((g) => ({ name: man(g.playerId)?.name ?? '', club: clubView(clubOf(st, g.clubId)) })),
+    coming: (m.trade.coming ?? []).map((c) => { const at = clubOf(st, c.clubId); return { name: c.name, ovr: at.squad.find((q) => q.id === c.playerId)?.ovr ?? 0, club: clubView(at), paid: c.loan !== undefined ? 'Cedido' : c.fee ? euros(c.fee) : 'Libre', when: WHEN[c.at ?? 'verano'] }; }),
+    going: (m.trade.going ?? []).map((g) => ({ name: man(g.playerId)?.name ?? '', club: clubView(clubOf(st, g.clubId)), how: g.loan ? 'Cedido' : 'Vendido', when: WHEN[g.at ?? 'verano'] })),
     dues: (m.trade.dues ?? []).map((d) => ({ name: d.name, good: d.amount > 0, amount: `${d.amount > 0 ? '+' : '−'}${euros(Math.abs(d.amount))}`, text: `${d.amount > 0 ? 'Te pagan' : 'Pagas'} cada verano · ${d.left === 1 ? 'queda uno' : `quedan ${d.left}`}` })),
-    watch: m.trade.watch.flatMap((id) => { const lead = findPlayer(st, id); return lead ? [leadView(st, lead)] : []; }), news: worldView(st, ['fichaje']).slice(0, 6), mine: notesOf(st, ['firmado', 'llegan', 'sale-verano', 'reventa', 'opcion-si', 'llega', 'llega-cedido', 'vendido', 'sale-cedido', 'se-queda']).slice(0, 8),
+    watch: m.trade.watch.flatMap((id) => { const lead = findPlayer(st, id); return lead ? [leadView(st, lead)] : []; }), news: worldView(st, ['fichaje']).slice(0, 6), mine: notesOf(st, ['firmado', 'firmado-luego', 'sale-luego', 'llegan', 'sale-verano', 'reventa', 'opcion-si', 'llega', 'llega-cedido', 'vendido', 'sale-cedido', 'se-queda']).slice(0, 8),
   };
 }
 export function scoutsView(st: CareerState, pick: { region: string; line: ScoutLine; profile: ScoutProfile }) {

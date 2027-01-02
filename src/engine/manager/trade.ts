@@ -22,6 +22,13 @@ export function windowOf(st: CareerState, cursor = st.season.cursor): { open: bo
   if (winter >= 0 && cursor <= winter + TRADE.open.winter) return { open: true, left: winter + TRADE.open.winter - cursor + 1, which: 'invierno' };
   return { open: false, left: Math.max(1, slots.length - cursor), which: 'verano' };
 }
+/** Cuándo cambia de club quien firma hoy: nadie se mueve con la liga en marcha, solo antes de empezar, en el mercado de invierno o al acabar el curso. */
+export function gateOf(st: CareerState): 'hoy' | 'invierno' | 'verano' {
+  const { slots, cursor } = st.season;
+  const winter = slots.findIndex((s) => s.kind === 'I');
+  const w = windowOf(st);
+  return cursor === 0 || (w.open && w.which === 'invierno') ? 'hoy' : winter >= cursor ? 'invierno' : 'verano';
+}
 /** Algo estable de un jugador este curso, 0 a 1: su contrato y lo caro que se pone su club no bailan de una semana a otra. */
 export function steady(st: CareerState, id: string, salt: string): number {
   let h = st.seed ^ st.season.year;
@@ -141,15 +148,17 @@ export function part(st: CareerState, id: string): SquadPlayer {
   m.trade.buyers = m.trade.buyers.filter((b) => b.playerId !== id);
   return q;
 }
+/** Los que se marchan en el mercado de invierno. */
+export const leavingSoon = (st: CareerState): string[] => (dt(st).trade.going ?? []).filter((g) => g.at === 'invierno').map((g) => g.playerId);
 /** Por qué no puede irse nadie más, o `null`. */
 export function stuck(st: CareerState, id: string): string | null {
   const club = myClub(st);
   const q = club?.squad.find((x) => x.id === id);
   if (!club || !q) return 'Ese jugador no está en tu plantilla.';
   if (dt(st).deals[id]?.loan) return 'Está cedido: no es tuyo.';
-  if (dt(st).trade.going?.some((g) => g.playerId === id)) return 'Ya está vendido: se va al acabar el curso.';
-  if (club.squad.length <= MANAGER.squad.min) return `La plantilla no puede bajar de ${MANAGER.squad.min} jugadores.`;
-  return q.position === 'POR' && club.squad.filter((x) => x.position === 'POR').length <= MANAGER.squad.keepers ? 'Necesitas dos porteros.' : null;
+  if (dt(st).trade.going?.some((g) => g.playerId === id)) return 'Ya tiene otro club: se va con el próximo mercado.';
+  if (club.squad.length - leavingSoon(st).length <= MANAGER.squad.min) return `La plantilla no puede bajar de ${MANAGER.squad.min} jugadores.`;
+  return q.position === 'POR' && club.squad.filter((x) => x.position === 'POR' && !leavingSoon(st).includes(x.id)).length <= MANAGER.squad.keepers ? 'Necesitas dos porteros.' : null;
 }
 /** Los cedidos vuelven a su casa: al acabar el curso o si cambias de club. */
 export function endLoans(st: CareerState, rng: Rng): string[] {

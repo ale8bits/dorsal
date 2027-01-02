@@ -1,5 +1,6 @@
+import { MATCH_ROWS } from './match-questions.ts';
 import { QUESTIONS_MORE } from './press-more.ts';
-import type { EventId, LetterId, PostId, QuestionId, Tone, ScoopId } from '../types/index.ts';
+import type { EventId, LetterId, MatchStory, PostId, QuestionId, Tone, ScoopId } from '../types/index.ts';
 
 /** Imprevistos: título, lo que pasa y qué puedes hacer. El orden de las respuestas es el de `config/press.ts`. */
 export const EVENT_TEXT: Record<EventId, { icon: string; title: string; text: string; options: readonly string[] }> = {
@@ -60,7 +61,8 @@ export const QUESTIONS: Record<QuestionId, { ask: string; say: Record<Tone, stri
   figura: { ask: 'Partidazo de {who}. ¿Es el mejor del equipo?', say: { calma: 'Es uno más, y por eso es tan bueno.', ambicion: 'Puede ser de los mejores de la liga.', pulla: 'Hoy sí. Mañana ya veremos.' } },
 };
 /** Con qué palabras se pregunta esta vez: pasan todas antes de repetirse. */
-export function questionOf(p: { id: QuestionId; n?: number }): { ask: string; say: Record<Tone, string> } {
+export function questionOf(p: { id: QuestionId; story?: MatchStory; n?: number }): { ask: string; say: Record<Tone, string> } {
+  if (p.story) { const rows = MATCH_ROWS[p.story]; const [ask, calma, ambicion, pulla] = rows[(p.n ?? 0) % rows.length]!.split('|') as [string, string, string, string]; return { ask, say: { calma, ambicion, pulla } }; }
   const more = QUESTIONS_MORE[p.id];
   const n = (p.n ?? 0) % (more.length + 1);
   if (!n) return QUESTIONS[p.id];

@@ -1,7 +1,7 @@
 import type { Game } from '../app/game.ts';
 import { brawlFilm } from '../app/brawl.ts';
-import { aimedPads, capture, hudView, linkedView, looseFor, newEvents, penaltyArrow, nextHint, offsideHint, padFor, replayState, zoneHint, type Frame } from '../app/live.ts';
-import { cardFilm, changeFilm, HOOK_TEXT, HOOK_WARNING, lineupView, offsideFilm, openingFilm, type Film } from '../app/films.ts';
+import { aimedPads, hudView, linkedView, looseFor, newEvents, penaltyArrow, nextHint, offsideHint, padFor, zoneHint } from '../app/live.ts';
+import { cardFilm, changeFilm, HOOK_TEXT, HOOK_WARNING, lineupView, offsideFilm, openingFilm, warnFilm, type Film } from '../app/films.ts';
 import { competitionName } from '../app/labels.ts';
 import { dareView, liveGoal } from '../app/story.ts';
 import { matchVisuals } from '../app/views.ts';
@@ -15,11 +15,10 @@ import type { MatchEvent, MatchInput, MatchState, MatchVisuals } from '../types/
 import { CaptainDesk } from './captain.ts';
 import { Cinema } from './cinema.ts';
 import { afterView } from '../app/after.ts';
-import { halftimeDue, halftimeView } from '../app/halftime.ts';
 import { LiveAfter } from './after.ts';
 import { direct } from './director.ts';
-import { LiveTalk } from './locker.ts';
-import { hint } from '../ui/touch.ts';
+import { LiveBreak } from './half.ts';
+import { Replay, REPLAY_TAIL } from './replay.ts';
 import type { Lockstep } from './lockstep.ts';
 import type { Room } from './net.ts';
 import { Pace } from './pace.ts';
@@ -31,9 +30,6 @@ import { endPanel, showBanner, matchShell, padLabels, pausePanel, showPower, upd
 
 const { tickDt: TICK, maxTicksPerFrame, goalSeconds: GOAL } = BALANCE_CONFIG.match;
 const FADE = BALANCE_CONFIG.match.setPiece;
-const REPLAY_SECONDS = 4;
-/** Lo que se graba después de que entre el balón. */
-const REPLAY_TAIL = 0.8;
 
 /** Bucle del partido: tiempo real → ticks fijos → dibujo. Une motor, controles, render y HUD. */
 export class LiveMatch {
@@ -49,10 +45,10 @@ export class LiveMatch {
   private ended = false;
   private seen = 0;
   private goalDone = false;
-  private frames: Frame[] = [];
-  private replay = -1;
-  /** Charla del descanso y panel del final, mientras están. */
-  private talk: LiveTalk | null = null;
+  private readonly replay = new Replay();
+  /** El descanso y el panel del final, mientras están. */
+  private rest: LiveBreak | null = null;
+  private rested = false;
   after: LiveAfter | null = null;
   /** Último remate en el aire que ya sonó. */
   private struck: unknown = null;
@@ -67,8 +63,9 @@ export class LiveMatch {
   private cinema!: Cinema;
   /** Se están viendo las alineaciones: el partido aún no arranca. */
   private waiting = false;
-  /** Tarjetas y cambios que se enseñarán en el próximo negro. */
+  /** Tarjetas, avisos y cambios que se enseñarán en el próximo negro, y los que ya se han visto. */
   private news: MatchEvent[] = [];
+  private readonly told = new WeakSet<MatchEvent>();
   /** La repetición del fuera de juego se monta al pitarlo, antes de que se borren los fotogramas. */
   private call: Film | null = null;
   /** Alterna las animaciones de los cambios. */
@@ -146,8 +143,11 @@ export class LiveMatch {
     this.cinema.play(walk ? [openingFilm(m, h.home.name, h.away.name, this.cup())] : [], () => { this.resume(); this.sound.whistle(); });
   }
   /** Respuesta de quien lleva el brazalete. */
-  captain(id: string): void { const left = this.desk.answer(id); if (left) { this.news = left; this.seen = this.game.match!.events.length; } }
-  skipFilm(): void { this.cinema.skip(); }
+  captain(id: string): void { const left = this.desk.answer(id); if (left) { this.news = left.filter((e) => !this.told.has(e)); this.seen = this.game.match!.events.length; } }
+  skipFilm(): void { if (this.replay.skip()) this.cut(); else this.cinema.skip(); }
+  /** Tocar en cualquier sitio salta lo que no se juega. */
+  tap(): void { if (this.replay.on || this.cinema.seen > 0.5) this.skipFilm(); }
+  private cut(): void { this.dark = 1; this.scene.camera.focus = null; this.controls.clear(); }
   /** Se vuelve al partido desde negro. */
   private resume(): void { this.dark = 1; this.pending = 0; this.last = performance.now(); this.controls.clear(); this.rival?.clear(); }
   /** Tarjetas primero; después, los cambios de cada equipo juntos. */
@@ -157,15 +157,17 @@ export class LiveMatch {
     if (fight) { this.sound.whistle(2); this.sound.gasp(); }
     // Tras una riña, solo las tarjetas que más pesan: si no, sería un desfile.
     const shown = events.filter((e) => e.type === 'amarilla' || e.type === 'roja').sort((a, b) => (fight ? Number(b.type === 'roja') - Number(a.type === 'roja') : 0)).slice(0, fight ? 2 : 9);
-    const cards = [fight ? brawlFilm(m, fight) : null, ...shown.map((e) => cardFilm(m, e))];
+    const warned = fight || shown.length ? [] : events.filter((e) => e.warn).slice(-1);
+    const cards = [fight ? brawlFilm(m, fight) : null, ...shown.map((e) => cardFilm(m, e)), ...warned.map((e) => warnFilm(m, e))];
+    for (const e of events) this.told.add(e);
     const changes = (['local', 'visitante'] as const).map((side) => { const list = events.filter((e) => e.type === 'cambio' && e.side === side); return list.length ? changeFilm(m, list, this.turn++) : null; });
     const call = this.call;
     this.call = null;
-    this.cinema.play([call, ...cards, ...changes].filter((f) => f !== null), () => this.resume());
+    this.cinema.play([call, ...cards, ...changes].filter((f) => f !== null), () => { this.resume(); if (!fight && shown.length) this.desk.call(shown); });
   }
   unmount(): void {
     cancelAnimationFrame(this.raf);
-    this.talk?.stop();
+    this.rest?.stop();
     this.after?.stop();
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onHide);
@@ -189,9 +191,13 @@ export class LiveMatch {
     let match = this.mine;
     const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
     this.last = now;
-    if (this.replay >= 0) { this.drawReplay(dt); return; }
-    if (this.talk) return;
-    if (match.phase === 'descanso' && !this.paused && match.phaseTimer < 0.9 && !this.net && !this.game.team && halftimeDue(state, match)) { this.locker(state, match); return; }
+    if (this.replay.on) {
+      if (this.controls.read(TICK, true, false).command || this.controls.brief) this.skipFilm();
+      if (this.replay.on && this.replay.draw(this.scene, this.game.match, this.visuals, dt)) this.cut();
+      return;
+    }
+    if (this.rest) return;
+    if (match.phase === 'descanso' && !this.rested && !this.paused && !this.ended && match.phaseTimer < 0.9 && !this.net) { this.halfway(match); return; }
     if (this.cinema.on) {
       if (this.controls.read(TICK, true, false).command || this.controls.brief) this.cinema.skip();
       if (this.cinema.on) { this.cinema.frame(match, this.visuals, dt); return; }
@@ -208,13 +214,14 @@ export class LiveMatch {
       if (this.stalled > 0.6) this.toast('Esperando al otro celular…');
     }
     // Las escenas entran cuando la pantalla ya está en negro.
-    if ((this.news.length || this.call) && !this.ended && this.replay < 0 && ((match.phase === 'balon-parado' && match.staged) || match.phase === 'saque-centro')) {
+    if ((this.news.length || this.call) && !this.ended && ((match.phase === 'balon-parado' && match.staged) || match.phase === 'saque-centro')) {
       const news = this.news;
       this.news = [];
       this.show(news);
       if (this.cinema.on) return;
     }
     this.spot = direct(this.scene, match, dt, this.spot);
+    this.scene.secret = new Set(this.news.flatMap((e) => ((e.type === 'amarilla' || e.type === 'roja') && e.playerId ? [e.playerId] : [])));
     this.scene.fade = this.dark; this.scene.charge = this.controls.power;
     showPower(this.controls.power);
     if (this.duo) showPower(this.rival!.power, '2');
@@ -237,7 +244,8 @@ export class LiveMatch {
       if (note?.title) this.banner(note.title, note.text); else if (note) this.toast(note.text);
       this.scene.minimap(document.getElementById('minimap') as HTMLCanvasElement, match, this.visuals);
       const heat = this.scene.camera.tension;
-      this.crowd.update(match, heat, dt, this.paused);
+      // Ni la grada ni quien narra se adelantan al árbitro.
+      if (!this.scene.secret.size) this.crowd.update(match, heat, dt, this.paused);
       document.querySelector('.board')?.classList.toggle('tense', heat > 0.5);
     }
     if (this.toastTimer > 0 && (this.toastTimer -= dt) <= 0) document.getElementById('toast')!.className = '';
@@ -274,13 +282,13 @@ export class LiveMatch {
     if (me && doing !== 'regate' && me.action === 'regate') { this.sound.swerve(); this.scene.clash(me.pos.x, me.pos.y, 0.1, '#c8f04b', 1.1); }
     if (m.added && added === null) { this.toast(`Tiempo añadido: +${m.added}`, 'added'); this.sound.whistle(); }
     // La repetición no cruza un fundido.
-    if (m.staged && !staged) this.frames = [];
+    if (m.staged && !staged) this.replay.frames = [];
     const tail = m.phase === 'gol' && m.phaseTimer < GOAL - REPLAY_TAIL;
-    if (m.tick % 2 === 0 && !tail) { this.frames.push(capture(m)); if (this.frames.length > REPLAY_SECONDS * 30) this.frames.shift(); }
+    if (m.tick % 2 === 0 && !tail) this.replay.record(m);
     if (phase !== m.phase) {
       if (m.phase === 'descanso') { this.sound.whistle(2); this.banner('DESCANSO', ''); }
       else if (m.phase === 'saque-centro') { this.sound.whistle(); if (phase === 'descanso') this.dark = 1; }
-      if (phase === 'gol') this.startReplay();
+      if (phase === 'gol') this.replay.start();
     }
     this.announce();
   }
@@ -321,19 +329,20 @@ export class LiveMatch {
   private announce(): void {
     const m = this.mine;
     const mySide = hudView(this.game.view()!, m).side;
-    const fresh = m.events.slice(this.seen).filter((e) => e.type === 'amarilla' || e.type === 'roja' || e.type === 'cambio' || e.type === 'rina');
+    const fresh = m.events.slice(this.seen).filter((e) => e.type === 'amarilla' || e.type === 'roja' || e.type === 'cambio' || e.type === 'rina' || e.warn);
     this.news.push(...fresh);
     const flag = m.events.slice(this.seen).findLast((e) => e.type === 'fuera-de-juego');
-    if (flag) { this.frames.push(capture(m)); this.call = offsideFilm(m, flag, this.frames); }
+    if (flag) { this.replay.record(m); this.call = offsideFilm(m, flag, this.replay.frames); }
     for (const e of newEvents(m, this.seen)) {
       if (e.duo) this.toast('🤝 ¡Gol de los socios!');
       if (e.type === 'gol') { this.banner(e.side !== mySide ? 'Gol rival' : e.how === 'chilena' ? '¡GOLAZO DE CHILENA!' : e.how === 'volea' ? '¡GOLAZO!' : '¡GOOOL!', `${e.who} ${hudView(this.game.view()!, m).clock}'`, false, e.side !== mySide); this.sound.goal(e.side === mySide, false); }
       else if (e.type === 'poste') { this.toast(e.text); this.sound.post(); this.scene.clash(m.ball.x, m.ball.y, m.ball.z, '#ffd166', 2.2); }
       else if (e.type === 'parada') { this.toast(`${e.text} · ${e.who}`, e.type); this.sound.save(); this.scene.clash(m.ball.x, m.ball.y, m.ball.z, '#ffffff', 2); }
       else if (e.type === 'falta' || e.type === 'fuera-de-juego') { this.sound.whistle(); this.toast(e.text); }
-      else if (e.text) this.toast(`${e.text} · ${e.who}`, e.type);
+      // La tarjeta se cuenta cuando el árbitro la enseña, no antes.
+      else if (e.text && e.type !== 'amarilla' && e.type !== 'roja') this.toast(`${e.text} · ${e.who}`, e.type);
     }
-    this.seen = m.events.length; if (fresh.length) this.desk.call(fresh);
+    this.seen = m.events.length; if (fresh.some((e) => e.type === 'rina')) this.desk.call(fresh);
     if (m.coach?.warned && m.coach.warned.at !== this.warned) { this.warned = m.coach.warned.at; this.toast(HOOK_WARNING[m.coach.warned.why]); }
     if (m.userId && !m.controlledPlayerId && !this.ended && !this.news.length) {
       // Expulsado o sustituido: el resto se juega solo.
@@ -343,47 +352,30 @@ export class LiveMatch {
     }
   }
 
-  /** Al vestuario: el partido espera hasta que vuelves. */
-  private locker(state: NonNullable<Game['state']>, m: MatchState): void {
+  /** Entre los dos tiempos: resumen, vestuario y cambios. El partido espera hasta que vuelves. */
+  private halfway(m: MatchState): void {
+    this.rested = true;
     this.controls.enabled = false;
-    this.talk = new LiveTalk(document.getElementById('overlay')!, halftimeView(state, m), {
-      say: (id, fresh) => this.game.say(id, fresh), door: () => this.sound.door(), cheer: () => this.sound.roar(),
-      done: () => { this.talk = null; this.controls.enabled = true; m.phaseTimer = Math.min(m.phaseTimer, 0.05); this.resume(); },
-    });
+    this.rest = new LiveBreak({ game: this.game, sound: this.sound, root: document.getElementById('overlay')!, bench: this.panel, done: () => { this.rest = null; this.controls.enabled = true; m.phaseTimer = Math.min(m.phaseTimer, 0.05); this.resume(); } });
   }
+  get resting(): boolean { return this.rest !== null; }
+  half(what: 'talk' | 'bench' | 'go'): void { if (!this.rest?.busy) this.rest?.[what](); }
   giveShirt(): void { if (!this.after || this.game.gave) return; this.game.gave = true; this.after.shirt(); this.sound.roar(); }
-  private startReplay(): void { if (this.frames.length > 40) { this.replay = 0; this.banner('REPETICIÓN', isTouch() ? 'Toca Pase para saltar' : hint('Espacio para saltar'), true); } }
-  private drawReplay(dt: number): void {
-    const m = this.game.match!;
-    // La repetición corre a media velocidad y casi se para cuando el balón llega a puerta.
-    const strike = this.frames.length - (REPLAY_TAIL + 0.5) * 30;
-    this.scene.zone = this.scene.offside = this.scene.nextId = this.scene.charge = null;
-    const speed = this.replay > strike ? 0.28 : 0.6;
-    this.replay += dt * 30 * speed;
-    const f = this.frames[Math.floor(this.replay)];
-    const skip = this.controls.read(TICK, true, false).command !== null || this.controls.brief;
-    // El final de la repetición se va a negro, y se abre con el balón en el centro.
-    const left = (this.frames.length - this.replay) / (30 * speed);
-    if (!f || skip) { this.dark = 1; this.replay = -1; this.frames = []; this.scene.camera.focus = null; document.getElementById('banner')!.className = ''; this.controls.clear(); return; }
-    this.scene.camera.focus = { x: f.ball.x, y: f.ball.y, view: 27 };
-    this.scene.fade = Math.max(0, 1 - left / FADE.fadeOut);
-    this.scene.draw(replayState(m, f), this.visuals, dt * speed, dt);
-  }
-
   setPaused(on: boolean): void {
-    if (this.talk || this.ended || this.waiting || this.cinema.on || this.replay >= 0) return;
+    if (this.rest) { if (on) this.rest.bench(); else if (!this.rest.busy) this.rest.show(); return; }
+    if (this.ended || this.waiting || this.cinema.on || this.replay.on) return;
     this.paused = on;
     this.controls.clear();
     document.getElementById('overlay')!.innerHTML = on ? this.panel?.() ?? pausePanel(hudView(this.game.view()!, this.mine), this.net !== null) : '';
   }
-  finishNow(): void { if (this.net || this.talk) return; this.game.fastForward(); this.paused = false; this.replay = -1; this.finish('Final del partido'); }
+  finishNow(): void { if (this.net || this.rest?.busy) return; this.game.fastForward(); this.paused = false; this.replay.stop(); this.finish('Final del partido'); }
   private finish(title: string): void {
     this.ended = true;
     this.sound.whistle(3);
     updateHud(hudView(this.game.view()!, this.mine));
     document.getElementById('banner')!.className = '';
     const [state, m, overlay] = [this.game.view()!, this.mine, document.getElementById('overlay')!];
-    this.talk?.stop(); this.talk = null;
+    this.rest?.stop(); this.rest = null;
     if (this.game.needsShootout()) overlay.innerHTML = endPanel(hudView(state, m), title, true);
     else this.after = new LiveAfter(overlay, hudView(state, m), afterView(state, m, this.game.team), m.pitch, title);
     overlay.querySelector<HTMLButtonElement>('.btn.go')?.focus();

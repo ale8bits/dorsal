@@ -11,7 +11,7 @@ export interface Shot { /** Cambia el rótulo mientras se ve. */ text?: string; 
 /** Fuera de juego: la línea del último defensa y la de quien estaba adelantado. */
 /** `who` y `last`: el adelantado y el último defensa; la línea se pone donde acaba el dibujo de cada uno. `dir`: hacia dónde se ataca. */
 export interface OffsideLine { x: number; at: Vec2; label: string; k: number; who: string; last: string | null; dir: number }
-export interface Film { /** Segundos en los que suena el silbato. */ whistles?: number[]; seconds: number; title: string; text: string; tone: string; at(t: number): Shot }
+export interface Film { /** Hasta este segundo no se sabe qué decide el árbitro: ni título ni color, solo `before`. */ reveal?: number; before?: string; /** Segundos en los que suena el silbato. */ whistles?: number[]; seconds: number; title: string; text: string; tone: string; at(t: number): Shot }
 
 const DOWN = Math.PI / 2;
 const clamp01 = (k: number): number => Math.max(0, Math.min(1, k));
@@ -41,27 +41,52 @@ export function along(points: Vec2[], d: number, v: number): { pos: Vec2; vel: V
 const everyone = (m: MatchState): MatchPlayer[] => [...m.players, ...m.teams.local.replaced, ...m.teams.visitante.replaced, ...m.teams.local.bench, ...m.teams.visitante.bench];
 export const find = (m: MatchState, id: string | null | undefined): MatchPlayer | undefined => everyone(m).find((p) => p.id === id);
 
-/** El árbitro llega, saca la tarjeta y la enseña. Con la segunda amarilla, enseña las dos. */
+/** Lo que tarda en decidirse: llega, se lo piensa y entonces lo enseña. */
+const DECIDES = 1.75;
+const foulSpot = (m: MatchState): Vec2 => ({ x: Math.max(-m.pitch.length / 2 + 8, Math.min(m.pitch.length / 2 - 8, m.setPiece?.at.x ?? m.ball.x)), y: Math.max(-m.pitch.width / 2 + 5, Math.min(m.pitch.width / 2 - 5, m.setPiece?.at.y ?? m.ball.y)) });
+/** Solo avisa: el mismo paseo y la misma duda que con una tarjeta, pero la mano sale del bolsillo vacía. */
+export function warnFilm(m: MatchState, e: MatchEvent): Film | null {
+  const who = find(m, e.playerId);
+  if (!who || who.sentOff) return null;
+  const at = foulSpot(m);
+  const mates = m.players.filter((p) => p.side === who.side && p.id !== who.id && p.position !== 'POR').slice(-2);
+  return {
+    seconds: 3.9, tone: 'aviso', title: 'SOLO AVISO', text: `${who.name} se libra. A la próxima, tarjeta.`, before: `Falta de ${who.name}`, reveal: DECIDES,
+    at: (t) => {
+      const walk = along([{ x: at.x - 5.4, y: at.y }, { x: at.x - 1.35, y: at.y }], t * 4.6, 4.6);
+      const told = t > DECIDES;
+      return {
+        focus: { x: at.x + 0.2, y: at.y - 0.4, view: 15 - smooth(t / 1.2) * 4.5 },
+        players: [
+          act(official(m, m.referee?.who), walk.pos, walk.vel, walk.done ? { facing: 0.2, gesture: !told ? 'piensa' : t < 3 ? 'mano' : 'firme' } : {}),
+          act(who, { x: at.x + 1.35, y: at.y }, { x: 0, y: 0 }, { facing: Math.PI - 0.2, gesture: told && t > 2.5 ? 'cabizbajo' : 'agradece' }),
+          ...mates.map((p, i) => act(p, { x: at.x + 3 + i * 1.5, y: at.y - 1.7 - i * 0.7 }, { x: 0, y: 0 }, { facing: Math.PI - 0.3, ...(i ? {} : { gesture: told ? 'palma' as const : 'agradece' as const }) })),
+        ],
+      };
+    },
+  };
+}
+/** El árbitro llega, se lo piensa, saca la tarjeta y la enseña. Con la segunda amarilla, enseña las dos. */
 export function cardFilm(m: MatchState, e: MatchEvent): Film | null {
   const who = find(m, e.playerId);
   if (!who) return null;
   const double = e.type === 'roja' && e.second === true;
-  const at = { x: Math.max(-m.pitch.length / 2 + 8, Math.min(m.pitch.length / 2 - 8, m.setPiece?.at.x ?? m.ball.x)), y: Math.max(-m.pitch.width / 2 + 5, Math.min(m.pitch.width / 2 - 5, m.setPiece?.at.y ?? m.ball.y)) };
+  const at = foulSpot(m);
   const mates = m.players.filter((p) => p.side === who.side && p.id !== who.id && p.position !== 'POR').slice(-2);
-  const seconds = double ? 4.2 : 3;
+  const seconds = double ? 4.9 : 3.7;
   return {
-    seconds, tone: e.type, title: double ? 'DOBLE AMARILLA' : e.type === 'roja' ? 'TARJETA ROJA' : 'TARJETA AMARILLA', text: `${who.name} · ${double || e.type === 'roja' ? 'expulsado' : `${e.minute}'`}`,
+    seconds, before: `Falta de ${who.name}`, reveal: DECIDES, tone: e.type, title: double ? 'DOBLE AMARILLA' : e.type === 'roja' ? 'TARJETA ROJA' : 'TARJETA AMARILLA', text: `${who.name} · ${double || e.type === 'roja' ? 'expulsado' : `${e.minute}'`}`,
     at: (t) => {
       const walk = along([{ x: at.x - 5.4, y: at.y }, { x: at.x - 1.35, y: at.y }], t * 4.6, 4.6);
-      const up = t > 1.05;
-      const red = e.type === 'roja' && (!double || t > 2.35);
-      const swap = double && t > 2.1 && t <= 2.35;
+      const up = t > DECIDES;
+      const red = e.type === 'roja' && (!double || t > DECIDES + 1.3);
+      const swap = double && t > DECIDES + 1.05 && t <= DECIDES + 1.3;
       const leaving = e.type === 'roja' && t > seconds - 1.1;
       const go = along([{ x: at.x + 1.35, y: at.y }, { x: at.x + 9, y: at.y + 1.5 }], (t - seconds + 1.1) * 2.2, 2.2);
       return {
         focus: { x: at.x + 0.2, y: at.y - 0.4, view: 15 - smooth(t / 1.2) * 4.5 },
         players: [
-          act(official(m, m.referee?.who), walk.pos, walk.vel, { ...(walk.done ? { facing: 0.2 } : {}), ...(up && !swap ? { gesture: 'tarjeta' as const, prop: { kind: red ? 'roja' as const : 'amarilla' as const } } : {}) }),
+          act(official(m, m.referee?.who), walk.pos, walk.vel, { ...(walk.done ? { facing: 0.2 } : {}), ...(up && !swap ? { gesture: 'tarjeta' as const, prop: { kind: red ? 'roja' as const : 'amarilla' as const } } : walk.done && !up ? { gesture: 'piensa' as const } : {}) }),
           act(who, leaving ? go.pos : { x: at.x + 1.35, y: at.y }, leaving ? go.vel : { x: 0, y: 0 }, { ...(leaving ? {} : { facing: Math.PI - 0.2 }), gesture: up ? (e.type === 'roja' ? 'lamenta' : 'cabizbajo') : 'agradece' }),
           ...mates.map((p, i) => act(p, { x: at.x + 3 + i * 1.5, y: at.y - 1.7 - i * 0.7 }, { x: 0, y: 0 }, { facing: Math.PI - 0.3, ...(i ? {} : { gesture: 'agradece' as const }) })),
         ],

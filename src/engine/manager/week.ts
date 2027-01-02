@@ -19,6 +19,7 @@ import { growKids } from './academy.ts';
 import { turnTrade } from './sales.ts';
 import { turnScouts } from './scouts.ts';
 import { closeMatch, openWeek, turnPress, worldNews } from './press.ts';
+import { crossings } from './papers.ts';
 import { windowOf } from './trade.ts';
 import { book, gateFor, weeklyFlows } from './finance.ts';
 import { trackGoals, wonRound } from './goals.ts';
@@ -147,7 +148,7 @@ export function advanceDt(st: CareerState): void {
       return;
     }
     // La ventana de invierno no tiene partidos.
-    if (slot.kind === 'I') { st.season.cursor++; if (m.clubId && !isNation(st)) note(st, 'mercado-abre'); continue; }
+    if (slot.kind === 'I') { st.season.cursor++; if (m.clubId && !isNation(st)) { note(st, 'mercado-abre'); crossings(st, dice(st), true); } continue; }
     const next = nextDtFixture(st);
     if (next) { m.phase = 'despacho'; openWeek(st, next, dice(st)); return; }
     settleDt(st, null);

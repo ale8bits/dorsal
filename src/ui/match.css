@@ -11,7 +11,7 @@
 #h-added{margin-left:6px;padding:0 10px;height:30px;align-self:center;border:0;border-radius:99px;background:var(--coral);color:#fff}
 .board.tense time{background:var(--coral);color:#fff}
 @keyframes bump{40%{transform:scale(1.35);filter:brightness(1.5)}}
-.pausebtn,.filming #skip-film{border-radius:99px;background:var(--glass);border:1px solid #ffffff24;color:var(--cream)}.pausebtn:hover,.filming #skip-film:hover{border-color:var(--lime)}
+.pausebtn,:is(.filming,.replaying) #skip-film{border-radius:99px;background:var(--glass);border:1px solid #ffffff24;color:var(--cream)}.pausebtn:hover,.filming #skip-film:hover{border-color:var(--lime)}
 
 /* Tu jugador, objetivo, ayudas y avisos */
 .me{min-width:150px;background:var(--glass);border-radius:8px;padding:6px 11px 8px;font-size:.86rem;box-shadow:inset 3px 0 var(--lime)}.me span{background:#2a4fd0;color:#fff;border-radius:99px;padding:0 8px;font-variant-numeric:tabular-nums}.energy{height:5px;margin-top:5px;background:#ffffff1f;border-radius:99px}.energy i{border-radius:99px}

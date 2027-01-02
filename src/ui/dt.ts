@@ -2,10 +2,11 @@ import * as D from '../app/dt.ts';
 import type { CareerState } from '../types/index.ts';
 import { headerExit } from './exit.ts';
 import { matchSheet } from './flow.ts';
-import { characterCard } from './character.ts';
 import { btn, crest, esc } from './kit.ts';
 import { realLine, stars } from './dt-create.ts';
-import { energyBar, staff, tactics } from './dt-team.ts';
+import { tactics } from './dt-board.ts';
+import { squadScreen } from './dt-squad.ts';
+import { staff } from './dt-team.ts';
 import { academy, trade } from './dt-trade.ts';
 import { inbox, pressCard, urgentCard } from './dt-press.ts';
 import { pressDoor } from './scene.ts';
@@ -30,7 +31,7 @@ export function dtShell(st: CareerState, tab: string, settings: () => string, fu
   if (h.nation && parts && !parts.some(([id]) => id === tab)) tab = parts[0]![0];
   const signed = (what: string, body: (s: CareerState) => string) => (s: CareerState): string => (h.jobless ? none(what) : body(s));
   const body = {
-    semana: (s: CareerState) => desk(s, full), mensajes: (s: CareerState) => inbox(s), finanzas: money, plantilla: squad, banquillos: market, tabla: h.nation ? nationTable : table, tactica: signed('Cuando firmes por un club tendrás aquí tu pizarra.', tactics),
+    semana: (s: CareerState) => desk(s, full), mensajes: (s: CareerState) => inbox(s), finanzas: money, plantilla: signed('Sin equipo no tienes plantilla.', (s) => squadScreen(s, h.nation)), banquillos: market, tabla: h.nation ? nationTable : table, tactica: signed('Cuando firmes por un club tendrás aquí tu pizarra.', tactics),
     ayudantes: signed('Cuando firmes por un club verás aquí a tus ayudantes.', (s) => `<div class="col">${staff(s)}</div>`), club: signed('Cuando firmes por un club verás aquí la cantera.', (s) => `<div class="col">${academy(s)}</div>`), fichajes: signed('Sin club no puedes fichar.', trade),
   }[tab];
   const next = tab === 'semana' && D.deskView(st).next !== null;
@@ -107,19 +108,6 @@ function money(st: CareerState): string {
   <div class="col"><section class="panel"><h3>Dinero del club</h3><p class="bigmoney ${v.red ? 'dn' : ''}">${v.wealth}</p><p class="fine">En caja: ${v.balance}. Apartado para fichar: ${v.transfers}.</p><p class="fine">Estadio al ${v.crowd} %: la gente viene más si está contigo y si encadenas victorias.</p>
     ${v.season.map((f) => `<p class="tie"><span>${f.name}</span><b class="${f.value > 0 ? 'up' : 'dn'}">${f.text}</b></p>`).join('') || '<p class="fine">El curso acaba de empezar.</p>'}<p class="tie total"><span>Balance del curso</span><b class="${v.good ? 'up' : 'dn'}">${v.total}</b></p></section>
     ${v.last.length ? `<section class="panel"><h3>Últimas fechas</h3>${v.last.map((s) => `<p class="tie"><small>${s.when}</small><span>${s.home ? 'Partido en casa' : 'Sin taquilla'}</span><b class="${s.good ? 'up' : 'dn'}">${s.total}</b></p>`).join('')}</section>` : ''}</div>`;
-}
-
-/** Jugador abierto en la lista. Es de la pantalla, no de la partida. */
-let open = '';
-export const toggleRow = (id: string): void => { open = open === id ? '' : id; };
-function squad(st: CareerState): string {
-  const v = D.squadView(st);
-  const { nation } = D.headView(st);
-  if (!v) return none('Cuando firmes por un club verás aquí a tu gente.');
-  return `<section class="panel wide squad"><h3>${esc(v.club.name)} <span>${v.formation} · ${esc(v.style)}</span></h3><p class="fine">Toca a un jugador para ver cómo está, hablar con él${nation ? '' : ' y llevar su contrato'}.${v.auto ? ` Fijos en el once: ${v.picks} de ${v.maxPicks}.` : ''}${v.ending ? ` <b class="dn">${v.ending} ${v.ending === 1 ? 'acaba' : 'acaban'} contrato este verano y se ${v.ending === 1 ? 'irá' : 'irán'} gratis.</b>` : ''}</p>
-  ${v.rows.map((r) => `<div class="man ${r.id === open ? 'open' : ''}"><button data-cmd="dt-row" data-arg="${r.id}" aria-expanded="${r.id === open}"><i>${r.position}</i><b>${r.starts ? '<u title="Titular">●</u> ' : ''}${esc(r.name)}${r.pinned ? ' 📌' : ''}${r.loan ? ' <small>cedido</small>' : r.listed ? ` <small>en ${r.listed === 'venta' ? 'venta' : 'cesión'}</small>` : ''}</b><small class="${r.shape.out ? 'dn' : ''}">${r.shape.out ? '🚑 ' : `${r.shape.mood.icon} `}${r.age} años${r.young ? ' · joven' : ''}</small>${energyBar(r.shape.energy)}${nation ? '<small></small><small></small>' : `<small class="${r.ending ? 'dn' : ''}">${r.until}</small><small class="${r.dear ? 'dn' : ''}">${r.wage}/sem</small>`}<em class="pill">${r.ovr}</em></button>
-    ${r.id === open ? `<div class="man-do">${characterCard(st, r.id)}<p class="fine">${nation ? 'Está con su club entre fecha y fecha.' : ''}</p><p class="fine" ${nation ? 'hidden' : ''}>Vale ${r.value}. ${r.loan ? `Cedido por el ${esc(r.loan.from)} hasta el verano.` : `Contrato hasta el verano de ${r.until}.`}${r.dear ? ' Cobra por encima de su precio.' : ''}</p><div class="dtfacts"><span>Ánimo<b>${r.shape.mood.text}</b></span><span>Forma<b class="${r.shape.up ? 'up' : r.shape.down ? 'dn' : ''}">${r.shape.form}</b></span><span>Partidos<b>${r.shape.apps}</b></span><span>Goles y pases<b>${r.shape.goals} + ${r.shape.assists}</b></span><span>Nota<b>${r.shape.rating}</b></span></div>${r.shape.out ? `<p class="fine dn">${esc(r.shape.out)}.</p>` : ''}${r.shape.promise ? `<p class="fine">Le prometiste minutos: quedan ${r.shape.promise} partidos.</p>` : ''}
-    ${v.chats.list.map((c) => btn('dt-chat', c.name, { arg: `${c.id}:${r.id}`, sub: c.text, off: v.chats.left <= 0 })).join('')}${v.auto ? btn('dt-pin', r.pinned ? 'Dejar de fijar' : 'Fijar en el once', { arg: r.id }) : ''}${nation ? '' : `${r.renew ? btn('dt-renew', `Renovar hasta ${r.renew.until}`, { arg: r.id, sub: `Pide ${r.renew.wage}/sem${r.renew.fits ? '' : ': no te cabe'}`, off: !r.renew.fits, tone: r.renew.fits ? 'go' : '' }) : ''}${r.loan ? btn('tr-keep', 'Comprarlo ya', { arg: r.id, sub: r.loan.option, off: !r.loan.fits }) : `${btn('tr-list', r.listed === 'venta' ? 'Quitar de la venta' : 'Poner en venta', { arg: `${r.id}:${r.listed === 'venta' ? 'no' : 'venta'}` })}${btn('tr-list', r.listed === 'cesion' ? 'Ya no cederlo' : 'Ofrecer cedido', { arg: `${r.id}:${r.listed === 'cesion' ? 'no' : 'cesion'}` })}${btn('dt-release', 'Rescindir', { arg: r.id, sub: `Cuesta ${r.out}` })}`}`}</div>` : ''}</div>`).join('')}</section>`;
 }
 
 function market(st: CareerState): string {

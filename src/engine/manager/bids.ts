@@ -26,7 +26,7 @@ export function blocked(st: CareerState, lead: Lead, kind: TradeKind): string | 
   if (!club) return 'No diriges ningún club.';
   if (kind !== 'libre' && !windowOf(st).open) return 'El mercado está cerrado. Solo puedes firmar a jugadores libres.';
   if (seats(st, kind === 'compra') <= 0) return `No caben más de ${TRADE.maxSquad} jugadores.`;
-  if (owned(st, lead.q.id)) return 'Ya ha firmado contigo: llega al acabar el curso.';
+  if (owned(st, lead.q.id)) return 'Ya ha firmado contigo: llega con el próximo mercado.';
   if ((m.trade.shut[lead.q.id] ?? 0) > m.clock) return 'Se levantaron de la mesa. Deja pasar un tiempo.';
   if (interestOf(st, lead) < TRADE.interest.refuse) return 'No le interesa tu club: apunta más alto.';
   if (kind === 'cesion' && lead.club && rankIn(lead.club, lead.q) < TRADE.table.loan.rank + 1) return 'Es importante para su club: no lo ceden.';

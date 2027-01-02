@@ -3,7 +3,8 @@ import { TEAM } from '../config/team.ts';
 import { DT_STYLES } from '../data/manager.ts';
 import { STYLES } from '../data/styles.ts';
 import { CHATS, DIALS, KNOCKS, STAFF, TAKERS, WORKS } from '../data/team.ts';
-import { lookOf, misfit, styleOf } from '../engine/career/squads.ts';
+import { overall } from '../engine/career/rating.ts';
+import { archetypeOf, lookOf, misfit, styleOf } from '../engine/career/squads.ts';
 import { clubOf } from '../engine/career/world.ts';
 import { dt, myClub } from '../engine/manager/core.ts';
 import { edgeOf, fit, lineupBoost, pickEleven, shapeOf, takersOf, today } from '../engine/manager/lineup.ts';
@@ -75,13 +76,17 @@ export function staffView(st: CareerState, roles: readonly StaffRole[] = TEAM.st
 }
 
 /** La banda en pleno partido: quién está, quién puede entrar y la pizarra de ahora. */
-export function benchView(st: CareerState, match: MatchState, out: string | null) {
+export function benchView(st: CareerState, match: MatchState, out: string | null, into: string | null = null) {
   const side: Side = match.teams.local.clubId === dt(st).clubId ? 'local' : 'visitante';
   const t = match.teams[side];
   const orders = t.orders ?? [];
-  const row = (p: MatchState['players'][number]) => ({ id: p.id, name: p.name, position: p.position, jersey: p.jersey, energy: Math.round(p.energy), tired: p.energy < 40, rating: p.rating.toFixed(1), yellow: p.yellow });
+  const row = (p: MatchState['players'][number]) => ({ id: p.id, name: p.name, position: p.position, jersey: p.jersey, energy: Math.round(p.energy), tired: p.energy < 40, rating: p.rating.toFixed(1), yellow: p.yellow, short: surname(p.name), look: p.look ?? lookOf(p.id) });
+  const leaver = match.players.find((p) => p.id === out);
+  const name = (id: string) => surname([...match.players, ...t.bench].find((p) => p.id === id)?.name ?? '');
+  const suits = (p: MatchState['players'][number]) => leaver !== undefined && misfit(p.position, leaver.position) <= 4;
   return {
-    minute: minuteOf(match), left: t.substitutionsLeft - orders.length, out, field: match.players.filter((p) => p.side === side && !p.sentOff).map((p) => ({ ...row(p), on: p.id === out, going: orders.some((o) => o.outId === p.id) })), bench: t.bench.map((p) => ({ ...row(p), coming: orders.some((o) => o.inId === p.id) })),
+    minute: minuteOf(match), left: t.substitutionsLeft - orders.length, out, field: match.players.filter((p) => p.side === side && !p.sentOff).map((p) => ({ ...row(p), x: p.slot.x, y: p.slot.y, on: p.id === out, going: orders.some((o) => o.outId === p.id) })), bench: t.bench.map((p) => ({ ...row(p), ovr: Math.round(overall(p.skill, archetypeOf(p.position))), on: p.id === into, fits: suits(p), coming: orders.some((o) => o.inId === p.id) })).sort((a, b) => Number(b.fits) - Number(a.fits) || b.ovr - a.ovr),
+    pending: orders.map((o) => ({ out: name(o.outId), in: name(o.inId) })),
     formations: keys<Formation>(FORMATIONS).map((id) => ({ id, name: id, on: id === t.formation })), plays: keys<PlayStyle>(STYLES).map((id) => ({ id, name: playName(id), on: id === t.style })), mentalities: keys<Mentality>(MENTALITY).map((id) => ({ id, name: MENTALITY[id], on: id === t.mentality })),
   };
 }

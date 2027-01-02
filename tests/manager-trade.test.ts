@@ -110,7 +110,7 @@ test('vender: el escaparate trae ofertas, el dinero entra y los tuyos cedidos vu
     for (const b of [...m.trade.buyers]) {
       clean(dealsView(st, {}));
       if (b.playerId === bench[0]!.id && !sold) { const cash = m.money.transfers; if (!b.pushed) g.dt.deal.push(b.playerId, b.clubId); if (m.trade.buyers.includes(b)) { assert.ok(g.dt.deal.accept(b.playerId, b.clubId)); assert.ok(m.money.transfers > cash); sold = true; sound(g); } }
-      else if (b.playerId === bench[1]!.id && !lent) { lent = g.dt.deal.accept(b.playerId, b.clubId); assert.equal(m.trade.loans.length, 1); sound(g); }
+      else if (b.playerId === bench[1]!.id && !lent) { lent = g.dt.deal.accept(b.playerId, b.clubId); assert.equal(m.trade.loans.length + (m.trade.going ?? []).filter((x) => x.loan).length, 1, 'se va ya o con el próximo mercado'); sound(g); }
     }
     if (m.phase === 'despacho') g.dt.simulate(); else g.dt.next();
   }

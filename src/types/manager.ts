@@ -1,3 +1,4 @@
+import type { SpeechId } from './match.ts';
 import type { GroupPlanId } from './scene.ts';
 import type { ClubId, Euros, Formation, GameDate, Mentality, Percent, PlayerId } from './common.ts';
 import type { PlayStyle } from './match.ts';
@@ -61,7 +62,7 @@ export type NoteId =
   | 'oferta' | 'solicitud' | 'solicitud-no' | 'caja-roja' | 'meta-ok' | 'baja' | 'renovado' | 'se-van' | 'titulo'
   | 'ayudante' | 'lesion' | 'alta' | 'sancion' | 'molesto' | 'promesa-rota' | 'charla' | 'charla-mal' | 'crece'
   | 'llega' | 'llega-cedido' | 'se-queda' | 'vendido' | 'sale-cedido' | 'interes' | 'comprador-fuera' | 'trato-roto' | 'trato-no' | 'mercado-abre' | 'mercado-cierra'
-  | 'hornada' | 'sube' | 'obras' | 'informe' | 'informe-vacio' | 'vuelven' | 'firmado' | 'llegan' | 'sale-verano' | 'reventa' | 'opcion-si' | 'europa' | 'pasa' | 'vestuario';
+  | 'hornada' | 'sube' | 'obras' | 'informe' | 'informe-vacio' | 'vuelven' | 'firmado' | 'firmado-luego' | 'sale-luego' | 'llegan' | 'sale-verano' | 'reventa' | 'opcion-si' | 'europa' | 'pasa' | 'vestuario';
 /** Noticia: el texto vive en /data; aquí van los nombres y números. */
 export interface DtNote { id: NoteId; date: GameDate; vars: Record<string, string> }
 
@@ -106,6 +107,8 @@ export interface ManagerState {
   shape: Record<PlayerId, Shape>;
   staff: StaffMember[];
   hire: StaffMember[];
+  /** Lo que dijiste en los últimos descansos: repetirse cansa. */
+  spoke?: SpeechId[];
   /** Charlas a solas de esta semana. */
   talks: number;
   /** Último plan con el grupo y cuándo hicisteis cada uno. */

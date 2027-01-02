@@ -1,3 +1,5 @@
+import { AT_THE_BACK, MY_GOAL } from './match-questions-loss.ts';
+import { MATCH_ROWS } from './match-questions.ts';
 import { TALKS_MORE } from './talks-more.ts';
 import type { Talk, TalkKind, TalkTone, Temper } from '../types/index.ts';
 
@@ -7,7 +9,11 @@ const rows = (kind: TalkKind, list: Row[], tag = ''): Talk[] => list.map(([text,
 const plan = (id: string, who: string, text: string, options: Talk['options']): Talk => ({ id, kind: 'familia', who, text, options });
 
 const street = (id: string, who: string, text: string, options: Talk['options'], when?: NonNullable<Talk['when']>): Talk => ({ id, kind: 'plaza', who, text, options, ...(when ? { when } : {}) });
+/** Las preguntas de después del partido: las mismas que oye un entrenador, y las de quien marcó o defiende. */
+const after = (when: NonNullable<Talk['after']>, rows: readonly string[]): Talk[] => rows.map((row, i) => { const [text, humilde, ambicioso, broma] = row.split('|') as [string, string, string, string]; return { id: `tras-${when}-${i}`, kind: 'prensa', text, after: when, options: [{ tone: 'humilde', label: humilde }, { tone: 'ambicioso', label: ambicioso }, { tone: 'broma', label: broma }] }; });
 export const TALKS: Talk[] = [
+  ...Object.entries(MATCH_ROWS).flatMap(([id, rows]) => after(id as NonNullable<Talk['after']>, rows)), ...after('mio', MY_GOAL),
+  ...Object.entries(AT_THE_BACK).flatMap(([id, rows]) => after(`atras-${id}` as NonNullable<Talk['after']>, rows)),
   ...TALKS_MORE,
   ...rows('hablar-dt', [
     ['¿Querías verme? Tengo cinco minutos antes del vídeo.', [['ambicioso', 'Quiero jugar más. Estoy listo.'], ['humilde', '¿Qué tengo que mejorar para ayudar más?'], ['tactico', 'He visto cómo presiona el próximo rival. Creo que puedo hacer daño ahí.'], ['broma', 'Venía a pedirle el puesto, míster. El suyo.']]],

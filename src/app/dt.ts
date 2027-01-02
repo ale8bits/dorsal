@@ -7,7 +7,7 @@ import { STYLES } from '../data/styles.ts';
 import { KNOCKS, STAFF } from '../data/team.ts';
 import { ageAt } from '../engine/core/calendar.ts';
 import { currentSlot } from '../engine/career/schedule.ts';
-import { styleOf, teamSheet } from '../engine/career/squads.ts';
+import { lookOf, styleOf, teamSheet } from '../engine/career/squads.ts';
 import { clubOf, FIRST_YEAR, isNationId } from '../engine/career/world.ts';
 import { benches, dt, expected, myClub } from '../engine/manager/core.ts';
 import { managerWorld, type ManagerOptions } from '../engine/manager/create.ts';
@@ -190,7 +190,7 @@ export function squadView(st: CareerState) {
     const ask = renewalOf(st, q.id);
     const age = ageAt(q.birth, st.date);
     return {
-      shape: shapeView(shapeOf(m, q.id)), id: q.id, name: q.name, jersey: q.jersey, position: q.position, age, ovr: q.ovr, young: age <= MANAGER.squad.youth, starts: eleven.has(q.id), pinned: m.picks.includes(q.id), wage: euros(deal.wage), until: deal.until, ending: !deal.loan && deal.until <= st.season.year + 1, loan: deal.loan ? { from: clubOf(st, deal.loan.from).identity.name, option: euros(deal.loan.option), fits: deal.loan.option <= m.money.transfers } : null, listed: m.trade.listed[q.id] ?? null,
+      shape: shapeView(shapeOf(m, q.id)), look: q.look ?? lookOf(q.id), id: q.id, name: q.name, jersey: q.jersey, position: q.position, age, ovr: q.ovr, young: age <= MANAGER.squad.youth, starts: eleven.has(q.id), pinned: m.picks.includes(q.id), wage: euros(deal.wage), until: deal.until, ending: !deal.loan && deal.until <= st.season.year + 1, loan: deal.loan ? { from: clubOf(st, deal.loan.from).identity.name, option: euros(deal.loan.option), fits: deal.loan.option <= m.money.transfers } : null, listed: m.trade.listed[q.id] ?? null,
       value: euros(valueOf(st, q, deal.until)), dear: deal.wage > fairWage(st, q) * 1.25, out: euros(severanceOf(st, q.id)), renew: ask && ask.until > deal.until ? { wage: euros(ask.wage), until: ask.until, fits: ask.extra <= m.money.room } : null,
     };
   });

@@ -5,6 +5,11 @@ export class Folds {
   /** Lo que la persona ha abierto o cerrado, por pestaña y título. */
   private readonly chosen = new Map<string, boolean>();
 
+  /** Listas con su propio deslizamiento: al redibujar se quedan donde estaban. */
+  private readonly held = new Map<string, number>();
+  hold(root: HTMLElement): void { this.held.clear(); for (const el of root.querySelectorAll<HTMLElement>('[data-hold]')) this.held.set(`${el.dataset.hold}${el.firstElementChild?.className ?? ''}`, el.scrollTop); }
+  release(root: HTMLElement): void { for (const el of root.querySelectorAll<HTMLElement>('[data-hold]')) el.scrollTop = this.held.get(`${el.dataset.hold}${el.firstElementChild?.className ?? ''}`) ?? 0; }
+
   apply(root: HTMLElement, tab: string): void {
     const hub = root.querySelector('.hub');
     if (!hub || !phone.matches || hub.scrollHeight < innerHeight * 1.3) return;

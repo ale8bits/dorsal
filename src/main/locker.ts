@@ -1,13 +1,12 @@
-import type { HalftimeView, LockerBeat } from '../app/halftime.ts';
+import type { LockerBeat, LockerScript } from '../app/halftime.ts';
 import { LockerStage } from '../render/locker.ts';
-import type { HalftimeId } from '../types/index.ts';
 import { lockerRoom, replies } from '../ui/locker.ts';
 import { Pace } from './pace.ts';
 
 const SPEED = 44;
-interface Hooks { say(id: HalftimeId, fresh: string | null): void; door(): void; cheer(): void; done(): void }
+interface Hooks { door(): void; cheer(): void; done(): void }
 
-/** La charla del descanso: habla el DT, contestas tú y se vuelve al campo. */
+/** La charla del descanso: se oye al vestuario, hablas tú y se ve cómo cae. */
 export class LiveTalk {
   private raf = 0;
   private queue: LockerBeat[];
@@ -16,7 +15,7 @@ export class LiveTalk {
   private planeAt = this.since;
   private readonly begin = this.since;
   private state: 'habla' | 'elige' | 'fin' = 'habla';
-  private readonly view: HalftimeView;
+  private readonly view: LockerScript;
   private readonly hooks: Hooks;
   private readonly root: HTMLElement;
   private readonly stage: LockerStage;
@@ -28,11 +27,11 @@ export class LiveTalk {
     else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); this.tap(); }
   };
 
-  constructor(overlay: HTMLElement, view: HalftimeView, hooks: Hooks) {
+  constructor(overlay: HTMLElement, view: LockerScript, hooks: Hooks) {
     this.view = view; this.hooks = hooks;
     this.queue = [...view.intro];
     this.beat = this.queue.shift()!;
-    overlay.innerHTML = lockerRoom();
+    overlay.innerHTML = lockerRoom(view.exit);
     this.root = overlay.querySelector('.locker')!;
     this.stage = new LockerStage(overlay.querySelector('canvas')!);
     this.root.onclick = (e) => {
@@ -65,9 +64,10 @@ export class LiveTalk {
   private choose(n: number): void {
     const o = this.view.options[n];
     if (this.state !== 'elige' || !o) return;
-    this.hooks.say(o.id, this.view.fresh);
+    this.view.say(n);
+    this.el('deal-skip').textContent = 'Saltar';
     this.state = 'fin';
-    this.queue = this.view.after(o);
+    this.queue = this.view.after(n);
     this.show(this.queue.shift()!);
   }
   private show(b: LockerBeat): void {
@@ -75,6 +75,8 @@ export class LiveTalk {
     this.beat = b;
     this.el('deal-who').textContent = b.name;
     this.el('deal-choices').innerHTML = '';
+    this.el('deal-tags').textContent = b.tags ?? '';
+    this.el('deal-tags').className = b.good ? 'up' : 'dn';
     this.root.dataset.who = b.who;
     if (b.shot === 'grito') this.hooks.cheer();
   }

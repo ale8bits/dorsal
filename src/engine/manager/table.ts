@@ -8,7 +8,7 @@ import { dt, myClub, note } from './core.ts';
 import { fairWage } from './finance.ts';
 import { sell, sign, tidy, tooDear } from './papers.ts';
 import { rejectBuyer } from './sales.ts';
-import { findPlayer, priceOf, quoteOf, rankIn, steady, stuck, windowOf, type Lead } from './trade.ts';
+import { findPlayer, gateOf, priceOf, quoteOf, rankIn, steady, stuck, windowOf, type Lead } from './trade.ts';
 
 const X = TRADE.table;
 const NO_CREDIT = 'La directiva no aprueba esas cuotas: el club no podría pagarlas los próximos veranos. Baja el precio o vende a alguien.';
@@ -132,7 +132,7 @@ export function proposePay(st: CareerState, id: string, p: Pay, rng: Rng): { how
   const m = dt(st);
   if (!bid?.mood || bid.stage !== 'jugador' || !lead) return { how: 'fuera', reason: 'Ya no hay nada que hablar.' };
   if (bid.kind === 'compra' && !windowOf(st).open) return { how: 'fuera', reason: 'El mercado está cerrado.' };
-  const today = bid.kind === 'libre' || bid.terms?.now === true;
+  const today = bid.kind === 'libre' || (bid.terms?.now === true && gateOf(st) !== 'verano');
   if (today && p.wage > m.money.room) return { how: 'sube', reason: 'No cabe en tu presupuesto salarial. Mueve fondos hacia sueldos en Dinero, o baja la cifra.' };
   const dear = tooDear(st, bid.kind === 'libre' ? 0 : bid.fee, bid.terms?.parts ?? 1, bonusOf(p));
   if (dear) return { how: 'sube', reason: dear === 'cuotas' ? NO_CREDIT : p.bonus ? 'Con esa prima no te alcanza el dinero para fichar.' : 'Ya no te alcanza el dinero para pagar el traspaso.' };

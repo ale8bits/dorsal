@@ -1,3 +1,4 @@
+import type { MatchStory } from './press.ts';
 import type { ClubId, CompetitionId } from './common.ts';
 import type { GameDate } from './common.ts';
 import type { Position } from './player.ts';
@@ -72,5 +73,7 @@ export interface Talk {
   id: string; kind: TalkKind; text: string;
   who?: string;
   when?: 'victoria' | 'derrota' | 'gol' | 'poco' | 'portero' | 'encajado' | 'cero' | 'defensa';
+  /** Solo tras un partido así; `mio`: el gol que decidió es tuyo; `atras`: defiendes o paras. */
+  after?: MatchStory | 'mio' | `atras-${'cero' | 'gana' | 'tarde' | 'pierde'}`;
   options: { tone: TalkTone; label: string; effects?: DramaEffects; reply?: string }[];
 }

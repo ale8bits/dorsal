@@ -58,6 +58,8 @@ export const QUIZ_AGENT: readonly Quiz[] = [
   { ask: 'Su familia pregunta por la ciudad. ¿Se vive bien?', replies: [['Mi gente les ayudará con todo', 1, 'Su madre lo va a adorar.'], ['Hay buenos restaurantes', 0, 'Con eso me conformo yo.'], ['Viene a jugar, no de vacaciones', -1, 'Anotado. No se lo diré a su madre.']] },
 ];
 export const SIGNED_LATE = ['Firmado. Terminará el curso donde está y el verano que viene será nuestro.', 'Tinta seca. Hasta el verano sigue siendo suyo; después, nuestro.'] as const;
+export const SIGNED_WINTER = ['Firmado. Se despide allí con calma: en el mercado de invierno cruza la puerta.', 'Tinta seca. En cuanto abra el mercado de invierno, es nuestro.'] as const;
+export const SOLD_WINTER = ['{who} juega contigo hasta que abra el mercado de invierno. Después, hace las maletas.'] as const;
 export const SIGNED_NOW = ['Firmado. Mañana ya se entrena con el grupo.', 'Tinta seca. Que alguien le prepare una taquilla.'] as const;
 export const HAPPY = ['Tenía ganas de esto. Dígame a qué hora se entrena.', 'No se va a arrepentir, míster.', 'Llevo semanas mirando sus partidos. Estoy listo.'] as const;
 export const SOLD_NOW = ['{who} vacía hoy su taquilla. El dinero entra en caja.', 'Un apretón de manos y {who} ya no es tuyo.'] as const;

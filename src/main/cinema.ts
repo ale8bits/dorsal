@@ -17,6 +17,8 @@ export class Cinema {
   constructor(scene: Scene, whistle: () => void = () => {}) { this.scene = scene; this.whistle = whistle; }
 
   get on(): boolean { return this.queue.length > 0; }
+  /** Segundos que lleva la escena que se ve. */
+  get seen(): number { return this.on ? this.t : 0; }
   play(films: Film[], done: () => void): void {
     if (!films.length) { done(); return; }
     this.queue = films;
@@ -33,10 +35,11 @@ export class Cinema {
     this.fresh = false;
     const before = this.t;
     this.t += dt;
+    if (film.reveal !== undefined && before < film.reveal && this.t >= film.reveal) this.label(film, true);
     if (film.whistles?.some((w) => before < w && this.t >= w)) this.whistle();
     if (this.t >= film.seconds) { this.next(); return; }
     const shot = film.at(this.t);
-    this.caption(shot.text ?? film.text);
+    this.caption(shot.text ?? (film.reveal !== undefined && this.t < film.reveal ? film.before ?? '' : film.text));
     const { scene } = this;
     scene.zone = scene.offside = scene.nextId = scene.charge = null;
     scene.camera.focus = shot.focus;
@@ -64,9 +67,15 @@ export class Cinema {
     document.querySelector('.match')?.classList.toggle('filming', film !== undefined);
     const el = document.getElementById('film');
     if (!el) return;
-    el.className = film?.tone ?? '';
     el.innerHTML = '<b></b><span></span>';
-    el.firstElementChild!.textContent = film?.title ?? '';
-    el.lastElementChild!.textContent = film?.text ?? '';
+    this.label(film, film?.reveal === undefined);
+  }
+  /** El rótulo. Mientras el árbitro decide, no adelanta nada: ni el título ni el color. */
+  private label(film: Film | undefined, known: boolean): void {
+    const el = document.getElementById('film');
+    if (!el?.firstElementChild) return;
+    el.className = known ? film?.tone ?? '' : '';
+    el.firstElementChild.textContent = known ? film?.title ?? '' : '';
+    el.lastElementChild!.textContent = (known ? film?.text : film?.before) ?? '';
   }
 }

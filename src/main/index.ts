@@ -162,8 +162,10 @@ function render(): void {
   if (live) return;
   if (screen === 'career' && !game.state) screen = 'title';
   if (screen === 'career') director.wake();
+  folds.hold(root);
   root.innerHTML = screen === 'title' ? screens.title(game) : screen === 'careers' ? careers(game.slots) : screen === 'modo' ? desk.mode() : screen === 'dt' ? desk.create() : screen === 'create' ? create(draft, options.nations, startView(draft)) : screen === 'rapido' ? quick(game.openQuick(seed()), friendly, game.switching, canLink()) : screen === 'sala' ? roomScreen(game.openQuick(seed()), room.view) : careerScreen();
   root.classList.add('menus');
+  folds.release(root);
   if (weekLook.fresh === 'info') root.querySelector('.sheet-open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   weekLook.fresh = '';
   if (screen === 'career') floatingExit(root);
@@ -313,6 +315,9 @@ const commands: Record<string, (arg: string) => void> = {
   kickoff: () => { if (live instanceof LiveMatch) live.begin(false); },
   captain: (id) => { if (live instanceof LiveMatch) live.captain(id); },
   'skip-film': () => { if (live instanceof LiveMatch) live.skipFilm(); },
+  'half-talk': () => { if (live instanceof LiveMatch) live.half('talk'); },
+  'half-bench': () => { if (live instanceof LiveMatch) live.half('bench'); },
+  'half-go': () => { if (live instanceof LiveMatch) live.half('go'); },
   pause: () => { if (live instanceof LiveMatch) live.setPaused(true); },
   'resume-match': () => { if (live instanceof LiveMatch) live.setPaused(false); },
   attack: (m) => { if (live instanceof LiveMatch) { controls.command({ type: 'mentalidad', value: m === 'ofensiva' ? 'ofensiva' : 'defensiva' }); live.setPaused(false); } },
@@ -338,6 +343,7 @@ const commands: Record<string, (arg: string) => void> = {
 root.addEventListener('click', (e) => {
   const el = (e.target as Element).closest<HTMLElement>('[data-cmd]');
   if (more && el?.dataset.cmd !== 'more') { more = false; root.querySelector('.top nav')?.classList.remove('open'); }
+  if (!el && live instanceof LiveMatch && !(e.target as Element).closest('.touch')) live.tap();
   if (!el || (el as HTMLButtonElement).disabled) return;
   sound.start();
   const [cmd, arg] = [el.dataset.cmd!, el.dataset.arg ?? ''];

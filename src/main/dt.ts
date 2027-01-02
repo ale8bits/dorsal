@@ -5,24 +5,24 @@ import { benchView } from '../app/dt-team.ts';
 import { hudView } from '../app/live.ts';
 import type { CareerState, ChatTone, Dial, GroupPlanId, DialId, DtStyle, FameId, Formation, Mentality, PlayStyle, TakerId, WorkId } from '../types/index.ts';
 import { createDt, mode } from '../ui/dt-create.ts';
-import { benchPanel, openSlot, pickSlot } from '../ui/dt-team.ts';
+import { benchPanel, openSlot, pickSlot, turnLive, turnPage } from '../ui/dt-board.ts';
+import { toggleRow, turnCard } from '../ui/dt-squad.ts';
 import { TradeDesk } from './dt-trade.ts';
 import type { LiveMatch } from './live.ts';
-import { dtFired, dtReport, dtReview, dtShell, toggleRow, toggleSheet } from '../ui/dt.ts';
+import { dtFired, dtReport, dtReview, dtShell, toggleSheet } from '../ui/dt.ts';
 
 interface Host { game: Game; /** Los micrófonos y las decisiones se viven en escenas. */ full(): boolean; seed(): number; go(to: 'modo' | 'dt' | 'create' | 'career'): void; settings(): string; mount(live: LiveMatch): void; live(): unknown; nations: { id: string; name: string }[]; look: DtDraft['look'] }
 
 /** El Modo Mánager en pantalla: el borrador del DT y las órdenes de sus botones. */
 export class DtDesk {
   readonly trade: TradeDesk;
-  /** Quién sale, mientras eliges quién entra. */
+  /** Quién sale y quién entra, mientras eliges al otro. */
   private out: string | null = null;
-  private watching = false;
+  private into: string | null = null;
   /** Al campo: llevando al equipo o dirigiéndolo desde la banda. */
   enter(live: LiveMatch, watch: boolean): void {
-    this.watching = watch;
-    this.out = null;
-    live.panel = () => benchPanel(hudView(this.host.game.view()!, this.host.game.match!), benchView(this.host.game.state!, this.host.game.match!, this.out), this.watching);
+    this.out = this.into = null;
+    live.panel = () => benchPanel(hudView(this.host.game.view()!, this.host.game.match!), benchView(this.host.game.state!, this.host.game.match!, this.out, this.into), live.resting);
     this.host.mount(live);
     if (!watch) return;
     live.speed = 2;
@@ -36,8 +36,17 @@ export class DtDesk {
     if (!game.match) return;
     const why = game.dt.order(game.match, o);
     const live = this.host.live() as LiveMatch;
+    const at = document.querySelector('.dugout .duo-b')?.scrollTop ?? 0;
     live.setPaused(true);
-    if (why) document.querySelector('.dugout h3')!.insertAdjacentHTML('afterend', `<p class="fine dn">${why}</p>`);
+    const list = document.querySelector('.dugout .duo-b');
+    if (list && o.sub === undefined) list.scrollTop = at;
+    if (why) document.getElementById('dug-why')!.textContent = why;
+  }
+  private swap(): void {
+    const { out, into } = this;
+    if (!out || !into) { this.order({}); return; }
+    this.out = this.into = null;
+    this.order({ sub: [out, into] });
   }
   readonly draft: DtDraft;
   private readonly host: Host;
@@ -83,6 +92,9 @@ export class DtDesk {
   /** Las de la segunda fase: pizarra, charlas, ayudantes y banda. */
   readonly team: Record<string, (arg: string) => void> = {
     'dt-slot': (n) => pickSlot(n),
+    'dt-page': (id) => turnPage(id),
+    'dt-card': (id) => turnCard(id),
+    'lb-page': (id) => { turnLive(id); this.order({}); },
     'dt-place': (id) => { const n = openSlot(); if (n !== null && this.host.game.dt.place(n, id)) pickSlot(''); },
     'dt-auto': () => { this.host.game.dt.plan({ auto: true }); },
     'dt-form': (f) => { this.host.game.dt.plan({ formation: f as Formation }); pickSlot(''); },
@@ -94,8 +106,9 @@ export class DtDesk {
     // Con las escenas quitadas, el plan se hace igual y se cuenta en una línea.
     'dt-group': (id) => { const { game } = this.host; const luck = game.dt.group(id as GroupPlanId); if (luck) game.message = GROUP_END[luck]; },
     'dt-chat': (a) => { const at = a.indexOf(':'); this.host.game.dt.chat(a.slice(at + 1), a.slice(0, at) as ChatTone); },
-    'lb-out': (id) => { this.out = id || null; this.order({}); },
-    'lb-in': (id) => { const out = this.out; this.out = null; if (out) this.order({ sub: [out, id] }); },
+    // Da igual por quién empieces: en el campo quien sale, en la lista quien entra.
+    'lb-out': (id) => { turnLive('cambios'); this.out = this.out === id ? null : id; this.swap(); },
+    'lb-in': (id) => { this.into = this.into === id ? null : id; this.swap(); },
     'lb-ment': (v) => this.order({ mentality: v as Mentality }),
     'lb-form': (v) => this.order({ formation: v as Formation }),
     'lb-play': (v) => this.order({ style: v as PlayStyle }),

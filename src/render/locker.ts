@@ -96,7 +96,7 @@ export class LockerStage extends Backdrop {
     // Vuestras cabezas, de espaldas.
     const near = this.unit(0.8);
     this.player({ ...f.me, me: true }, this.kitOf(f, f.me), w * 0.16, h * 1.26, near, time, { facing: -1.2 });
-    this.player({ ...f.mates[3]!, me: false }, this.kitOf(f, f.mates[3]!), w * 0.86, h * 1.3, near, time + 1, { facing: -1.2 });
+    this.player({ ...f.mates[(3) % f.mates.length]!, me: false }, this.kitOf(f, f.mates[(3) % f.mates.length]!), w * 0.86, h * 1.3, near, time + 1, { facing: -1.2 });
   }
   /** Pizarra: el dibujo del equipo, y tu ficha marcada. */
   private board(f: LockerFrame, t: number, time: number): void {
@@ -129,14 +129,14 @@ export class LockerStage extends Backdrop {
     this.scoreboard(f, w * 0.15, h * 0.2);
     this.person(this.boss(f), w * 0.33, h * 0.72, this.unit(0.5), time, f.talking ? { gesture: 'palma' } : { gesture: 'firme' });
     const near = this.unit(0.66);
-    this.player({ ...f.me, me: true }, this.kitOf(f, f.me), w * 0.6, h * 1.1, near, time, { facing: -1.2 }); this.player({ ...f.mates[4]!, me: false }, this.kitOf(f, f.mates[4]!), w * 0.8, h * 1.12, near, time + 1, { facing: -1.2 });
+    this.player({ ...f.me, me: true }, this.kitOf(f, f.me), w * 0.6, h * 1.1, near, time, { facing: -1.2 }); this.player({ ...f.mates[(4) % f.mates.length]!, me: false }, this.kitOf(f, f.mates[(4) % f.mates.length]!), w * 0.8, h * 1.12, near, time + 1, { facing: -1.2 });
   }
   /** Tú, en el banco, con los tuyos a los lados. */
   private mine(f: LockerFrame, time: number): void {
     const { w, h } = this;
     this.wall(f, h * 0.7, 6); this.floor(h * 0.7);
     const u = this.unit(0.62);
-    for (const [i, x] of [0.22, 0.79].entries()) this.player({ ...f.mates[i + 1]!, me: false }, this.kitOf(f, f.mates[i + 1]!), w * x, h * 0.86, u * 0.9, time + i, { gesture: 'sentado' }, 0, i === 1);
+    for (const [i, x] of [0.22, 0.79].entries()) this.player({ ...f.mates[(i + 1) % f.mates.length]!, me: false }, this.kitOf(f, f.mates[(i + 1) % f.mates.length]!), w * x, h * 0.86, u * 0.9, time + i, { gesture: 'sentado' }, 0, i === 1);
     this.block(0, h * 0.86 - u * 5.4, w, u * 1.1, '#a87450');
     const hot = f.mood === 'mal';
     this.player({ ...f.me, me: true }, this.kitOf(f, f.me), w * 0.5, h * 0.92, u * 1.18, time, { gesture: hot ? 'encara' : f.talking ? 'palma' : 'firme' });

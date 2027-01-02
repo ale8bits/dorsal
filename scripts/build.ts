@@ -5,7 +5,7 @@ import { iconSvg } from '../src/ui/logo.ts';
 
 const root = new URL('../', import.meta.url);
 const out = await build({ entryPoints: ['src/main/index.ts'], bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8', absWorkingDir: process.cwd() });
-const css = ['style', 'menu', 'dt', 'match', 'spend'].map((f) => readFileSync(new URL(`src/ui/${f}.css`, root), 'utf8')).join('\n');
+const css = ['style', 'menu', 'dt', 'match', 'spend', 'board'].map((f) => readFileSync(new URL(`src/ui/${f}.css`, root), 'utf8')).join('\n');
 const js = out.outputFiles[0]!.text.replaceAll('</script', '<\\/script');
 const icon = `data:image/svg+xml,${encodeURIComponent(iconSvg()).replaceAll("'", '%27')}`;
 const html = `<!doctype html>

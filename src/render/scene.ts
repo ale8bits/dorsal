@@ -55,6 +55,8 @@ export class Scene {
   captainId: string | null = null;
   /** Zona que te pide el DT; null si ya estás en ella. */
   zone: { x: number; y: number } | null = null;
+  /** Tarjetas que el árbitro aún no ha enseñado: no se marcan. */
+  secret: ReadonlySet<string> = new Set();
   /** Línea del fuera de juego; roja si estás adelantado. */
   offside: { x: number; off: boolean } | null = null;
   /** Repetición del fuera de juego: línea del defensa, y la de quien estaba adelantado. */
@@ -177,7 +179,7 @@ export class Scene {
     if (squashed) { this.ctx.save(); this.ctx.translate(at.x, at.y); this.ctx.scale(wide, tall); this.ctx.translate(-at.x, -at.y); }
     drawPlayer(this.ctx, at.x, at.y, u, p, p.referee ? REFEREE : (p.position === 'POR' ? v.keepers : v.kits)[p.side], pose, p.id === this.captainId);
     if (squashed) this.ctx.restore();
-    if (p.yellow) { this.ctx.fillStyle = '#ffd23f'; this.ctx.fillRect(at.x + u * 4.6, at.y - u * 24, u * 1.6, u * 2.4); }
+    if (p.yellow && !this.secret.has(p.id)) { this.ctx.fillStyle = '#ffd23f'; this.ctx.fillRect(at.x + u * 4.6, at.y - u * 24, u * 1.6, u * 2.4); }
   }
 
   /** Las líneas, donde acaba el dibujo de cada jugador y no en el centro de sus pies. Cada postura abulta distinto: el defensa se arrima esos centímetros a la suya, y así lo que se ve son los metros que se señalaron. */

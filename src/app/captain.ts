@@ -55,11 +55,10 @@ export function callView(st: CareerState, m: MatchState, events: MatchEvent[]) {
     const fight = events.find((e) => e.type === 'rina')!;
     const inside = [fight.playerId, fight.against].includes(m.userId);
     const mate = find(m, find(m, fight.playerId)?.side === c.side ? fight.playerId : fight.against);
-    const booked = events.some((e) => (e.type === 'roja' || e.type === 'amarilla') && e.side === c.side && e.playerId !== m.userId);
     return {
       kind, ...people, title: '¡Se encaran!', text: inside ? 'Estás en medio de la bronca y llevas el brazalete. Todos te miran.' : `${mate?.name ?? 'Tu compañero'} está fuera de sí y tú llevas el brazalete.`,
       options: [
-        { id: 'calmar', label: inside ? 'Calmar a los tuyos' : 'Sujetarlo', sub: booked ? 'Si llegas a tiempo, se libra de la tarjeta' : 'Que nadie haga una tontería' },
+        { id: 'calmar', label: inside ? 'Calmar a los tuyos' : 'Sujetarlo', sub: 'Si llegas a tiempo, puede librarse de la tarjeta' },
         { id: 'encararse', label: 'Dar la cara', sub: 'Los tuyos se encienden; puedes ver la amarilla' },
         { id: 'apartarse', label: 'No meterte', sub: 'Que lo arregle el árbitro' },
       ] as { id: CaptainMove; label: string; sub: string }[],

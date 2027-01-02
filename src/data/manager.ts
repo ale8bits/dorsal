@@ -72,6 +72,8 @@ export const NOTES: Record<NoteId, { icon: string; text: string; tone?: 'bien' |
   informe: { icon: '🔭', text: 'Tus ojeadores vuelven de {region} con {n} nombre(s).', tone: 'bien' },
   'informe-vacio': { icon: '🔭', text: 'Tus ojeadores vuelven de {region} sin nadie que encaje.' },
   firmado: { icon: '✍️', text: '{who} ({ovr}) firma contigo. Se incorpora al acabar el curso; hasta entonces sigue en el {from}.', tone: 'bien' },
+  'firmado-luego': { icon: '✍️', text: '{who} ({ovr}) ya ha firmado contigo. Llega {when}; hasta entonces sigue en el {from}.', tone: 'bien' },
+  'sale-luego': { icon: '💸', text: '{who} se va al {club} {when}. Hasta entonces sigue contigo.' },
   llegan: { icon: '✈️', text: 'Ya están aquí los que firmaron: {list}.', tone: 'bien' },
   'sale-verano': { icon: '💸', text: '{who}, vendido al {club} por {fee}. Se queda contigo hasta el final del curso.' },
   reventa: { icon: '💰', text: 'Revenden a {who} al {club} y te toca tu parte: {fee}.', tone: 'bien' },

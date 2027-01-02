@@ -6,7 +6,7 @@ import { dice, dt, myClub } from '../engine/manager/core.ts';
 import { tidy, upfront } from '../engine/manager/papers.ts';
 import { rejectBuyer } from '../engine/manager/sales.ts';
 import * as M from '../engine/manager/table.ts';
-import { findPlayer, quoteOf, untilOf } from '../engine/manager/trade.ts';
+import { findPlayer, gateOf, quoteOf, untilOf } from '../engine/manager/trade.ts';
 import type { Answer, Bid, Buyer, CareerState, Cue, DealBoard, DealRow, DealTerms, Euros, Gesture, Move, SceneBeat, SceneReply, TradeKind } from '../types/index.ts';
 import type { Game } from './game.ts';
 import { euros } from './labels.ts';
@@ -83,6 +83,7 @@ const YEARS = [1, 2, 3, 4, 5].map((n) => [String(n), String(n)] as const);
 const RESALE = [['0', 'Nada'], ['10', '10 %'], ['20', '20 %'], ['30', '30 %']] as const;
 const PARTS = [['1', 'Al contado'], ['2', '2 años'], ['3', '3 años']] as const;
 const FORMS = [['compra', 'Traspaso'], ['opcion', 'Cesión con opción'], ['cesion', 'Solo cesión']] as const;
+const SOON = { hoy: 'Ahora mismo', invierno: 'En el mercado de invierno' } as const;
 const SHARES = [['100', 'Todo'], ['75', '75 %'], ['50', 'La mitad']] as const;
 /** Cambia una casilla del papel. */
 function change(t: DealTerms, key: string, v: string, ask: (t: DealTerms) => { fee: Euros; option: Euros }): void {
@@ -113,6 +114,7 @@ export function buyScene(game: Game, id: string, kind: TradeKind): Scene | null 
   const voices = { ...voicesOf(st, mine, q), rival: { ...director, name: club ? `Director deportivo del ${club.identity.name}` : 'Su agente', color: club?.identity.primaryColor ?? '#3a3f55' }, agente: { name: `Agente de ${q.name}`, look: { skin: seed % 5, hair: 1 + seed % 6, hairColor: (seed >>> 3) % 5 }, wear: 'traje' as const, color: '#5a2f4a' }, él: { ...squadVoice(q), wear: 'calle' as const } };
   const stage = new Stage(mine, voices, { who: q.name, club: mine.identity.name, from: club?.identity.name ?? '' });
   const bid = () => M.bidAt(st, id);
+  const gate = gateOf(st);
   const terms: DealTerms = { ...bid()!.terms! };
   const asks = (t: DealTerms) => { const b = bid(); return (b && M.askNow(st, b, t)) || { fee: 0, option: 0 }; };
   if (!terms.fee) terms.fee = tidy(Math.max(1, asks(terms).fee) * 0.85);
@@ -125,7 +127,7 @@ export function buyScene(game: Game, id: string, kind: TradeKind): Scene | null 
       return board(q.name, [
         row('form', 'Fórmula', FORMS, formOf(terms)), { id: 'fee', name: loan ? 'Pago por la cesión' : 'Traspaso', value: euros(terms.fee), asked: a.fee ? euros(a.fee) : 'Nada' },
         ...(loan ? [...(terms.option ? [{ id: 'option', name: 'Opción de compra', value: euros(terms.option), asked: euros(a.option) }] : []), row('share', 'Sueldo que pagas', SHARES, String(terms.share))]
-          : [row('parts', 'Forma de pago', PARTS, String(terms.parts)), row('resale', 'Para ellos si lo revendes', RESALE, String(terms.resale)), row('now', 'Llega', [['verano', 'Al acabar el curso'], ['ya', 'Ahora mismo']], terms.now ? 'ya' : 'verano')]),
+          : [row('parts', 'Forma de pago', PARTS, String(terms.parts)), row('resale', 'Para ellos si lo revendes', RESALE, String(terms.resale)), ...(gate === 'verano' ? [] : [row('now', 'Llega', [['verano', 'Al acabar el curso'], ['ya', SOON[gate]]], terms.now ? 'ya' : 'verano')])]),
       ], `Tienes ${euros(m.money.transfers)}${terms.parts > 1 && !loan ? `. Hoy pagas ${euros(upfront(terms.fee, terms.parts))}, y lo mismo ${terms.parts === 2 ? 'el próximo verano' : `los próximos ${terms.parts - 1} veranos`}` : ''}`, bid()?.mood?.patience ?? 0, warn);
     },
     tune(x) { const [k, v] = x.split(':') as [string, string]; change(terms, k, v, asks); },
@@ -138,7 +140,7 @@ export function buyScene(game: Game, id: string, kind: TradeKind): Scene | null 
       if (r.reason) return r.how === 'fuera' ? [] : [desk.table('Cuando quieras.', undefined, r.reason)];
       if (r.how === 'trato') {
         const hands = stage.play([{ by: 'rival', shot: 'medio', say: pickBy(D.DEAL, seed), pose: { rival: 'mano', yo: 'mano' }, sound: 'aplauso' }]);
-        if (terms.kind === 'cesion') return [...said, ...hands, ...stage.play([{ at: 'aeropuerto', with: ['él', 'director'], shot: 'general', holds: { él: 'maleta' }, title: `${q.name}, cedido`, sound: 'flash', say: terms.option ? `Llega hoy. En verano decidirás si te lo quedas por ${euros(terms.option)}.` : 'Llega hoy, y se irá con el verano.' }])];
+        if (terms.kind === 'cesion') return [...said, ...hands, ...stage.play([{ at: 'aeropuerto', with: ['él', 'director'], shot: 'general', holds: { él: 'maleta' }, title: `${q.name}, cedido`, sound: 'flash', say: `${gate === 'hoy' ? 'Llega hoy' : gate === 'invierno' ? 'Llega cuando abra el mercado de invierno' : 'Llega el curso que viene'}. ${terms.option ? `En verano decidirás si te lo quedas por ${euros(terms.option)}.` : 'Después, vuelve a su casa.'}` }])];
         desk = talk(game, agentDesk);
         pay.wage = tidy(M.wageAsk(st, bid()!, pay) * 0.88);
         return [...said, ...hands, ...agentOpen()];
@@ -166,14 +168,14 @@ export function buyScene(game: Game, id: string, kind: TradeKind): Scene | null 
     taste: () => `${pay.years > 3 ? 'Un contrato tan largo le ata' : pay.years < 3 ? 'Un contrato tan corto le da miedo' : 'Tres años le parecen bien'}. Y una prima al firmar siempre ayuda a bajar el sueldo.`,
     limit: () => fill('Si llegas a {fee} por semana, le digo que firme.', { fee: euros(tidy(M.wageAsk(st, bid()!, pay) * 0.94)) }),
     offer() {
-      const now = bid()?.kind === 'libre' || bid()?.terms?.now === true;
+      const when = bid()?.kind === 'libre' ? 'hoy' : bid()?.terms?.now ? gate : 'verano';
       const r = M.proposePay(st, id, { ...pay }, dice(st));
       game.keep();
       const said = stage.play([{ by: 'yo', shot: 'cerca', say: `${euros(pay.wage)} por semana, ${pay.years === 1 ? 'un año' : `${pay.years} años`}${pay.bonus ? ' y una prima al firmar' : ''}.` }]);
       if (r.reason) return r.how === 'fuera' ? [] : [desk.table('Usted dirá.', undefined, r.reason)];
       if (r.how === 'trato') return [...said, ...stage.play([
         { by: 'él', shot: 'medio', say: pickBy(D.HAPPY, seed), pose: { él: 'mano' } },
-        { at: 'prensa', with: ['él', 'yo'], shot: 'general', holds: { él: 'camiseta' }, sound: 'flash', title: now ? `Fichado: ${q.name}` : `Firmado: ${q.name}`, say: pickBy(now ? D.SIGNED_NOW : D.SIGNED_LATE, seed) }])];
+        { at: 'prensa', with: ['él', 'yo'], shot: 'general', holds: { él: 'camiseta' }, sound: 'flash', title: when === 'hoy' ? `Fichado: ${q.name}` : `Firmado: ${q.name}`, say: pickBy(when === 'hoy' ? D.SIGNED_NOW : when === 'invierno' ? D.SIGNED_WINTER : D.SIGNED_LATE, seed) }])];
       if (r.how === 'fuera') return [...said, ...stage.play([{ by: 'agente', shot: 'cerca', say: pickBy(D.REACT.fuera, seed), pose: { agente: 'golpe' } }, { with: ['yo'], shot: 'general', sound: 'puerta', title: 'No firma', say: 'El traspaso estaba hecho. El jugador, no.' }])];
       return [...said, desk.table(pickBy(D.REACT[r.how as Exclude<Answer, 'trato'>], seed + (bid()?.mood?.rounds ?? 0)), r.how)];
     },
@@ -211,6 +213,7 @@ export function sellScene(game: Game, id: string, clubId: string): Scene | null 
   const voices = { ...voicesOf(st, mine, q), rival: { ...clubVoices(club).director!, name: `Enviado del ${club.identity.name}`, color: club.identity.primaryColor } };
   const stage = new Stage(mine, voices, { who: q.name, club: mine.identity.name, to: club.identity.name });
   const at = () => M.buyerAt(st, id, clubId);
+  const gate = gateOf(st);
   const terms: DealTerms = { ...b.terms! };
   const gives = (t: DealTerms) => (at() ? M.theyGive(st, b, t) : { fee: 0, option: 0 });
   if (terms.kind === 'compra') terms.fee = tidy(b.fee * 1.25);
@@ -222,7 +225,7 @@ export function sellScene(game: Game, id: string, clubId: string): Scene | null 
       return board(q.name, [
         row('form', 'Fórmula', FORMS, formOf(terms)), { id: 'fee', name: loan ? 'Te pagan por la cesión' : 'Pides', value: euros(terms.fee), asked: g.fee ? euros(g.fee) : 'Nada' },
         ...(loan ? [...(terms.option ? [{ id: 'option', name: 'Opción de compra', value: euros(terms.option), asked: euros(g.option) }] : []), row('share', 'Sueldo que pagan', SHARES, String(terms.share))]
-          : [row('parts', 'Cobras', PARTS, String(terms.parts)), row('resale', 'Tu parte si lo revenden', RESALE, String(terms.resale)), row('now', 'Se va', [['ya', 'Ahora mismo'], ['verano', 'Al acabar el curso']], terms.now ? 'ya' : 'verano')]),
+          : [row('parts', 'Cobras', PARTS, String(terms.parts)), row('resale', 'Tu parte si lo revenden', RESALE, String(terms.resale)), ...(gate === 'verano' ? [] : [row('now', 'Se va', [['ya', SOON[gate]], ['verano', 'Al acabar el curso']], terms.now ? 'ya' : 'verano')])]),
       ], `Vale unos ${euros(quoteOf(st, q))}. Cobra ${euros(m.deals[id]?.wage ?? 0)}/sem`, at()?.mood?.patience ?? 0, warn);
     },
     tune(x) { const [k, v] = x.split(':') as [string, string]; change(terms, k, v, gives); },
@@ -235,7 +238,7 @@ export function sellScene(game: Game, id: string, clubId: string): Scene | null 
       const said = stage.play([{ by: 'yo', shot: 'cerca', say: terms.kind === 'compra' ? `${euros(terms.fee)}${terms.resale ? ` y el ${terms.resale} % si lo vendéis` : ''}. ${terms.parts > 1 ? `En ${terms.parts} pagos, no soy un monstruo.` : 'Al contado.'}` : `Os lo dejo hasta el verano${terms.option ? `, con opción de ${euros(terms.option)}` : ' y vuelve'}.` }]);
       if (r.reason) return [talking.table('¿Y bien?', undefined, r.reason)];
       if (r.how === 'trato') return [...said, ...stage.play([{ by: 'rival', shot: 'medio', say: pickBy(D.DEAL, seed), pose: { rival: 'mano', yo: 'mano' }, sound: 'aplauso' },
-        terms.kind === 'compra' && !terms.now ? { at: 'campo', with: ['él', 'yo'], shot: 'general', title: `Vendido: ${name}`, say: pickBy(D.SOLD_LATE, seed) }
+        (terms.kind === 'compra' && !terms.now) || gate !== 'hoy' ? { at: 'campo', with: ['él', 'yo'], shot: 'general', title: `${terms.kind === 'compra' ? 'Vendido' : 'Cedido'}: ${name}`, say: fill(pickBy(gate === 'invierno' && (terms.now || terms.kind === 'cesion') ? D.SOLD_WINTER : D.SOLD_LATE, seed), { who: name }) }
           : { at: 'vestuario', with: ['él', 'yo', 'capi'], by: 'él', holds: { él: 'caja' }, title: terms.kind === 'compra' ? `Vendido: ${name}` : `Cedido: ${name}`, say: terms.kind === 'compra' ? 'Bueno, míster. Ha sido un honor. Cuide de estos.' : 'Vuelvo mejor, míster. Guárdeme la taquilla.' }])];
       if (r.how === 'fuera') return [...said, ...stage.play([{ by: 'rival', shot: 'cerca', say: pickBy(D.REACT.fuera, seed), pose: { rival: 'golpe' } }, { with: ['yo'], shot: 'general', sound: 'puerta', title: 'Se marchan', say: `${name} se queda. Al menos, de momento.` }])];
       return [...said, talking.table(pickBy(D.REACT[r.how as Exclude<Answer, 'trato'>], seed + (b.mood?.rounds ?? 0)), r.how)];

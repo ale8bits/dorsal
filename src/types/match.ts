@@ -49,6 +49,8 @@ export type RefereeStyle = 'normal' | 'dialogante' | 'estricto' | 'tarjetero' | 
 /** Lo que puedes contestar en el vestuario al descanso. */
 export type HalftimeId = 'animar' | 'balon' | 'calma' | 'atacar' | 'cerrar' | 'aceptar' | 'contestar' | 'promesa'
   | 'punteria' | 'encarar' | 'pausa' | 'zancada' | 'choque' | 'falta' | 'espacios' | 'aguante' | 'apretar' | 'toque' | 'vertical' | 'ayudas' | 'rabia' | 'colmillo' | 'abrazo' | 'video' | 'silencio' | 'historia' | 'broma' | 'capitan' | 'marcaje' | 'anticipar' | 'salida' | 'linea' | 'reflejos' | 'achique' | 'saque' | 'mandar' | 'guantes';
+/** Lo que puede decir el entrenador al descanso. */
+export type SpeechId = 'bronca' | 'aplauso' | 'calma' | 'pizarra' | 'reto' | 'grada' | 'confianza' | 'silencio';
 /** Tu partido apuntado: por dónde anduviste (casillas, fila a fila) y qué hiciste. */
 export interface UserTrack {
   cells: number[];
@@ -189,6 +191,8 @@ export interface MatchEvent {
   outId?: PlayerId;
   /** Cambio: por qué te saca el DT. */
   why?: HookReason;
+  /** Falta sin tarjeta: el árbitro para el juego y avisa. */
+  warn?: true;
   /** Cambio obligado por una lesión. */
   hurt?: boolean;
   /** Fuera de juego: dónde estaba la línea al salir el pase, cuántos metros sobraban y hace cuántos segundos. */
@@ -250,7 +254,9 @@ export interface MatchState {
   /** Llevas el brazalete. */
   captain?: CaptainState;
   /** Lo que dijiste al descanso y los goles y asistencias que llevabas. */
-  said?: { id: HalftimeId; from: number };
+  said?: { id: HalftimeId; from: number; /** Cayó mal. */ bad?: true };
+  /** La charla del entrenador y cómo cayó; `who`: a quién le habló a solas. */
+  speech?: { id: SpeechId; side: Side; good: boolean; who?: PlayerId };
   /** Se señala el fuera de juego. */
   offside?: boolean;
   /** Saque del que no puede haber fuera de juego; se borra al tocar. */

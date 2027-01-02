@@ -1,3 +1,5 @@
+import { FLOP_BACK, FLOP_OUT } from '../data/teamtalk.ts';
+import { landsWell } from '../engine/match/halftime.ts';
 import { HALFTIME_OPTIONS, HALFTIME_OUT, HALFTIME_TEAM, HALFTIME_YOU, type HalftimeForm, type HalftimeOption, type HalftimeScore } from '../data/halftime.ts';
 import { HALFTIME_FOUND, HALFTIME_GAIN } from '../config/halftime.ts';
 import { FOUND } from '../data/halftime-more.ts';
@@ -7,11 +9,17 @@ import { guards } from '../engine/career/roles.ts';
 import { lookOf } from '../engine/career/squads.ts';
 import { clubOf } from '../engine/career/world.ts';
 import { rival } from '../engine/match/geometry.ts';
-import type { CareerState, HalftimeId, MatchState, Position, Side } from '../types/index.ts';
+import type { AttributeKey, CareerState, HalftimeId, KitColors, Look, MatchState, Position, Side } from '../types/index.ts';
 import { ATTRIBUTE_NAMES, matchVisuals } from './views.ts';
 
 export type LockerShot = 'entrada' | 'dt' | 'pizarra' | 'tu' | 'grito';
-export interface LockerBeat { shot: LockerShot; who: 'dt' | 'tu' | 'equipo'; name: string; text: string; mood: 'calma' | 'bien' | 'mal' }
+export interface LockerBeat { shot: LockerShot; who: 'dt' | 'tu' | 'equipo'; name: string; text: string; mood: 'calma' | 'bien' | 'mal'; /** Lo que ha cambiado lo que dijiste, y si fue para bien. */ tags?: string; good?: boolean }
+type Dressed = { look: Look; jersey: number; keeper: boolean };
+/** Una charla de descanso, hable quien hable. `say` aplica la respuesta; `after` cuenta cómo cayó. */
+export interface LockerScript {
+  intro: LockerBeat[]; options: { label: string; sub: string; fresh: boolean }[]; fresh: string | null; exit: string; say(n: number): void; after(n: number): LockerBeat[];
+  set: { kit: KitColors; keeper: KitColors; crest: string; score: string; me: Dressed; coach: Look; coachSuit: string; mates: Dressed[]; dots: { x: number; y: number; me: boolean }[] };
+}
 
 /** ¿Toca charla? Solo en tu carrera, contigo en el campo y en un partido de verdad. */
 export const halftimeDue = (st: CareerState | null, m: MatchState): st is CareerState =>
@@ -20,7 +28,9 @@ export const halftimeDue = (st: CareerState | null, m: MatchState): st is Career
 /** Quien defiende oye otras cosas y promete otras. */
 export const halftimeRole = (position: Position) => { const role = ROLE_OF[position]; return role === 'POR' ? HALFTIME_ROLE.POR : guards(role) ? HALFTIME_ROLE.DEF : null; };
 
-const gains = (id: HalftimeId): string => { const g = HALFTIME_GAIN[id]; return [[g?.me, 'Tú'], [g?.team, 'Equipo']].flatMap(([list, who]) => (list ? [`${who}: ${Object.entries(list).map(([k, v]) => `${ATTRIBUTE_NAMES[k as keyof typeof ATTRIBUTE_NAMES]} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ')}`] : [])).join(' · '); };
+/** «Equipo: Pase +3, Ritmo −2». */
+export const gainsText = (who: string, list: Partial<Record<AttributeKey, number>> | undefined): string => (list ? `${who}: ${(Object.entries(list) as [AttributeKey, number][]).map(([k, v]) => `${ATTRIBUTE_NAMES[k]} ${v > 0 ? '+' : '−'}${Math.abs(v)}`).join(', ')}` : '');
+const gains = (id: HalftimeId): string => { const g = HALFTIME_GAIN[id]; return [gainsText('Tú', g?.me), gainsText('Equipo', g?.team)].filter(Boolean).join(' · '); };
 /** Una frase de las que se descubren, dicha de una forma u otra. La clave es la que se recuerda. */
 const found = (key: string): HalftimeOption => { const [id, n] = key.split(':') as [HalftimeId, string]; const [label, say, back] = FOUND[id]![Number(n)]!; return { id, label, sub: gains(id), say, back, mood: 'bien' }; };
 /** La siguiente que nunca te ha salido y, entre las que sí, una para hoy. */
@@ -36,7 +46,7 @@ export function sayings(st: CareerState, position: Position, seed: number): { fr
 }
 
 /** Lo que se oye en el vestuario según cómo va el partido y cómo vas tú. */
-export function halftimeView(st: CareerState, m: MatchState) {
+export function halftimeView(st: CareerState, m: MatchState, tell: (id: HalftimeId, fresh: string | null) => void): LockerScript {
   const me = m.players.find((p) => p.id === m.userId)!;
   const [mine, theirs] = [m.teams[me.side].goals, m.teams[rival(me.side)].goals];
   const lead = mine - theirs;
@@ -62,12 +72,13 @@ export function halftimeView(st: CareerState, m: MatchState) {
       { shot: 'entrada', ...dt, text: fill(pick(HALFTIME_TEAM[situation], 0)), mood },
       { shot: form === 'mal' ? 'dt' : 'pizarra', ...dt, text: fill(pick(own?.[form] ?? HALFTIME_YOU[form], 3)), mood: form === 'mal' ? 'mal' : mood },
     ] as LockerBeat[],
-    options, fresh,
-    after: (o: HalftimeOption): LockerBeat[] => [
+    options, fresh, exit: 'Volver al campo',
+    say: (n) => tell(options[n]!.id, fresh),
+    after: (n): LockerBeat[] => { const o = options[n]!; const ok = landsWell(m, o.id); return [
       { shot: 'tu', who: 'tu', name: st.player.name, text: o.say, mood: o.mood === 'mal' ? 'mal' : 'bien' },
-      { shot: 'dt', ...dt, text: o.back, mood: o.mood },
-      { shot: 'grito', who: 'equipo', name: 'El vestuario', text: pick(HALFTIME_OUT, 5), mood: 'bien' },
-    ],
+      { shot: 'dt', ...dt, text: ok ? o.back : fill(pick(FLOP_BACK, 6)), mood: ok ? o.mood : 'mal', good: ok, tags: ok ? gains(o.id) || o.sub : 'No ha caído bien: sale al revés.' },
+      ok ? { shot: 'grito', who: 'equipo', name: 'El vestuario', text: pick(HALFTIME_OUT, 5), mood: 'bien' } : { shot: 'entrada', who: 'equipo', name: 'El vestuario', text: pick(FLOP_OUT, 5), mood: 'mal' },
+    ]; },
     set: {
       kit: visuals.kits[me.side], keeper: visuals.keepers[me.side], crest: club.identity.shortName, score: `${short('local')} ${m.teams.local.goals} – ${m.teams.visitante.goals} ${short('visitante')}`,
       me: { look: me.look, jersey: me.jersey, keeper: me.position === 'POR' }, coach: lookOf(club.coachName), coachSuit: '#232b3d',
@@ -76,4 +87,3 @@ export function halftimeView(st: CareerState, m: MatchState) {
     },
   };
 }
-export type HalftimeView = ReturnType<typeof halftimeView>;

@@ -27,15 +27,15 @@ export interface DealTerms {
   resale: number;
   /** Qué parte del sueldo paga quien lo recibe, en %. */
   share: number;
-  /** Cambia de club hoy; si no, al acabar el curso. */
+  /** Cambia de club en el primer mercado que haya; si no, al acabar el curso. */
   now: boolean;
 }
 /** Cómo está quien tienes delante. */
 export interface TableMood { patience: number; /** Preguntas gastadas, descanso y farol. */ asked: number; rested: boolean; bluffed: boolean; quiz: boolean; rounds: number }
-/** Firmado: llega cuando acabe el curso. */
-export interface Coming { playerId: PlayerId; name: string; clubId: ClubId; wage: Euros; years: number; fee: Euros; resale: number }
-/** Se marcha cuando acabe el curso. */
-export interface Going { playerId: PlayerId; clubId: ClubId }
+/** Firmado: llega cuando acabe el curso, o en el mercado de invierno. `loan`: cedido, con su opción de compra. */
+export interface Coming { playerId: PlayerId; name: string; clubId: ClubId; wage: Euros; years: number; fee: Euros; resale: number; at?: 'invierno'; loan?: Euros }
+/** Se marcha cuando acabe el curso, o en el mercado de invierno. `loan`: cedido. */
+export interface Going { playerId: PlayerId; clubId: ClubId; at?: 'invierno'; loan?: { share: number; option: Euros } }
 /** Plazos pendientes: más de cero, te deben; menos, debes. */
 export interface Due { name: string; amount: Euros; left: number }
 /** Un club que quiere a uno de los tuyos. */

@@ -2,6 +2,7 @@ import { PRESS } from '../../config/press.ts';
 import type { CareerState, Fixture, ManagerState, Press, QuestionId, SheetEvent, Side, Tone } from '../../types/index.ts';
 import type { OfferResult } from '../career/contracts.ts';
 import { CONTINENTAL, standings } from '../career/schedule.ts';
+import { matchStory } from '../career/matchstory.ts';
 import { isDerby } from '../career/story.ts';
 import { clubOf, pick } from '../career/world.ts';
 import type { Rng } from '../core/rng.ts';
@@ -17,7 +18,7 @@ const nameOf = (st: CareerState, id: string): string => clubOf(st, id).identity.
 const rivalOf = (f: Fixture, mine: string): string => (f.home === mine ? f.away : f.home);
 
 /** Cada vez que sale un tema se pregunta de otra forma. */
-function worded(m: ManagerState, p: Press): Press { const asked = (m.press.asked ??= {}); const n = asked[p.id] ?? 0; asked[p.id] = n + 1; return { ...p, n }; }
+function worded(m: ManagerState, p: Press): Press { const asked = (m.press.asked ??= {}); const key = p.story ? `tras-${p.story}` as const : p.id; const n = asked[key] ?? 0; asked[key] = n + 1; return { ...p, n }; }
 /** Lo que te preguntan antes del partido. */
 function before(st: CareerState, f: Fixture, rng: Rng): Press {
   const m = dt(st);
@@ -91,8 +92,9 @@ export function closeMatch(st: CareerState, f: Fixture, sign: number, played: Pl
   }
   m.press.vow = null;
   const best = rated[0];
-  const id: QuestionId = sign > 0 ? (gap >= PRESS.rout ? 'goleada' : best && best.rating >= 8.2 && rng() < 0.6 ? 'figura' : 'victoria') : sign < 0 ? (gap >= PRESS.rout ? 'paliza' : 'derrota') : 'empate';
-  m.press.press = rng() < PRESS.press ? worded(m, { id, when: 'despues', vars: { rival, score, who: best?.q?.name ?? '' }, ...(id === 'figura' ? { who: best!.q!.id } : {}) }) : null;
+  const id: QuestionId = sign > 0 ? (gap >= PRESS.rout ? 'goleada' : best && best.rating >= 8.2 && rng() < 0.25 ? 'figura' : 'victoria') : sign < 0 ? (gap >= PRESS.rout ? 'paliza' : 'derrota') : 'empate';
+  const told = matchStory(sheet, f.score, side, f.penalties ? f.penalties === club.id : null);
+  m.press.press = rng() < PRESS.press ? worded(m, { id, when: 'despues', ...(told.id && id !== 'figura' ? { story: told.id } : {}), vars: { rival, score, when: told.when, who: best?.q?.name ?? '' }, ...(id === 'figura' ? { who: best!.q!.id } : {}) }) : null;
 }
 /** Tu respuesta a los micrófonos. Lo de antes del partido se mide después. */
 export function answerPress(st: CareerState, tone: Tone, say: string, rng: Rng): OfferResult {

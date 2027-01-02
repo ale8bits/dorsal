@@ -10,7 +10,7 @@ import { FOUND } from '../src/data/halftime-more.ts';
 import { REFEREE_STYLES, refereeName } from '../src/data/referees.ts';
 import { airMove } from '../src/engine/match/aerial.ts';
 import { playOn, watchAdvantage } from '../src/engine/match/advantage.ts';
-import { answerHalftime, pledgeKept } from '../src/engine/match/halftime.ts';
+import { answerHalftime, pledgeKept, landsWell } from '../src/engine/match/halftime.ts';
 import { refereeOf, strictness } from '../src/engine/match/referee.ts';
 import { handleBallEvent } from '../src/engine/match/rules.ts';
 import { createMatch } from '../src/engine/match/setup.ts';
@@ -162,4 +162,20 @@ test('descanso: siempre sale una frase nueva hasta conocerlas todas, también de
     assert.equal(sayings(st, position, 5).fresh, null);
     for (const id of list) { assert.equal(FOUND[id]!.length, 2, id); assert.ok(HALFTIME_GAIN[id], id); }
   }
+});
+test('descanso: lo que dices puede caer bien o mal, y entonces el efecto sale al revés', () => {
+  const seen = new Set<boolean>();
+  for (let seed = 1; seed <= 24; seed++) {
+    const m = start();
+    m.seed = seed; m.userId = m.controlledPlayerId = striker(m).id; m.phase = 'descanso';
+    const before = m.players.find((p) => p.id === m.userId)!.skill.finishing;
+    const ok = landsWell(m, 'punteria');
+    assert.equal(landsWell(m, 'punteria'), ok, 'siempre igual con la misma semilla');
+    answerHalftime(m, 'punteria');
+    const after = m.players.find((p) => p.id === m.userId)!.skill.finishing;
+    assert.ok(ok ? after >= before : after < before, `${before} ${after}`);
+    assert.equal(m.said?.bad === true, !ok);
+    seen.add(ok);
+  }
+  assert.equal(seen.size, 2);
 });
