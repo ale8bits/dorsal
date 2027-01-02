@@ -22,9 +22,9 @@ const pickers = (cmd: string, list: { id: string; name: string; text: string; on
 export function createDt(d: DtDraft, nations: { id: string; name: string }[], v: CreateView): string {
   const c = v.chosen;
   return `<main class="create dt-create">
-  <section class="stage">${hero(d.look, c?.club ?? v.fallback, 0, { size: 340 })}<h2>${esc(d.name || 'Sin nombre')}</h2><p>${c ? `DT ${c.nation ? 'de' : 'del'} ${esc(c.club.name)}` : 'DT sin equipo'}</p></section>
+  <section class="stage">${hero(d.look, c?.club ?? v.fallback, 0, { size: 340 })}<h2>${esc(d.name || 'Tu entrenador')}</h2><p>${c ? `DT ${c.nation ? 'de' : 'del'} ${esc(c.club.name)}` : 'DT sin equipo'}</p></section>
   <section class="panel form"><h1>Tu entrenador</h1>
-    <div class="row"><label>Nombre<input id="dt-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
+    <div class="row"><label>Nombre<input id="dt-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre, o te ponemos uno" autocomplete="off"></label>
     <label>País<select id="dt-nation">${nations.map((n) => option(n.id, n.name, n.id === d.nationId)).join('')}</select></label></div>
     ${wardrobe(d.look)}
     <h3>¿A qué juegan tus equipos?</h3><div class="origins five">${pickers('dt-style', v.styles)}</div>

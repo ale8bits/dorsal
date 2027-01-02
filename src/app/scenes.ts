@@ -8,6 +8,9 @@ import { INJURY_NAMES } from '../engine/career/health.ts';
 import { isDerby } from '../engine/career/story.ts';
 import { clubOf } from '../engine/career/world.ts';
 import type { CareerState, Club, Fixture, Look, Script, Tag, Tone, TransferOffer } from '../types/index.ts';
+import { AFTERWARDS, TRIBUTE } from '../data/farewell.ts';
+import { MY_CHOICES } from '../data/choices.ts';
+import { decide, decideBy, myPrice } from './choice.ts';
 import { drawScene, tiesOf, tieScene } from './draw.ts';
 import type { Game } from './game.ts';
 import { effectList, momentView, talkView } from './story.ts';
@@ -49,6 +52,14 @@ export function stageOf(st: CareerState, clubId = st.player.clubId, vars: Record
 const show = (stage: Stage, script: Script, big = false): Scene => ({ big, beats: stage.play(script) });
 const tagsOf = (list: { name: string; up: boolean }[]): Tag[] => list.map((e) => ({ text: `${e.name} ${e.up ? '▲' : '▼'}`, good: e.up }));
 
+/** Lo que se repite cada curso acaba en una decisión tuya. */
+const asked = (game: Game, scene: Scene, stage: Stage, what: keyof typeof MY_CHOICES): Scene => decideBy(scene, stage, MY_CHOICES[what], turn(game.state!) + game.state!.season.year, myPrice(game));
+const ends = (game: Game, stage: Stage, script: Script, what: keyof typeof MY_CHOICES, big = true): Scene => asked(game, show(stage, script, big), stage, what);
+
+const KID = { name: 'Un chico de la cantera', look: { skin: 2, hair: 4, hairColor: 1 }, wear: 'chandal' as const };
+/** El final de una carrera, también con tus palabras. */
+function told(game: Game, x: typeof TRIBUTE): Scene { const stage = stageOf(game.state!, undefined, {}, { niño: KID }); return decide(show(stage, x.cues, true), stage, x.picks, myPrice(game)); }
+
 /** Un momento de los que marcan una carrera, contado en su sitio. La gala y los títulos tienen su propio escenario. */
 export function momentScene(game: Game): Scene | null {
   const st = game.state!;
@@ -71,6 +82,7 @@ export function momentScene(game: Game): Scene | null {
   const script = T.MOMENT_SCRIPT[m.type];
   if (!script) return null;
   const stage = stageOf(st, m.clubId, vars);
+  if (m.type === 'final' || m.type === 'convocatoria') return { ...ends(game, stage, script, m.type), done };
   return {
     ...show(stage, script, true), done,
     ...(m.type === 'presentacion' ? { reply: (id: string) => {
@@ -175,23 +187,28 @@ export function afterMove(game: Game, was: Before, cmd: string, arg: string): { 
   if (cmd === 'skip' || (cmd === 'next' && st.run?.length)) now.push(journey(st, was));
   if (injury && !was.hurt) {
     const what = INJURY_NAMES[injury.type];
-    now.push(show(stageOf(st, undefined, { what, what_low: lower(what), n: `${injury.matchdaysLeft} ${injury.matchdaysLeft === 1 ? 'fecha' : 'fechas'}` }), pickBy(T.HURT, turn(st)), true));
+    now.push(ends(game, stageOf(st, undefined, { what, what_low: lower(what), n: `${injury.matchdaysLeft} ${injury.matchdaysLeft === 1 ? 'fecha' : 'fechas'}` }), pickBy(T.HURT, turn(st)), 'lesion'));
   }
-  if (!injury && was.hurt && !was.early && st.phase === 'semana') now.push(show(stageOf(st), T.HEALED));
+  if (!injury && was.hurt && !was.early && st.phase === 'semana') now.push(ends(game, stageOf(st), T.HEALED, 'alta', false));
   if (cmd === 'physio' && injury?.privatePhysio && !was.physio) now.push(show(stageOf(st), T.PHYSIO));
   if (cmd === 'early' && injury?.returnedEarly && !was.early) now.push(show(stageOf(st), T.FORCED));
   if (cmd === 'ask' && !game.message) now.push(show(stageOf(st), T.AGENT_CALL));
   const offer = cmd === 'accept' && !game.message ? was.offers.find((o) => o.id === arg) : undefined;
-  if (offer) now.push(show(stageOf(st, offer.fromClubId, {}, {}, was.clubId), T.SIGN[offer.type === 'clausula' ? 'traspaso' : offer.type], true));
+  if (offer) {
+    const kind = offer.type === 'clausula' ? 'traspaso' : offer.type;
+    const stage = stageOf(st, offer.fromClubId, {}, {}, was.clubId);
+    now.push(kind === 'renovacion' || kind === 'traspaso' ? ends(game, stage, T.SIGN[kind], kind) : show(stage, T.SIGN[kind], true));
+  }
   if (st.phase === 'fin-temporada' && was.phase !== 'fin-temporada') {
     const r = st.lastReview;
     const rating = r?.stats.averageRating ?? 0;
-    now.push(show(stageOf(st), T.YEAR_END[rating >= 7.1 || r?.honours.length ? 'bien' : rating >= 6.4 ? 'normal' : 'mal'], true));
+    const how = rating >= 7.1 || r?.honours.length ? 'bien' : rating >= 6.4 ? 'normal' : 'mal';
+    now.push(ends(game, stageOf(st), T.YEAR_END[how], how));
   }
-  if (st.season.year > was.year && st.phase === 'semana') now.push(show(stageOf(st), T.NEW_YEAR, true));
+  if (st.season.year > was.year && st.phase === 'semana') now.push(ends(game, stageOf(st), T.NEW_YEAR, 'pre'));
   if (st.season.year > was.year && st.phase === 'semana') now.push(myDraw(game));
-  else if (st.phase !== 'retirado') now.push(tieScene(st, st.player.clubId, was.ties, stageOf(st, undefined, {}, { leyenda: LEGEND })));
-  if (st.phase === 'despedida' && was.phase !== 'despedida') now.push(show(stageOf(st), T.LAST_DAY, true));
-  if (st.phase === 'retirado' && was.phase !== 'retirado') now.push(show(stageOf(st), T.RETIRED, true));
+  else if (st.phase !== 'retirado') { const stage = stageOf(st, undefined, {}, { leyenda: LEGEND }); const tie = tieScene(st, st.player.clubId, was.ties, stage); now.push(tie && asked(game, tie, stage, 'cruce')); }
+  if (st.phase === 'despedida' && was.phase !== 'despedida') now.push(show(stageOf(st), T.LAST_DAY, true), told(game, TRIBUTE));
+  if (st.phase === 'retirado' && was.phase !== 'retirado') now.push(show(stageOf(st), T.RETIRED, true), ...AFTERWARDS.map((x) => told(game, x)));
   return { now: now.filter((s) => s !== null), later: [] };
 }

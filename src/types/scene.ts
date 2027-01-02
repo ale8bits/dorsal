@@ -67,5 +67,33 @@ export interface Cue {
 export type Script = readonly Cue[];
 /** Una estampa del día a día: la última línea pregunta, y cada respuesta tiene su final y sus efectos. */
 export interface Daily<E> { id: string; when?: 'bien' | 'mal'; role?: 'POR' | 'DEF' | 'ATA'; cues: Script; ends: readonly string[]; fx: readonly E[] }
+/** Cuándo encaja una historia. */
+export type TaleWhen = 'inicio' | 'final' | 'invierno' | 'bien' | 'mal' | 'banca' | 'cansado' | 'seco' | 'derbi';
+/** Una historia con dos decisiones: cada camino tiene su escena y sus finales. */
+export interface Tale<E> { id: string; when?: TaleWhen; role?: 'POR' | 'DEF' | 'ATA'; cues: Script; turns: readonly { label: string; cues: Script; picks: readonly { label: string; end: string; fx: E }[] }[] }
 /** Planes de un entrenador con toda la plantilla. */
 export type GroupPlanId = 'asado' | 'video' | 'libre' | 'montana' | 'reto' | 'hinchada' | 'verdades' | 'cantera';
+
+/** Algo que acaba de cambiar en tu carrera: se cuenta una vez, cuando vuelves a tu semana. */
+export type News = 'asciende' | 'desciende' | 'titular' | 'suplente' | 'capitan' | 'dorsal' | 'sin-final' | 'triplete' | 'roja' | 'rival-club' | 'rival-adios' | 'fama' | 'vuelve-cesion' | 'club' | 'alta' | 'tanda' | 'gol-tarde' | 'primer-gol-tarde' | 'sin-pais' | 'campeon-pais' | 'cae-pais' | 'perfecto'
+  | 'ultimatum-ok' | 'promesa-rota' | 'trato-roto' | 'hornada' | 'salvado' | 'estrella-rota' | 'pasa';
+/** Lo que se sabe de ti para elegir una estampa. */
+export interface PlayerFacts {
+  news: ReadonlySet<News>; street: boolean; age: number; /** Partidos en toda la carrera, este curso y cursos completos. */ apps: number; now: number; years: number;
+  start: boolean; end: boolean; winter: boolean;
+  /** Último partido: jugado, goles de ventaja, nota y dónde. */
+  played: boolean; diff: number; rating: number; goals: number; home: boolean;
+  bench: boolean; regular: boolean; hurt: number; morale: number; fans: number; rep: number; bank: number; followers: number; car: boolean;
+  abroad: boolean; sheets: number; careerGoals: number;
+  /** Próximo partido: nivel del rival frente al tuyo, si es eliminatoria y si es con la selección. */
+  next: number; cup: boolean; country: boolean; caps: number; /** Hay un compañero de tu puesto, y alguien de 34 o más. */ twin: boolean; elder: boolean;
+}
+export interface CoachFacts {
+  news: ReadonlySet<News>; games: number; start: boolean; end: boolean; winter: boolean; sum: number; board: number; fans: number; fame: number; won: boolean; jobs: number;
+  /** Alguien lo pasa mal; tienes segundo; el próximo rival es un vecino o el club que te echó. */
+  sad: boolean; aide: boolean; derby: boolean; revenge: boolean; club: boolean;
+}
+/** Una respuesta, cómo acaba y lo que mueve. */
+export interface Choice<E> { label: string; end: string; fx: E }
+/** Una estampa con una sola decisión. `hot`: responde a una noticia y no espera turno. `again`: puede volver otro curso. */
+export interface Episode<F, E> { id: string; need: (f: F) => boolean; role?: 'POR' | 'DEF' | 'ATA'; hot?: true; again?: true; cues: Script; picks: readonly Choice<E>[] }

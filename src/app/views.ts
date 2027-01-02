@@ -265,3 +265,4 @@ export function matchVisuals(st: CareerState, m: MatchState): MatchVisuals {
     boards: [h!.identity.name.toUpperCase(), 'VOLTA SPORT', 'DORSAL', 'CAFÉ ANDÉN'],
   };
 }
+export { VERSION } from '../config/version.ts';

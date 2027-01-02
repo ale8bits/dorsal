@@ -52,6 +52,16 @@ export function weeklyWage(playerValue: Euros, policy: ClausePolicy): Euros {
   return roundMoney(clamp(playerValue * weeklyShareOfValue * market.clause.wageFactor[policy], min, max));
 }
 
+/**
+ * Lo que mueve tu sueldo. El valor de traspaso se hunde con los años porque nadie te revenderá; lo que juegas, no:
+ * se paga como en la plenitud, con una rebaja suave de veterano, y sin castigar que se acabe el contrato.
+ */
+export function payValue(input: ValuationInput): Euros {
+  const { prime, veteran, years } = market.wage;
+  const value = marketValue({ ...input, age: Math.min(input.age, prime), contractYearsLeft: Math.max(years, input.contractYearsLeft) });
+  return roundMoney(value * sampleCurve(veteran, input.age));
+}
+
 /** Paga primero el respaldo del club y el jugador solo cubre el resto. No mueve dinero: lo calcula. */
 export function settleClause({ clause, ownFunds, backing }: ClausePayment): ClauseSettlement {
   if (![clause, ownFunds, backing].every((n) => Number.isSafeInteger(n) && n >= 0)) {

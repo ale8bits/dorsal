@@ -120,7 +120,7 @@ export function momentView(st: CareerState) {
 const EFFECTS: Record<string, string> = {
   coach: 'DT', dressingRoom: 'Vestuario', fans: 'Afición', press: 'Prensa', board: 'Directiva', innerCircle: 'Los tuyos', morale: 'Moral', energy: 'Energía', charisma: 'Carisma', reputation: 'Fama', form: 'Forma', money: 'Dinero', training: 'Aprendizaje',
 };
-export const effectList = (e: DramaEffects) => Object.entries(e).filter(([, v]) => v !== 0).map(([k, v]) => ({ name: EFFECTS[k] ?? k, up: (v as number) > 0 }));
+export const effectList = (e: DramaEffects) => Object.entries(e).filter(([k, v]) => v !== 0 && k !== 'learn').map(([k, v]) => ({ name: EFFECTS[k] ?? k, up: (v as number) > 0 }));
 
 const TALK_TITLE = { 'hablar-dt': 'Despacho del DT', vestuario: 'Vestuario', prensa: 'Rueda de prensa', familia: 'Los tuyos', plaza: 'La plaza del barrio' } as const;
 export function talkView(st: CareerState, c: Conversation) {

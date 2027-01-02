@@ -4,6 +4,8 @@ import { clamp } from '../core/math.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
 import { joinHome, type MakeClub } from './homeland.ts';
 import { joinGuests } from './libertadores.ts';
+import { LOCAL_NAMES } from '../../config/localnames.ts';
+import { syncNations } from './nations.ts';
 import { distinct, settleYouth } from './youth.ts';
 import { attributesForOverall, overall } from './rating.ts';
 
@@ -21,7 +23,7 @@ export const FIRST_YEAR = 2026;
 export const pick = <T>(rng: Rng, list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
 export const emptyStats = (): StatLine => ({ appearances: 0, minutes: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: null });
 
-export interface Names { firstNames: string[]; lastNames: string[] }
+export interface Names { firstNames: string[]; lastNames: string[]; /** País de quien se llama así. */ nation?: string }
 
 export function makeSquadPlayer(id: string, position: Position, ovr: number, age: number, year: number, jersey: number, names: Names, rng: Rng): SquadPlayer {
   const value = clamp(Math.round(ovr), 50, 97);
@@ -29,6 +31,7 @@ export function makeSquadPlayer(id: string, position: Position, ovr: number, age
     id, name: `${pick(rng, names.firstNames)} ${pick(rng, names.lastNames)}`,
     birth: { year: year - age, week: 1 + Math.floor(rng() * 52) }, position, jersey,
     ovr: value, potential: clamp(value + Math.round(Math.max(0, 25 - age) * rng() * 1.6), value, 97),
+    ...(names.nation ? { nation: names.nation } : {}),
   };
 }
 
@@ -64,7 +67,8 @@ function realSquad(clubId: string, ovr: number, roster: RosterSeed, year: number
   return distinct(squad, () => `${pick(rng, names.firstNames)} ${pick(rng, names.lastNames)}`);
 }
 
-export function makeClub(seed: ClubSeed, league: Pick<LeagueSeed, 'id' | 'tier'>, year: number, names: Names, rng: Rng, aliases: boolean, roster?: RosterSeed): Club {
+export function makeClub(seed: ClubSeed, league: Pick<LeagueSeed, 'id' | 'tier'>, year: number, fallback: Names, rng: Rng, aliases: boolean, roster?: RosterSeed): Club {
+  const names = LOCAL_NAMES[seed.real.country.toLowerCase()] ?? fallback;
   return {
     id: seed.id, identity: { ...seed.real, ...(aliases ? seed.alias : {}) },
     competitionId: league.id, tier: league.tier, ovr: seed.ovr, baseOvr: seed.ovr, reputation: clamp((seed.ovr - 52) * 2.5, 0, 100),
@@ -151,6 +155,7 @@ export function createCareer(catalog: Catalog, o: CareerOptions, world?: { year:
   const local = settleYouth(world?.clubs ?? buildClubs(catalog, o.seed, year, o.aliases), catalog, o.nationId, streamRng(o.seed, 'career', 2), o.aliases);
   const make = homeMaker(catalog, o.seed, year, o.aliases);
   const clubs = joinGuests(joinHome(local, catalog, o.nationId, o.aliases, make), catalog, o.aliases, make);
+  syncNations(clubs, year);
   return {
     schemaVersion: 6, seed: o.seed, rngSteps: { career: 1, match: 0, market: 0, medical: 0, drama: 0 },
     date: start, phase: 'semana', player, contract, clubs,

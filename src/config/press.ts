@@ -8,6 +8,8 @@ export interface Effect {
   /** Fechas que se pierde el implicado. */
   leave?: number; ill?: number; hurt?: number;
   /** Suben su sueldo, en parte; dominio del dibujo; minutos prometidos. */
+  /** Nivel que gana el implicado, sin pasar de su techo. */
+  grow?: number;
   raise?: number; known?: number; promise?: true; post?: 'gesto' | 'polemica';
 }
 export interface Option extends Effect { /** Puede salir bien (`good`) o mal (`bad`): con qué probabilidad sale bien. */ odds?: number; good?: Effect; bad?: Effect }

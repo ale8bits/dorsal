@@ -1,7 +1,9 @@
 import { CONTINENTAL } from '../engine/career/schedule.ts';
 import { clubOf } from '../engine/career/world.ts';
 import type { CareerState, DrawBoard, Fixture, Script, Tag, Tone } from '../types/index.ts';
-import type { Scene, Stage } from './stage.ts';
+import { fill, type Scene, type Stage } from './stage.ts';
+import { DRAW_OPEN, LEGEND_SAY, TIE_OPEN } from '../data/draw-lines.ts';
+import { pickBy, seedOf } from './stage.ts';
 import { competitionName } from './labels.ts';
 
 const of = (st: CareerState, clubId: string): Fixture[] => st.season.fixtures.filter((f) => CONTINENTAL.includes(f.competitionId) && (f.home === clubId || f.away === clubId));
@@ -35,9 +37,10 @@ export function drawScene(st: CareerState, clubId: string, stage: Stage, apply: 
   const board: DrawBoard = four ? { title: `${cup} · Grupo ${group}`, groups: [{ name: `Grupo ${group}`, teams: [clubId, ...new Set(games.map(rival))].map(team) }] }
     : { title: `${cup} · Fase de liga`, groups: [{ name: 'En casa', teams: games.filter((f) => f.home === clubId).map((f) => team(f.away)) }, { name: 'Fuera', teams: games.filter((f) => f.away === clubId).map((f) => team(f.home)) }] };
   const clubs = new Set(st.season.fixtures.filter((f) => f.competitionId === games[0]!.competitionId && f.group).flatMap((f) => [f.home, f.away])).size;
+  const n = st.season.year + seedOf(clubId);
   const script: Script = [
-    { at: 'sorteo', night: true, with: ['presi', 'yo', 'leyenda'], shot: 'general', title: `Sorteo de la ${cup}`, sound: 'aplauso', say: `Se apagan las luces. ${clubs} clubes en la sala y una sola copa sobre el escenario.` },
-    { by: 'leyenda', shot: 'medio', say: 'Buenas noches. Yo la levanté una vez. Pesa menos de lo que cuesta. Empezamos.' },
+    { at: 'sorteo', night: true, with: ['presi', 'yo', 'leyenda'], shot: 'general', title: `Sorteo de la ${cup}`, sound: 'aplauso', say: fill(pickBy(DRAW_OPEN, n), { clubs: String(clubs) }) },
+    { by: 'leyenda', shot: 'medio', say: pickBy(LEGEND_SAY, n) },
     { shot: 'general', say: four ? 'Van saliendo las bolas de vuestro grupo.' : 'Sale vuestro nombre. Ahora, los seis rivales, uno a uno.' },
     { by: 'presi', shot: 'medio', say: `${name(hard)}… Podía haber sido peor. No mucho, pero podía. Te esperan los micrófonos: di algo.`, ask: ASK },
   ];
@@ -58,7 +61,7 @@ export function tieScene(st: CareerState, clubId: string, was: Set<Fixture>, sta
   const other = f.home === clubId ? f.away : f.home;
   const gap = clubOf(st, other).ovr - clubOf(st, clubId).ovr;
   const beats = stage.play([
-    { at: 'sorteo', night: true, with: ['leyenda', 'yo'], shot: 'general', title: round, sound: 'aplauso', say: `${competitionName(st, f.competitionId)}. Quedan pocas bolas y ninguna es amiga.` },
+    { at: 'sorteo', night: true, with: ['leyenda', 'yo'], shot: 'general', title: round, sound: 'aplauso', say: `${competitionName(st, f.competitionId)}. ${pickBy(TIE_OPEN, st.season.year * 3 + f.round + seedOf(clubId))}` },
     { by: 'leyenda', shot: 'medio', say: `${name(f.home)}… contra… ${name(f.away)}.` },
     { by: 'yo', shot: 'cerca', say: gap > 3 ? 'Los favoritos son ellos. Mejor. Que carguen con eso.' : gap < -3 ? 'Todos van a decir que está hecho. Así se pierden estas noches.' : 'Está igualado. Lo decidirá un detalle, así que hay que cuidar todos.' },
   ]);

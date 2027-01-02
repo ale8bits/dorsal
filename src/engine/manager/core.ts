@@ -35,7 +35,13 @@ export const expected = (a: number, b: number, home: boolean | null): number => 
   const B = MANAGER.board;
   return 1 / (1 + Math.exp(-(a - b + (home === null ? 0 : home ? B.homeEdge : -B.homeEdge)) * 2.2 / B.spread));
 };
+/** Nivel con el que la directiva juzga a un club: el tuyo no baja el listón porque hayas dejado caer la plantilla. */
+export function standing(st: CareerState, club: Club): number {
+  const level = st.manager?.clubId === club.id ? st.manager.stints.at(-1)?.level : undefined;
+  return Math.max(club.ovr, (level ?? club.ovr) - MANAGER.board.slip);
+}
 /** Puesto que le toca por plantilla en su liga. */
 export function rankOf(st: CareerState, club: Club): number {
-  return 1 + st.clubs.filter((c) => c.competitionId === club.competitionId && (c.ovr > club.ovr || (c.ovr === club.ovr && c.id < club.id))).length;
+  const own = standing(st, club);
+  return 1 + st.clubs.filter((c) => c.id !== club.id && c.competitionId === club.competitionId && (c.ovr > own || (c.ovr === own && c.id < club.id))).length;
 }

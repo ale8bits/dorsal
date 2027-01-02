@@ -2,6 +2,7 @@ import { BALANCE_CONFIG } from '../config/balance.ts';
 import { addWeeks, ageAt } from '../engine/core/calendar.ts';
 import { clamp } from '../engine/core/math.ts';
 import { attributesForOverall } from '../engine/career/rating.ts';
+import { isNationId } from '../engine/career/world.ts';
 import { clauseBounds, marketValue, releaseClause, weeklyWage } from '../engine/career/market.ts';
 import type {
   Archetype, CareerState, Club, Injury, InjuryType, LoadResult, Mentality, StatLine,
@@ -77,7 +78,9 @@ function findCorruption(data: Json): string | null {
     if (!['coaches', 'openings', 'offers', 'applied', 'goals', 'notes', 'stints', 'picks', 'form'].every((k) => Array.isArray(m[k]))) return 'manager incompleto';
     if (['plan', 'shape', 'trade', 'academy', 'press'].some((k) => m[k] !== undefined && !isObject(m[k]))) return 'manager incompleto';
     if (![m.board, m.fans, m.fame, m.money.balance, m.money.transfers, m.money.room].every((v) => Number.isFinite(v))) return 'manager no numérico';
-    if (m.clubId !== null && m.clubId !== player.clubId) return 'el club del mánager no existe';
+    // Una selección no es el club de nadie: `player.clubId` sigue siendo uno cualquiera.
+    const nation = typeof m.clubId === 'string' && isNationId(m.clubId) && clubs.some((c) => c.id === m.clubId);
+    if (m.clubId !== null && m.clubId !== player.clubId && !nation) return 'el club del mánager no existe';
   }
   return null;
 }

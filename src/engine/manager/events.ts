@@ -32,6 +32,8 @@ export function applyEffect(st: CareerState, e: Effect, who: readonly string[] =
     const off = e.hurt ?? e.leave;
     if (off && !s.out) s.out = { left: off, what: e.hurt ? 'muscular' : 'permiso' };
     if (e.promise) s.promise = 3;
+    const he = club.squad.find((q) => q.id === first)!;
+    if (e.grow) he.ovr = Math.max(he.ovr, Math.min(he.potential, he.ovr + e.grow));
     const deal = m.deals[first];
     if (e.raise && deal) { const more = Math.round(deal.wage * e.raise); deal.wage += more; m.money.room = Math.max(0, m.money.room - more); }
   }

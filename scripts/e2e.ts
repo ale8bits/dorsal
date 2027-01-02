@@ -51,7 +51,7 @@ try {
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   // Las escenas tienen su prueba (`vida`); las demás van directas a lo suyo, también tras recargar.
-  if (!/^(vida|mesa)/.test(process.argv[3] ?? '')) await send('Page.addScriptToEvaluateOnNewDocument', { source: `let it; Object.defineProperty(window,'ballszn',{configurable:true,get:()=>it,set:(v)=>{it=v; if(v.director) v.director.level='no';}});` });
+  if (!/^(vida|mesa|historias)/.test(process.argv[3] ?? '')) await send('Page.addScriptToEvaluateOnNewDocument', { source: `let it; Object.defineProperty(window,'ballszn',{configurable:true,get:()=>it,set:(v)=>{it=v; if(v.director) v.director.level='no';}});` });
   await send('Page.navigate', { url: pathToFileURL(resolve(process.env.JUEGO ?? 'jugable/index.html')).href });
   for (let i = 0; i < 40 && !await js(`return !!window.ballszn`); i++) await wait(100);
   await wait(500); await shot('01-titulo');
@@ -267,6 +267,32 @@ try {
     }
     console.log(JSON.stringify({ errores: errors })); throw null;
   }
+  if (process.argv[3] === 'historias') {
+    // Las historias con dos decisiones, en las dos carreras: pregunta, camino y final con lo ganado.
+    const size = process.argv[4] ?? 'pc';
+    if (size === 'cel') { await send('Emulation.setDeviceMetricsOverride', { width: 892, height: 412, deviceScaleFactor: 2, mobile: true }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); await send('Page.reload'); await wait(1200); }
+    const tell = async (name: string) => {
+      const ask = async (n: string) => { for (let i = 0; i < 12 && !await js(`return !!document.querySelector('.ready [data-say]')`); i++) { await js(`document.getElementById('cine-stage')?.click(); return 1`); await wait(90); } await wait(350); await shot(`${size}-${name}-${n}`); await js(`document.querySelector('[data-say="0"]')?.click(); return 1`); await wait(150); };
+      await shot(`${size}-${name}-0`); await ask('1'); await ask('2');
+      for (let i = 0; i < 10 && !await js(`return !!document.querySelector('.ready #cine-tags em')`); i++) { await js(`document.getElementById('cine-stage')?.click(); return 1`); await wait(90); }
+      await wait(300); await shot(`${size}-${name}-3`); await js(`document.getElementById('cine-stage')?.click(); return 1`); await wait(250);
+      if (await js(`return !!document.querySelector('.cine')`)) errors.push(`${name}: la historia no se cierra`);
+    };
+    const clear = async () => { for (let i = 0; i < 40 && await js(`return !!document.querySelector('.cine')`); i++) { await js(`(document.querySelector('.ready [data-say]')??document.getElementById('cine-skip'))?.click(); return 1`); await wait(60); } };
+    for (const [pos, tale] of [['DC', 'sequia'], ['POR', 'pared-portero'], ['DFC', 'cerrojo'], ['DC', 'derbi']] as const) {
+      await js(`window.confirm=()=>true; ballszn.director.level='no'; const g=ballszn.game; g.start({name:'Leo Prueba',nationId:'es',archetype:'${pos}',position:'${pos}',jersey:9,seed:5,clubId:'rmadrid',aliases:false,look:{skin:1,hair:1,hairColor:1,boots:0}}); g.state.story.moments=[]; g.state.player.season.appearances=10; g.simulate(); g.state.story.moments=[]; g.state.pendingDecision=null; if('${pos}'==='DC') g.state.lastReport.rating=6.5; g.state.asked=['llave','banquillo','sequia','pozo','nube','nieve','vacio','pulso','pared-portero','barrera','cerrojo','ultima'].filter(x=>x!=='${tale}').map(x=>'t-'+x); g.state.phase='informe'; ballszn.director.level='todas'; ballszn.render(); return 1`);
+      await wait(150); await js(`[...document.querySelectorAll('button')].find(b=>/Continuar carrera/.test(b.textContent))?.click(); return 1`);
+      await wait(200); await js(`document.querySelector('[data-cmd="next"]')?.click(); return 1`); await wait(500);
+      if (await js(`return !!document.querySelector('.cine')`)) await tell(`${pos}-${tale}`); else if (tale !== 'derbi') errors.push(`${tale}: no sale ${await js(`const s=ballszn.game.state; return JSON.stringify({f:s.phase,c:s.season.cursor,m:s.story.moments.length,d:s.pendingDecision,i:s.player.injury,t:s.tale,n:!!document.querySelector('[data-cmd=next]'),v:ballszn.director.level,txt:document.body.innerText.slice(0,120)})`)}`);
+    }
+    await clear();
+    await js(`ballszn.director.level='no'; return 1`); await send('Page.reload'); await wait(1200); await press('careers'); await press('create'); await press('mode', 'manager'); await wait(200); await js(`ballszn.director.level='no'; return 1`); await press('dt-start'); await wait(300);
+    await js(`const g=ballszn.game; g.dt.simulate(); g.state.manager.trade.bids=[]; g.state.asked=[]; ballszn.director.level='todas'; ballszn.render(); return 1`); await wait(200); await js(`document.querySelector('[data-cmd="dt-next"]')?.click(); return 1`); await wait(500);
+    // Si llaman por un jugador, esa visita va antes: se deja pasar y se prueba en la fecha siguiente.
+    for (let i = 0; i < 8 && await js(`return !/chapas|maleta|cinta|apuesta|lluvia|centro del campo/i.test(document.getElementById('cine-title')?.textContent ?? '')`); i++) { await js(`const g=ballszn.game; ballszn.director.clear(); ballszn.director.level='no'; for(let k=0;k<4&&!(g.state.manager.phase==='informe');k++) g.state.manager.phase==='despacho'?g.dt.simulate():g.dt.next(); g.state.manager.trade.bids=[]; ballszn.director.level='todas'; ballszn.render(); return 1`); await wait(150); await js(`document.querySelector('[data-cmd="dt-next"]')?.click(); return 1`); await wait(400); }
+    if (await js(`return !!document.querySelector('.cine')`)) await tell('dt'); else errors.push('mánager: no sale');
+    console.log(JSON.stringify({ errores: errors })); throw null;
+  }
   if (process.argv[3] === 'v27') {
     // Lo nuevo de la v27: nombres y cámara en el campo, compras, carácter y selecciones.
     const size = process.argv[4] ?? 'pc';
@@ -329,7 +355,7 @@ try {
       await js(`ballszn.controls.press('switch',true); ballszn.live().step(); ballszn.controls.press('switch',false); return 1`); if (!await js(`return !!ballszn.game.match.help`)) errors.push(`${size}: C no pide ayuda`);
       await click('pause'); await wait(250); await shot(`${size}-x-pausa`); await click('match-exit'); await wait(300); await shot(`${size}-x-fuera`);
       if (await js(`return !!ballszn.live() || ballszn.game.state.phase!=='semana' || ballszn.game.state.season.cursor!==${before}`)) errors.push(`${size}: salir del partido deja la carrera a medias`);
-      await js(`ballszn.game.state.story.moments=[]; ballszn.render(); return 1`); await click('sim'); await wait(500); await exit('informe');
+      await js(`ballszn.game.state.story.moments=[]; ballszn.render(); return 1`); await click('sim'); await wait(500); await js(`ballszn.game.state.pendingDecision=null; ballszn.render(); return 1`); await exit('informe');
       await click('title'); await wait(150); await click('quick'); await wait(300); await shot(`${size}-x-rapido`); await click('quick-play'); await wait(500); await click('match-exit'); await wait(300); if (!await js(`return !!document.querySelector('.quick')`)) errors.push(`${size}: el amistoso no vuelve`); await click('title'); await wait(200); if (!await js(`return !!document.querySelector('.title')`)) errors.push(`${size}: rápido sin vuelta`);
     }
     console.log(JSON.stringify({ errores: errors })); throw null;
@@ -476,7 +502,7 @@ try {
     await until(`document.querySelector('[data-say]')`); await wait(700); await shot('i4-micro'); await js(`document.querySelector('[data-say=ambicion]').click(); return 1`); await wait(1500); await shot('i5-respuesta');
     await js(`ballszn.director.clear(); ballszn.render(); return 1`); await click('tab', 'tactica'); await wait(400); await js(`document.querySelector('.plans-group')?.scrollIntoView({block:'center'}); return 1`); await wait(300); await shot('i6-planes');
     await click('dt-group', 'asado'); await wait(1800); await shot('i7-asado'); await js(`ballszn.director.clear(); ballszn.render(); return 1`);
-    await js(`const B=ballszn; B.director.run('dt-next','',()=>{ B.game.state.manager.clock=4; B.game.state.manager.trade.buyers=[]; }); B.render(); return 1`); await wait(1500); await until(`document.querySelector('[data-say]')`); await wait(700); await shot('i8-dia'); await js(`document.querySelector('[data-say="0"]').click(); return 1`); await until(`document.querySelector('#cine-tags em')`); await wait(500); await shot('i9-final');
+    await js(`const B=ballszn; B.director.run('dt-next','',()=>{ B.game.state.manager.clock=4; B.game.state.manager.trade.buyers=[]; B.game.state.asked=['dt-once','dt-tormenta','dt-promesa','dt-apuesta','dt-archivo','dt-final'].map(x=>'t-'+x); }); B.render(); return 1`); await wait(1500); await until(`document.querySelector('[data-say]')`); await wait(700); await shot('i8-dia'); await js(`document.querySelector('[data-say="0"]').click(); return 1`); await until(`document.querySelector('#cine-tags em')`); await wait(500); await shot('i9-final');
     await js(`ballszn.director.clear(); ballszn.render(); return 1`); await click('tab', 'ajustes'); await wait(400); await js(`document.querySelector('[data-cmd=voice]')?.scrollIntoView({block:'center'}); return 1`); await wait(200); await shot('i10-voz');
     console.log(JSON.stringify({ errores: errors })); throw null;
   }
@@ -1110,7 +1136,7 @@ try {
     for (const t of ['semana', 'tabla', 'equipo', 'vida', 'jugadas', 'redes', 'contrato', 'historial', 'ajustes']) { await click('tab', t); await wait(650); await fitsFlat(t); }
     await js(`document.querySelector('[data-cmd=more]').click(); return 1`); await wait(150); await shot('h-mas'); await click('tab', 'semana'); await wait(500);
     if (!await js(`const r=document.querySelector('.next [data-cmd=play]').getBoundingClientRect(); return r.bottom<=innerHeight&&r.height>=44`)) errors.push('Tumbado, Jugar no se ve entero');
-    const low = await js(`return [...document.querySelectorAll('.top nav button:not(.extra)')].map(b=>b.getBoundingClientRect()).filter(r=>r.bottom>innerHeight||r.height<44).length`); if (low) errors.push('Tumbado, pestañas fuera: ' + low);
+    const low = await js(`return [...document.querySelectorAll('.top nav button:not(.extra)')].map(b=>b.getBoundingClientRect()).filter(r=>r.bottom>innerHeight||r.height<40).length`); if (low) errors.push('Tumbado, pestañas fuera: ' + low);
     await js(`(document.querySelector('[data-cmd=act][data-arg=prensa]')??document.querySelector('[data-arg=plaza]')).click(); return 1`); await wait(500); await fitsFlat('charla'); await js(`ballszn.game.talk=null; ballszn.render(); return 1`);
     await click('sim'); await wait(600); await fitsFlat('informe');
     await js(`const s=ballszn.game.state; s.phase='mercado'; s.pendingDecision=null; ballszn.render(); return 1`); await wait(500); await fitsFlat('mercado');

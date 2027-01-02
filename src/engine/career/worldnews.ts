@@ -1,3 +1,4 @@
+import { namesAt } from './locals.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { CareerState, Club, Fixture, WorldId, WorldItem } from '../../types/index.ts';
 import { streamRng, type Rng } from '../core/rng.ts';
@@ -74,15 +75,15 @@ export function reportWorld(st: CareerState, played: readonly Fixture[], mine: F
   for (const { weight: _w, ...item } of news.sort((a, b) => b.weight - a.weight)) {
     if (out.length === W.perRound) break;
     if (out.some((o) => o.id === item.id || o.clubId === item.clubId || o.otherId === item.clubId) || recent.some((o) => o.clubId === item.clubId && (o.id === item.id || o.id === 'destituido'))) continue;
-    if (item.id === 'destituido') replaceCoach(st, clubOf(st, item.clubId), rng);
+    if (item.id === 'destituido') replaceCoach(clubOf(st, item.clubId), rng);
     out.push(item);
   }
   push(st, out);
 }
 
-function replaceCoach(st: CareerState, club: Club, rng: Rng): void {
-  const names = pick(rng, st.clubs.filter((c) => inLeague(c) && c.id !== club.id)).squad.map((q) => q.name.split(' '));
-  club.coachName = `${pick(rng, names)[0]} ${pick(rng, names).at(-1)}`;
+function replaceCoach(club: Club, rng: Rng): void {
+  const names = namesAt(club, rng);
+  club.coachName = `${pick(rng, names.firstNames)} ${pick(rng, names.lastNames)}`;
 }
 
 /** Verano: algunos jugadores cambian de club de verdad (intercambian sitio con otro de su puesto) y sale en el periódico. */

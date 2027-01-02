@@ -36,12 +36,12 @@ const sheet = (p: NonNullable<StartView['profile']>): string => `<div class="fig
 export function create(d: Draft, nations: { id: string; name: string }[], v: StartView): string {
   const own = !v.players && !v.legends;
   return `<main class="create">
-  <section class="stage">${hero(v.look, v.club, v.jersey, { size: 380, mood: 'corre', keeper: v.position === 'POR' })}<h2>${esc(v.name || 'Sin nombre')}</h2><p>${v.age} años · ${esc(POSITION[v.position])}${v.ovr ? ` · Nivel ${v.ovr}` : ''}</p></section>
+  <section class="stage">${hero(v.look, v.club, v.jersey, { size: 380, mood: 'corre', keeper: v.position === 'POR' })}<h2>${esc(v.name || 'Tu jugador')}</h2><p>${v.age} años · ${esc(POSITION[v.position])}${v.ovr ? ` · Nivel ${v.ovr}` : ''}</p></section>
   <section class="panel form">
     <h1>${d.heir ? 'La siguiente generación' : 'Nueva carrera'}</h1>${d.heir ? `<p class="note">${d.heir.child === 'hija' ? 'Hija' : 'Hijo'} de ${esc(d.heir.parent)}. Su legado de ${d.heir.legacy} sube tu techo y también lo que se espera de ti.</p>` : beginnings(v)}
     ${custom(d, v)}
     ${v.legends ? `<h3>¿Quién vuelve?</h3><label>Leyenda<select id="f-legend">${v.legends.map((l) => option(l.id, `${l.name} · ${l.position}`, l.id === v.name)).join('')}</select></label>` : ''}
-    ${own ? `<div class="row"><label>Nombre<input id="f-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre" autocomplete="off"></label>
+    ${own ? `<div class="row"><label>Nombre<input id="f-name" maxlength="22" value="${esc(d.name)}" placeholder="Tu nombre, o te ponemos uno" autocomplete="off"></label>
     <label>País<select id="f-nation">${nations.map((n) => option(n.id, n.name, n.id === d.nationId)).join('')}</select></label></div>
     <h3>¿Dónde juegas?</h3>
     <div class="where">${board(d.position)}<div class="job"><b>${esc(POSITION[d.position])}</b><p>${esc(POSITION_TEXT[d.position]!.text)}</p><p class="fine">Toca otro puesto del campo para cambiar. Atacas hacia arriba.</p></div></div>` : ''}

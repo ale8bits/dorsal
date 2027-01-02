@@ -26,6 +26,8 @@ export const MANAGER = {
     /** Cumplir o fallar cada objetivo, al cerrar el curso. */
     goals: { critica: [16, -34], alta: [9, -15], media: [6, -7], baja: [3, -3] } satisfies Record<GoalPriority, readonly [number, number]> as Record<GoalPriority, readonly [number, number]>,
     /** Quedarse a un puesto duele menos que hundirse: parte fija y parte por cada tramo de tabla. */ close: { least: 0.35, share: 0.15 },
+    /** Puntos que puede bajar tu plantilla sin que se note, y cuánto se acerca cada verano lo que esperan a lo que hay. */ slip: 1, adapt: 0.2,
+    /** Acabar entre los dos últimos sin que fuera lo pedido. */ sunk: { board: -14, fame: -4 },
     /** De un curso a otro, los dos medidores vuelven en parte a su sitio. */ settle: 0.25,
   },
 

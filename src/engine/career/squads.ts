@@ -1,3 +1,5 @@
+import { lookOf } from './faces.ts';
+export { lookOf } from './faces.ts';
 import { plainLook } from '../core/look.ts';
 import { ACADEMY } from '../../config/academy.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
@@ -26,13 +28,6 @@ export function misfit(player: Position, slot: Position): number {
   if (player === 'POR' || slot === 'POR') return 60;
   if (archetypeOf(player) === archetypeOf(slot)) return 2;
   return lineOf(player) === lineOf(slot) ? 4 : 11;
-}
-
-/** Hash estable: el mismo compañero tiene siempre la misma cara. */
-export function lookOf(id: string): SheetPlayer['look'] {
-  let h = 17;
-  for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
-  return { skin: h % 6, hair: (h >>> 4) % COMMON_HAIRS, hairColor: (h >>> 8) % 6 };
 }
 
 /** Qué papel te da el DT hoy: nivel frente al equipo, confianza y forma. */

@@ -16,7 +16,13 @@ export const adPay = (st: CareerState): number => Math.round(S.ad.base + socialO
 function reply(st: CareerState, rng: () => number, id: ReplyId, tone: Reply['tone']): Reply {
   return { id, line: Math.floor(rng() * 1000), fan: Math.floor(rng() * 1000), likes: Math.max(1, Math.round(socialOf(st).followers * (0.002 + rng() * 0.02))), tone };
 }
-const move = (s: Social, by: number): void => { const n = Math.round(clamp(by, -s.followers * 0.5, 2e7)); s.followers += n; s.change += n; };
+/** Cuanto más cerca del techo, más cuesta sumar gente nueva. */
+const move = (s: Social, by: number): void => {
+  const room = clamp(1 - s.followers / S.ceiling, 0, 1);
+  const n = Math.round(clamp(by > 0 ? by * room : by, -s.followers * 0.5, 2e7));
+  s.followers = Math.min(S.ceiling, s.followers + n);
+  s.change += n;
+};
 
 /** La afición reacciona a tu partido y se abre una publicación nueva. */
 export function reactToMatch(st: CareerState, perf: Performance, diff: number): void {

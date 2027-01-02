@@ -1,3 +1,4 @@
+import { watchCrashes } from './crash.ts';
 import { Game } from '../app/game.ts';
 import { creationOptions } from '../app/setup.ts';
 import { START_DRAFT, startSetup, startView } from '../app/origin.ts';
@@ -348,7 +349,7 @@ root.addEventListener('click', (e) => {
 root.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
   desk.input(el);
-  if (el.id === 'f-name') { draft.name = el.value; root.querySelector('.stage h2')!.textContent = el.value || 'Sin nombre'; }
+  if (el.id === 'f-name') { draft.name = el.value; root.querySelector('.stage h2')!.textContent = el.value || 'Tu jugador'; }
   else if (el.id === 'r-name') { room.name = el.value.trim(); storage.write('ballszn_fc_nombre', room.name); }
   else if (el.id === 'f-alias') draft.aliases = el.checked;
 });
@@ -368,4 +369,5 @@ window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat
 document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); if (document.hidden) music.stop(); else if (!live) music.play(); });
 // Para pruebas desde la consola; no la usa el juego.
 Object.assign(window, { ballszn: { music, sound, game, director, controls, render, live: () => live, room, drill: () => game.drill, start: () => { leaveMatch(); commands.play!(''); return live; } } });
+watchCrashes(() => `${screen}${screen === 'career' ? ` / ${tab}` : ''}${live ? ` / ${live.constructor.name}` : ''}${game.state?.manager ? ' (mánager)' : ''}`);
 render();

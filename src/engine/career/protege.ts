@@ -1,3 +1,4 @@
+import { namesIn } from './locals.ts';
 import { BONDS } from '../../config/bonds.ts';
 import type { CareerState, Club, Position, Protege } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
@@ -22,9 +23,8 @@ function ready(st: CareerState): boolean {
 function meet(st: CareerState): Protege {
   const c = clubOf(st, st.player.clubId);
   const rng = dice(st, 1);
-  const words = st.clubs.filter((x) => x.competitionId === c.competitionId).flatMap((x) => x.squad).map((q) => q.name.split(' ')).filter((w) => w.length > 1);
   const position = pick(rng, POSITIONS);
-  const q = makeSquadPlayer(`juvenil-${st.season.year}`, position, 58 + rng() * 5, P.age, st.date.year, 30, { firstNames: words.map((w) => w[0]!), lastNames: words.map((w) => w.slice(1).join(' ')) }, rng);
+  const q = makeSquadPlayer(`juvenil-${st.season.year}`, position, 58 + rng() * 5, P.age, st.date.year, 30, namesIn(c.identity.country), rng);
   return {
     id: q.id, name: q.name, look: { skin: Math.floor(rng() * 6), hair: Math.floor(rng() * 7), hairColor: Math.floor(rng() * 6) }, position, age: P.age, ovr: q.ovr, potential: Math.round(P.potential[0] + rng() * (P.potential[1] - P.potential[0])),
     bond: P.bond, growth: 0, advice: 0, nextAt: memoryOf(st).turn + P.every, clubId: c.id, state: 'cantera', seen: [],

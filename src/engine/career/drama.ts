@@ -1,5 +1,6 @@
 import { BALANCE_CONFIG } from '../../config/balance.ts';
-import type { CareerState, DramaEffects, DramaEvent } from '../../types/index.ts';
+import { TALE } from '../../config/tales.ts';
+import type { AttributeKey, CareerState, DramaEffects, DramaEvent } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
 import { clubOf, draw, pick, pushLog } from './world.ts';
 import { audienceFactor } from './social.ts';
@@ -7,6 +8,7 @@ import { note, recruit } from './memory.ts';
 import { advise } from './protege.ts';
 import { sponsorFactor } from './life.ts';
 import { leanByChoice } from './persona.ts';
+import { overall } from './rating.ts';
 import { train } from './week.ts';
 
 const D = BALANCE_CONFIG.drama;
@@ -46,18 +48,27 @@ export function fillEvent(st: CareerState, text: string): string {
 export function resolveDecision(st: CareerState, event: DramaEvent, option: number): string | null {
   const chosen = event.options[option];
   if (!chosen || st.pendingDecision?.eventId !== event.id) return null;
-  const title = fillEvent(st, event.title);
+  const [title, label, result] = [event.title, chosen.label, chosen.result].map((t) => fillEvent(st, t)) as [string, string, string];
   applyEffects(st, chosen.effects);
   leanByChoice(st, chosen.effects);
   st.pendingDecision = null;
-  note(st, `${title}: ${chosen.label}. ${chosen.result}`);
-  pushLog(st, `🗞️ ${title}: ${chosen.result}`);
-  return chosen.result;
+  note(st, `${title}: ${label}. ${result}`);
+  pushLog(st, `🗞️ ${title}: ${result}`);
+  return result;
 }
 
+/** Lo aprendido se queda. Un portero aprende a parar donde otros aprenden a tirar, regatear o entrar. */
+function study(st: CareerState, learn: NonNullable<DramaEffects['learn']>): void {
+  const p = st.player;
+  const rate = overall(p.attributes, p.archetype) >= p.potential ? TALE.capped : 1;
+  for (const [k, by] of Object.entries(learn) as [AttributeKey, number][]) {
+    const key = p.position === 'POR' && ['finishing', 'dribbling', 'tackling'].includes(k) ? 'goalkeeping' : k;
+    p.attributes[key] = clamp(p.attributes[key] + by * rate, BALANCE_CONFIG.rating.attributeMin, BALANCE_CONFIG.rating.attributeMax);
+  }
+}
 export function applyEffects(st: CareerState, effects: DramaEffects): void {
   const p = st.player;
-  const { form, money, sponsor, training, recruit: signs, mentor, energy, morale, charisma, reputation, ...relations } = effects;
+  const { form, money, sponsor, training, recruit: signs, mentor, energy, morale, charisma, reputation, learn, ...relations } = effects;
   for (const [key, by] of Object.entries(relations) as [keyof typeof relations, number][]) {
     p.relationships[key] = clamp(p.relationships[key] + by, 0, 100);
   }
@@ -67,6 +78,7 @@ export function applyEffects(st: CareerState, effects: DramaEffects): void {
   p.reputation = clamp(p.reputation + (reputation ?? 0), 0, 100);
   p.form = clamp(p.form + (form ?? 0), -1, 1);
   if (money) p.bank = Math.max(0, Math.round(p.bank + money * st.contract.weeklyWage));
+  if (learn) study(st, learn);
   if (signs) recruit(st);
   if (mentor) advise(st, mentor);
   if (training) train(st, 'tactica', 2);

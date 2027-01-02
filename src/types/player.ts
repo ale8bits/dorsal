@@ -127,6 +127,8 @@ export interface SquadPlayer {
   jersey: number;
   ovr: number;
   potential: number;
+  /** País de quien sale de una cantera; a los reales los sitúa su selección. */
+  nation?: string;
   /** Solo las figuras: el resto recibe una cara estable a partir de su id. */
   look?: { skin: number; hair: number; hairColor: number; beard?: number; build?: number; extra?: number };
 }

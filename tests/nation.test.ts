@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { managerSetup, offersView } from '../src/app/dt.ts';
 import { Game } from '../src/app/game.ts';
+import { loadCareer, serializeCareer } from '../src/persistence/migrations.ts';
 import { dt } from '../src/engine/manager/core.ts';
 import { coachable, isNation } from '../src/engine/manager/nation.ts';
 import { clubOf } from '../src/engine/career/world.ts';
@@ -66,4 +67,31 @@ test('desde un club: en verano llama una selección y aceptarla te da sus fechas
   g.dt.resign();
   assert.ok(!isNation(st) && m.offers.length > 0 && g.dt.accept(m.offers[0]!.clubId));
   screens(g);
+});
+
+test('recargar con una selección: la partida abre en cada paso y vuelve igual', () => {
+  for (const clubId of ['nat-fr', 'nat-pe']) {
+    const disk = new Map<string, string>();
+    const port = { read: (k: string) => disk.get(k) ?? null, write: (k: string, v: string) => { disk.set(k, v); return true; } };
+    let g = new Game(port as never);
+    g.startManager(managerSetup({ name: 'V M', nationId: 'pe', style: 'tiki', start: 'novato', seed: 5, aliases: false, look: { skin: 1, hair: 1, hairColor: 1, boots: 0 }, league: 'seleccion', clubId, jobless: false } as never));
+    for (let i = 0; i < 30; i++) {
+      const was = JSON.parse(serializeCareer(g.state!));
+      g = new Game(port as never);
+      assert.ok(g.resume(), `${clubId} paso ${i}: ${g.message}`);
+      const now = JSON.parse(serializeCareer(g.state!));
+      for (const s of [was, now]) { delete s.rngSteps; delete s.manager.trade.free; }
+      assert.deepEqual(now, was);
+      dt(g.state!).board = 80;
+      if (dt(g.state!).phase === 'despacho') g.dt.simulate(); else g.dt.next();
+    }
+  }
+});
+
+test('una selección que no existe sigue siendo una partida dañada', () => {
+  const raw = JSON.parse(serializeCareer(start({ clubId: 'nat-fr' }).state!));
+  raw.manager.clubId = 'nat-zz';
+  assert.ok(!loadCareer(JSON.stringify(raw)).ok);
+  raw.manager.clubId = raw.clubs.find((c: { id: string }) => !c.id.startsWith('nat-') && c.id !== raw.player.clubId).id;
+  assert.ok(!loadCareer(JSON.stringify(raw)).ok);
 });

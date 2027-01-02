@@ -5,7 +5,7 @@ import type { Rng } from '../core/rng.ts';
 import { standings } from '../career/schedule.ts';
 import { isDerby } from '../career/story.ts';
 import { clubOf } from '../career/world.ts';
-import { dt, expected, myClub, note, pct } from './core.ts';
+import { dt, expected, myClub, note, pct, standing } from './core.ts';
 import { leaveClub } from './jobs.ts';
 
 const B = MANAGER.board;
@@ -19,7 +19,7 @@ export function judgeMatch(st: CareerState, f: Fixture, neutral: boolean): void 
   const other = clubOf(st, home ? f.away : f.home);
   const [gf, ga] = home ? f.score : [f.score[1], f.score[0]];
   const sign = gf === ga ? (f.penalties ? (f.penalties === club.id ? 1 : -1) : 0) : Math.sign(gf - ga);
-  const swing = (sign + 1) / 2 - expected(club.ovr, other.ovr, neutral ? null : home);
+  const swing = (sign + 1) / 2 - expected(standing(st, club), other.ovr, neutral ? null : home);
   const derby = isDerby(f.home, f.away) ? B.derby : 1;
   m.board = pct(m.board + swing * B.match);
   m.fans = pct(m.fans + swing * B.fansMatch * derby + (Math.abs(gf - ga) >= B.rout.goals ? sign * B.rout.fans : 0));

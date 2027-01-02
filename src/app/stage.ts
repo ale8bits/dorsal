@@ -1,6 +1,7 @@
 import type { Actor, CareerState, Club, Cue, KitColors, Look, Role, SceneBeat, Script, SetId, SheetEvent, SquadPlayer, Tag, Ticker, Wear, MatchReport } from '../types/index.ts';
 import { lookOf } from '../engine/career/squads.ts';
 import { clubOf } from '../engine/career/world.ts';
+import { RETOLD } from '../data/retold.ts';
 import { clubView, kitOf } from './views.ts';
 
 /** Una voz del reparto: cómo se llama en pantalla y qué cara tiene. Sin cara, solo se oye. */
@@ -62,7 +63,23 @@ export class Stage {
     const look = (c: Club) => { const v = clubView(c); return { kit: kitOf(v), crest: v.short }; };
     this.voices = voices; this.vars = vars; this.now = look(club); this.past = look(before);
   }
-  play(script: Script, more: Record<string, string> = {}): SceneBeat[] { return script.map((c) => this.beat(c, { ...this.vars, ...more })); }
+  /** Cuántas veces has visto cada escena desde que abriste el juego. */
+  private static readonly seen = new Map<string, number>();
+  /** Una escena repetida es la misma, pero no se dice igual. */
+  private retell(script: Script): Script {
+    const out = [...script];
+    script.forEach((c, i) => {
+      const others = RETOLD.get(c.say);
+      if (!others) return;
+      const from = Stage.seen.get(c.say) ?? seedOf(`${c.say}${this.vars.year ?? ''}${this.vars.me ?? ''}`);
+      Stage.seen.set(c.say, from + 1);
+      others[(from % (others.length + 1)) - 1]?.forEach((say, k) => { if (say) out[i + k] = { ...out[i + k]!, say }; });
+    });
+    return out;
+  }
+  /** Un texto suelto, con los nombres puestos. */
+  say(text: string): string { return fill(text, this.vars); }
+  play(script: Script, more: Record<string, string> = {}): SceneBeat[] { return this.retell(script).map((c) => this.beat(c, { ...this.vars, ...more })); }
   private beat(c: Cue, v: Record<string, string>): SceneBeat {
     if (c.at) { this.at = c.at; this.mood = {}; this.holds = {}; this.old = c.before === true; this.lines = 0; }
     if (c.with) this.cast = c.with;

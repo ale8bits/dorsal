@@ -38,6 +38,7 @@ El juego es solo modo carrera: empieza a los 15 años y termina en el retiro, co
 | Europa League, Conference League y Mundial de Clubes | Hecha |
 | Día de partido (v17): ley de la ventaja, árbitros con carácter, volea y chilena, rabia al fallar, segunda camiseta, mejor del partido, mapa de tu partido, regalar la camiseta y charla del descanso (`config/matchday.ts`, `app/after.ts`, `app/halftime.ts`; captura con `node scripts/e2e.ts <carpeta> jornada`) | Hecha |
 | Tanda v27: control antes de pasar y pases al espacio que llegan (`engine/match/lead.ts`), controles que casi nunca se escapan, cámara que no pierde a tu jugador, nombres al tocar el balón (`render/names.ts`), repetición del fuera de juego en cuatro tiempos, equipos grandes arriba (`config/giants.ts`), frases nuevas de descanso (`config/halftime.ts`), gastar con animación y sonido (`main/spend.ts`), carácter de 517 jugadores (`config/characters.ts`), más entrevistas y sucesos (`data/*-more.ts`) sin repetir los recientes, «Simular 5» de cinco y selecciones para el mánager (`engine/manager/nation.ts`) | Hecha |
+| Tanda v28: 18 historias con dos decisiones y varios finales, que suben atributos (`app/tales.ts`, `data/tales*.ts`; captura con `node scripts/e2e.ts <carpeta> historias`) | Hecha |
 | El Parque (pachangas) | Sin hacer |
 
 ## Decisiones

@@ -104,7 +104,7 @@ export class DtDesk {
   /** Mientras se escribe o se arrastra: sin redibujar la pantalla. */
   input(el: HTMLInputElement): void {
     this.trade.input(el);
-    if (el.id === 'dt-name') { this.draft.name = el.value; document.querySelector('.stage h2')!.textContent = el.value || 'Sin nombre'; }
+    if (el.id === 'dt-name') { this.draft.name = el.value; document.querySelector('.stage h2')!.textContent = el.value || 'Tu entrenador'; }
     else if (el.id === 'dt-split') {
       const v = splitPreview(Number(el.dataset.pot), Number(el.value));
       document.getElementById('split-a')!.textContent = v.transfers;

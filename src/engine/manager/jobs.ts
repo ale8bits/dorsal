@@ -52,7 +52,7 @@ export function takeJob(st: CareerState, clubId: string, rng: Rng): void {
     clubId, phase: 'despacho', board: MANAGER.board.start, fans: Math.round(pct(MANAGER.board.fansStart + (club.now?.mood ?? 0) * MANAGER.board.fansNow)), ultimatum: null, offers: [], applied: [], picks: [], deals: {}, form: [], homeRun: 0, swing: null,
     money: country ? { balance: 0, transfers: 0, room: 0, scale: 0, season: {}, sheets: [] } : moneyFor(st, club),
   });
-  m.stints.push({ clubId, from: { ...st.date }, to: null, played: 0, won: 0, drawn: 0, lost: 0, titles: 0 });
+  m.stints.push({ clubId, from: { ...st.date }, to: null, played: 0, won: 0, drawn: 0, lost: 0, titles: 0, level: club.ovr });
   // De selección no hay liga propia: se sigue mirando la de tu último club.
   if (!country) st.player.clubId = clubId;
   imprint(club, { name: m.name, style: m.style });

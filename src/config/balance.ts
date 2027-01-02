@@ -160,7 +160,7 @@ export const BALANCE_CONFIG = {
       renegotiationsPerSeason: 1,
       rivalExecutionBaseChance: 0.05,
     },
-    wage: { weeklyShareOfValue: 0.0025, min: 150, max: 1_200_000 },
+    wage: { weeklyShareOfValue: 0.0025, min: 150, max: 1_200_000, /** Plenitud, rebaja de veterano y años que se dan por firmados. */ prime: 28, years: 3, veteran: { 30: 1, 33: 0.85, 36: 0.6, 41: 0.35 } as Curve },
     windows: { summer: [27, 35], winter: [1, 5] },
     deadlineDayOfferMultiplier: 1.25,
     offersPerWindow: { min: 0, max: 4 },
@@ -351,7 +351,7 @@ export const BALANCE_CONFIG = {
   /** Lo que vuelve: ecos de decisiones, promesas, amigo, mentor y clubes que dejaste. */
   memory: { echoAfter: [6, 22], diaryLimit: 40, pledge: { need: 2, matches: 5, sheets: 1 }, friend: { start: 40, talk: 14, follows: 50, passBonus: 0.14 }, exit: { loved: 62, hated: 38 }, mentor: { trust: 78, moveChance: 0.35, gap: 9, wage: 1.12, welcome: 74 } },
   /** Redes: los seguidores persiguen a la fama, `start · e^(fama · growth)`. */
-  social: { start: 120, growth: 0.135, pull: 0.03, cool: 5, feed: 9, heatLimit: 60, dropChance: 0.3, sponsorPerDecade: 0.05, ad: { base: 25, perFollower: 0.01 } },
+  social: { start: 120, /** Nadie ha tenido más en el mundo. */ ceiling: 7e8, growth: 0.135, pull: 0.03, cool: 5, feed: 9, heatLimit: 60, dropChance: 0.3, sponsorPerDecade: 0.05, ad: { base: 25, perFollower: 0.01 } },
   /** Selección: `standing` 0–100 es lo que te has ganado con ella. */
   national: { standing: 45, standingPerOvr: 12, perRating: 7, qualifyingAfter: [4, 9, 13, 20, 26] as number[],
     /** Juegan la Eurocopa; el resto, la Copa América. */

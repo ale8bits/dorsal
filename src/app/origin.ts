@@ -4,6 +4,7 @@ import { FIGURES, YOUNG_FIGURES } from '../data/figures.ts';
 import { LOOKS } from '../data/looks.ts';
 import { LEGEND_START, LEGENDS, NICKS, ORIGIN_TEXT, WHEN_TEXT } from '../data/origins.ts';
 import { lookOf } from '../engine/career/squads.ts';
+import { namesIn } from '../engine/career/locals.ts';
 import type { CareerOptions } from '../engine/career/world.ts';
 import type { ClubSeed, Figure, LeagueSeed, OriginId, Position, Rival, StartWhen } from '../types/index.ts';
 import { ARCHETYPE_OF, startOptions } from './setup.ts';
@@ -107,13 +108,18 @@ export function startView(d: Base) {
 export type StartView = ReturnType<typeof startView>;
 const JERSEYS: Record<Position, number> = { POR: 1, DFC: 4, LI: 3, LD: 2, MCD: 5, MC: 8, MCO: 10, EI: 11, ED: 7, DC: 9 };
 
+/** Quien no escribe su nombre recibe uno de su país. */
+export function anyName(nationId: string, seed: number): string {
+  const { firstNames: f, lastNames: l } = namesIn(nationId);
+  return `${f[seed % f.length]} ${l[(seed >>> 7) % l.length]}`;
+}
 /** Lo que necesita el motor para arrancar. */
 export function startSetup(d: Base, seed: number): CareerOptions {
   const v = startView(d);
   const { start: s } = d;
   const figure = s.origin === 'real' ? FIGURES[v.name] : s.origin === 'leyenda' ? YOUNG_FIGURES[v.name] : undefined;
   return {
-    name: v.name.trim() || 'Sin Nombre', nationId: v.nationId, position: v.position, archetype: ARCHETYPE_OF[v.position], jersey: v.jersey, seed, look: { ...v.look }, clubId: v.club.id, aliases: d.aliases && s.origin !== 'real',
+    name: v.name.trim() || anyName(v.nationId, seed), nationId: v.nationId, position: v.position, archetype: ARCHETYPE_OF[v.position], jersey: v.jersey, seed, look: { ...v.look }, clubId: v.club.id, aliases: d.aliases && s.origin !== 'real',
     start: { id: s.origin, when: s.when, ...(s.origin === 'propia' ? { age: s.age, ovr: s.ovr } : {}), ...('real' in v && v.real ? { real: v.real } : {}), ...(s.origin === 'leyenda' ? { age: v.age, ovr: v.ovr!, potential: LEGEND_START.potential } : {}), ...(figure ? { figure, rival: rivalOf(figure, s.origin === 'leyenda') } : {}) },
   };
 }

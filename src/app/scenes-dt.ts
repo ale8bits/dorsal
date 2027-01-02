@@ -12,9 +12,11 @@ import type { CareerState, Club, DtNote, Fixture, SceneBeat, SceneReply, Script,
 import type { Effect } from '../config/press.ts';
 import { deskView, dtReviewView, moneyView, noteText } from './dt.ts';
 import { inboxView, pressView, type MailView } from './dt-press.ts';
+import { decideBy, dtPrice, measured } from './choice.ts';
+import { DT_CHOICES } from '../data/choices.ts';
 import { drawScene, tiesOf, tieScene } from './draw.ts';
 import type { Game } from './game.ts';
-import { clubVoices, fill, lower, marginOf, moodOf, pickBy, plus, seedOf, squadVoice, Stage, tickerOf, type Scene, type Voices } from './stage.ts';
+import { clubVoices, fill, lower, marginOf, moodOf, pickBy, seedOf, squadVoice, Stage, tickerOf, type Scene, type Voices } from './stage.ts';
 
 /** Lo que se compara antes y después de cada orden. */
 export interface DtBefore { clubId: string | null; phase: string; note: DtNote | undefined; squad: SquadPlayer[]; played: Set<Fixture>; ties: Set<Fixture>; year: number }
@@ -37,16 +39,6 @@ export function voicesOf(st: CareerState, club: Club, he?: SquadPlayer, other?: 
   };
 }
 const goalOf = (st: CareerState): string => { const g = deskView(st).goals[0]; return g ? lower(g.text) : 'competir cada domingo'; };
-/** El ánimo medio del vestuario: para contar qué cambia lo que dices. */
-const teamMood = (st: CareerState): number => { const squad = myClub(st)?.squad ?? []; return squad.reduce((n, q) => n + shapeOf(dt(st), q.id).morale, 0) / Math.max(1, squad.length); };
-/** Hace algo y cuenta lo que ha cambiado. */
-export function measured(st: CareerState, act: () => void): Tag[] {
-  const m = dt(st);
-  const was = { board: m.board, fans: m.fans, fame: m.fame, team: teamMood(st) };
-  act();
-  return [...plus('Directiva', m.board - was.board), ...plus('Afición', m.fans - was.fans), ...plus('Prestigio', m.fame - was.fame), ...plus('Vestuario', teamMood(st) - was.team)];
-}
-
 function varsOf(st: CareerState, club: Club): Record<string, string> {
   const m = dt(st);
   const v: Record<string, string> = { me: m.name, club: club.identity.name, year: `${st.season.year}/${String((st.season.year + 1) % 100).padStart(2, '0')}`, style: lower(DT_STYLES[m.style].name) };
@@ -59,6 +51,9 @@ function varsOf(st: CareerState, club: Club): Record<string, string> {
     real: fill(real?.table ? T.STATE_SAY[real.tone === 'up' ? 'bien' : real.tone === 'dn' ? 'mal' : 'normal'] : T.STATE_SAY.nada, { place: real?.table ?? '' }),
   };
 }
+export { measured };
+/** Lo que se repite cada curso acaba en una decisión tuya. */
+const asked = (game: Game, scene: Scene, stage: Stage, what: keyof typeof DT_CHOICES): Scene => decideBy(scene, stage, DT_CHOICES[what], dt(game.state!).clock + game.state!.season.year, dtPrice(game));
 /** Una pregunta con tres tonos: lo que dices, lo que mueve y cómo se lo toman. */
 function toned(st: CareerState, stage: Stage, effects: Record<Tone, Effect>, say: Record<Tone, string>, back?: Record<Tone, string>): (tone: Tone) => SceneBeat[] {
   return (tone) => {
@@ -108,14 +103,14 @@ function noteScene(st: CareerState, n: DtNote, was: DtBefore, game: Game): Scene
   if (n.id === 'firmado') { const c = dt(st).trade.coming?.find((x) => x.name === n.vars.who); const q = c && clubOf(st, c.clubId).squad.find((x) => x.id === c.playerId); return q ? { big: false, beats: new Stage(club, voicesOf(st, club, q), { ...varsOf(st, club), ...n.vars }).play(T.SIGNED_AHEAD) } : null; }
   if (n.id === 'vendido' || n.id === 'sale-cedido') return he ? show(pickBy(T.SOLD, seed), { to: n.vars.club ?? '' }) : null;
   if (n.id === 'renovado') return he ? show(pickBy(T.RENEWED, seed)) : null;
-  if (n.id === 'baja') return he ? show(T.RELEASED) : null;
+  if (n.id === 'baja') return he ? asked(game, show(T.RELEASED), stage, 'baja') : null;
   if (n.id === 'sube') return he ? show(pickBy(T.RAISED, seed)) : null;
-  if (n.id === 'obras') return show(T.WORKS);
+  if (n.id === 'obras') return asked(game, show(T.WORKS), stage, 'obras');
   if (n.id === 'ayudante') {
     const voices = { ...voicesOf(st, club), ayudante: { name: n.vars.who!, look: { skin: seed % 6, hair: seed % 7, hairColor: seed % 5 }, wear: 'chandal' as const } };
     return { big: false, beats: new Stage(club, voices, { ...varsOf(st, club), who: n.vars.who!, role: noteText(st, n).split(': ').at(-1)!.replace(/\.$/, '').replace(/^./, (c) => c.toUpperCase()) }).play(pickBy(T.HIRED, seed)) };
   }
-  if (n.id === 'ultimatum') return show(T.ULTIMATUM, {}, true);
+  if (n.id === 'ultimatum') return asked(game, show(T.ULTIMATUM, {}, true), stage, 'ultimatum');
   if (n.id === 'titulo') {
     const party = toned(st, stage, SCENE_EFFECTS.party, T.TITLE_SAY);
     return { ...show(pickBy(T.TITLE_WON, seed), { competition: noteText(st, n).split(': ').at(-1)!.replace(/!$/, '') }, true), reply: (id) => { const out = party(id as Tone); game.keep(); return out; } };
@@ -199,10 +194,10 @@ export function afterDt(game: Game, was: DtBefore | null, cmd: string, arg: stri
   if (m.phase === 'cierre' && was.phase !== 'cierre' && old) {
     const v = dtReviewView(st);
     if (v?.club && v.fired) now.push({ big: true, beats: new Stage(old, voicesOf(st, old), varsOf(st, old)).play(T.FIRED) });
-    else if (v?.club) { const top = v.goals[0]; now.push({ big: true, beats: new Stage(old, voicesOf(st, old), { ...varsOf(st, old), place: String(v.position), league: v.competition }).play(T.YEAR_END[v.board < 45 ? 'mal' : top?.state === 'cumplido' && v.board >= 62 ? 'bien' : 'normal']) }); }
+    else if (v?.club) { const top = v.goals[0]; const how = v.board < 45 ? 'mal' : top?.state === 'cumplido' && v.board >= 62 ? 'bien' : 'normal'; const stage = new Stage(old, voicesOf(st, old), { ...varsOf(st, old), place: String(v.position), league: v.competition }); now.push(asked(game, { big: true, beats: stage.play(T.YEAR_END[how]) }, stage, how)); }
   }
-  if (cmd === 'dt-next' && was.phase === 'cierre' && m.clubId) { const club = myClub(st)!; now.push({ big: true, beats: new Stage(club, voicesOf(st, club), varsOf(st, club)).play(T.NEW_YEAR) }, galaOf(game)); }
-  else if (m.clubId && m.clubId === was.clubId && old && m.phase === 'despacho') now.push(tieScene(st, old.id, was.ties, new Stage(old, voicesOf(st, old), varsOf(st, old))));
+  if (cmd === 'dt-next' && was.phase === 'cierre' && m.clubId) { const club = myClub(st)!; const stage = new Stage(club, voicesOf(st, club), varsOf(st, club)); now.push(asked(game, { big: true, beats: stage.play(T.NEW_YEAR) }, stage, 'pre'), galaOf(game)); }
+  else if (m.clubId && m.clubId === was.clubId && old && m.phase === 'despacho') { const stage = new Stage(old, voicesOf(st, old), varsOf(st, old)); const tie = tieScene(st, old.id, was.ties, stage); now.push(tie && asked(game, tie, stage, 'cruce')); }
   return { now: now.filter((s) => s !== null), later };
 }
 

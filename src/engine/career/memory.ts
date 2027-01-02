@@ -1,3 +1,4 @@
+import { namesAt } from './locals.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { CareerState, Club, Memory, SquadPlayer } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
@@ -118,8 +119,7 @@ export function leaveClub(st: CareerState, from: string, to: string): void {
 }
 
 function youngster(st: CareerState, club: Club, q: SquadPlayer, rng: Rng): SquadPlayer {
-  const words = club.squad.filter((x) => x !== q).map((x) => x.name.split(' '));
-  return makeSquadPlayer(`${club.id}-${q.jersey}-${st.date.year}f`, q.position, club.baseOvr - 2, 19, st.date.year, q.jersey, { firstNames: words.map((w) => w[0]!), lastNames: words.map((w) => w.at(-1)!) }, rng);
+  return makeSquadPlayer(`${club.id}-${q.jersey}-${st.date.year}f`, q.position, club.baseOvr - 2, 19, st.date.year, q.jersey, namesAt(club, rng), rng);
 }
 /** Tu amigo ficha por tu club y ocupa el sitio del más flojo de su puesto. */
 export function recruit(st: CareerState): boolean {

@@ -1,3 +1,4 @@
+import { anyName } from './origin.ts';
 import { MANAGER } from '../config/manager.ts';
 import { CATALOG } from '../data/catalog.ts';
 import { DT_STYLES, FAMES, FITS, FLOWS, GOAL_KINDS, GOALS, NOTES, PRIORITIES } from '../data/manager.ts';
@@ -47,7 +48,7 @@ export function realView(st: CareerState, club: Club) {
   };
 }
 let preview: { key: string; st: CareerState } | null = null;
-const optionsOf = (d: DtDraft): ManagerOptions => ({ name: d.name.trim() || 'Míster', nationId: d.nationId, style: d.style, start: d.start, seed: d.seed, aliases: d.aliases, look: d.look, clubId: d.jobless ? null : d.clubId });
+const optionsOf = (d: DtDraft): ManagerOptions => ({ name: d.name.trim() || anyName(d.nationId, d.seed), nationId: d.nationId, style: d.style, start: d.start, seed: d.seed, aliases: d.aliases, look: d.look, clubId: d.jobless ? null : d.clubId });
 export const managerSetup = (d: DtDraft): ManagerOptions => { createView(d); return optionsOf(d); };
 /** Pantalla para crear al DT. El mundo que se enseña es el mismo en el que se va a jugar. */
 export function createView(d: DtDraft) {

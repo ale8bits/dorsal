@@ -1,9 +1,12 @@
 import type { SceneLevel } from '../types/index.ts';
 import { dailyDt, dailyMe, groupScene } from './daily.ts';
+import { episodeDt, episodeMe } from './episodes.ts';
 import type { Game } from './game.ts';
+import { coachNews, playerNews, snap, type Item } from './news.ts';
 import { afterMove, before, decisionScene, momentScene, myDraw, talkScene } from './scenes.ts';
 import { afterDt, beforeDt, pressRoom, urgentScene } from './scenes-dt.ts';
 import type { Scene } from './stage.ts';
+import { taleDt, taleMe } from './tales.ts';
 import { buyScene, interestScene, saleable, sellScene } from './table.ts';
 import type { GroupPlanId, TradeKind } from '../types/index.ts';
 
@@ -18,13 +21,15 @@ export class Director {
   private later: Scene[] = [];
   /** Carrera nueva: falta ver el sorteo, después de la bienvenida. */
   private gala = false;
+  /** Lo que acaba de pasarte y aún no se ha contado. */
+  private news: Item[] = [];
   constructor(game: Game) { this.game = game; }
 
   /** La que se está viendo. */
   get now(): Scene | null { return this.queue[0] ?? null; }
   /** Las decisiones y los micrófonos se viven dentro de una escena, no en una ficha. */
   get full(): boolean { return this.level === 'todas'; }
-  clear(): void { this.queue = []; this.later = []; }
+  clear(): void { this.queue = []; this.later = []; this.news = []; }
   private add(...list: (Scene | null)[]): void { for (const s of list) if (s?.beats.length && (this.full || (this.level === 'clave' && s.big))) this.queue.push(s); }
 
   /** Ejecuta una orden y apunta lo que haya que ver después. */
@@ -46,11 +51,13 @@ export class Director {
     }
     const wasDt = st?.manager ? beforeDt(st) : null;
     const was = st && !st.manager ? before(st) : null;
+    const old = st ? snap(st) : null;
     act();
     const now = game.state;
     if (!now) return;
     // Otra partida: lo de antes ya no cuenta.
     if (now !== st) { this.clear(); this.gala = !now.manager && cmd === 'start'; }
+    if (old && now === st) this.hear(now.manager ? coachNews(now, old) : playerNews(now, old), (now.manager ? now.manager.clubId : now.player.clubId) !== old.clubId);
     if (now.manager) {
       const r = afterDt(game, now === st ? wasDt : null, cmd, arg);
       const waited = cmd === 'dt-next' ? this.later.splice(0) : [];
@@ -60,11 +67,21 @@ export class Director {
       const caller = cmd === 'dt-next' && now.manager.phase === 'despacho' ? saleable(now) : undefined;
       if (caller) this.add(interestScene(game, caller));
       // Con nada mejor que contar, un rato del día a día.
-      else if (cmd === 'dt-next' && !this.now) this.add(dailyDt(game));
+      else if (cmd === 'dt-next' && !this.now) this.add(this.turn(episodeDt, taleDt) ?? dailyDt(game));
     } else if (was && now === st) {
       this.add(...afterMove(game, was, cmd, arg).now);
-      if (cmd === 'next' && !this.now && !now.pendingDecision && !momentPending(game)) this.add(dailyMe(game));
+      if (cmd === 'next' && !this.now && !now.pendingDecision && !momentPending(game)) this.add(this.turn(episodeMe, taleMe) ?? dailyMe(game));
     }
+  }
+  private hear(more: Item[], moved: boolean): void { this.news = [...(moved ? [] : this.news.filter((n) => !more.some((m) => m.id === n.id))), ...more]; }
+  /** Primero, la noticia. Si no hay, se turnan las estampas y las historias largas. */
+  private turn(episode: typeof episodeMe, tale: typeof taleMe): Scene | null {
+    const { game, news } = this;
+    this.news = news.map((n) => ({ ...n, left: n.left - 1 })).filter((n) => n.left > 0);
+    const hot = this.full ? episode(game, news, true) : null;
+    if (hot) return hot;
+    const first = Object.keys(game.state!.told ?? {}).length % 3 === 2;
+    return first ? tale(game) ?? episode(game, news, false) : episode(game, news, false) ?? tale(game);
   }
   /** Lo que la partida pide enseñar por sí sola: un momento, una charla o una decisión. */
   wake(): void {

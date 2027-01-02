@@ -70,6 +70,8 @@ export interface DtSwing { board: number; fans: number; money: Euros }
 export interface Stint {
   clubId: ClubId; from: GameDate; to: GameDate | null;
   played: number; won: number; drawn: number; lost: number; titles: number;
+  /** Nivel que el club cree tener: el que encontraste, que se ajusta poco a poco. */
+  level?: number;
   why?: 'despedido' | 'dimision' | 'otro-club';
 }
 export interface DtReview {

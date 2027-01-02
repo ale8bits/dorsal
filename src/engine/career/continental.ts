@@ -1,7 +1,8 @@
 import { hasCup } from '../../config/academy.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import type { CareerState, Fixture, Slot, SlotKind, StandingRow } from '../../types/index.ts';
-import type { Rng } from '../core/rng.ts';
+import { type Rng, streamRng } from '../core/rng.ts';
+import { leagueRounds } from './calendar.ts';
 import { libertadoresSpots } from './libertadores.ts';
 import { groupTable, grouped } from './national.ts';
 import { bracket, CONTINENTAL, knockout, roundRobin, shuffled } from './schedule.ts';
@@ -41,10 +42,12 @@ function fourGroups(rng: Rng, st: CareerState, id: string, teams: readonly strin
 
 export function openSeason(st: CareerState): void {
   const rng = draw(st, 'career');
+  // Otro orden de rivales cada curso y en cada carrera.
+  const order = streamRng(st.seed, 'career', 700_000 + st.date.year);
   const own = clubOf(st, st.player.clubId).competitionId;
   const leagues = [...new Set(st.clubs.filter(inLeague).map((c) => c.competitionId))];
   const rounds = S.calendar.filter((k) => k === 'L').length;
-  const fixtures = leagues.flatMap((id) => roundRobin(id, shuffled(rng, st.clubs.filter((c) => c.competitionId === id).map((c) => c.id)))).filter((f) => f.round <= rounds);
+  const fixtures = leagues.flatMap((id) => leagueRounds(order, id, st.clubs.filter((c) => c.competitionId === id).map((c) => c.id))).filter((f) => f.round <= rounds);
   const cup = !hasCup(own) ? [] : st.clubs.filter((c) => c.competitionId === own).sort((a, b) => b.ovr - a.ovr || a.id.localeCompare(b.id)).map((c) => c.id).slice(0, 8);
   if (cup.length && !cup.includes(st.player.clubId)) cup[7] = st.player.clubId;
   fixtures.push(...knockout('copa', 1, shuffled(rng, cup)));

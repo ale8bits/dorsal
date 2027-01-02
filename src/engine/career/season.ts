@@ -22,7 +22,9 @@ import { libertadoresSpots } from './libertadores.ts';
 import { checkPromise, offerOption, settleOption } from './bargain.ts';
 import { sumStats } from './stats.ts';
 import { closeAims, journeyOf, openAims } from './aims.ts';
-import { clubOf, draw, emptyStats, seats, makeSquadPlayer, pushLog } from './world.ts';
+import { namesAt, unused } from './locals.ts';
+import { capped, rate, syncNations } from './nations.ts';
+import { clubOf, draw, emptyStats, isNationId, seats, makeSquadPlayer, pushLog } from './world.ts';
 
 const B = BALANCE_CONFIG;
 const S = B.season;
@@ -154,12 +156,8 @@ export function promoteAndRelegate(st: CareerState, own: Club): string[] {
 /** Los demás también cumplen años: crecen, declinan y dejan paso a canteranos. */
 export function ageClubs(st: CareerState): void {
   const rng = draw(st, 'career');
-  const pool = { firstNames: [] as string[], lastNames: [] as string[] };
-  for (const c of st.clubs) for (const q of c.squad) {
-    const cut = q.name.indexOf(' ');
-    pool.firstNames.push(q.name.slice(0, cut));
-    pool.lastNames.push(q.name.slice(cut + 1));
-  }
+  const before = capped(st.clubs);
+  const taken = new Set(st.clubs.flatMap((c) => c.squad.map((q) => q.name)));
   for (const club of st.clubs) {
     if (club.competitionId === ARCHIVE) continue;
     // El tuyo, si eres quien entrena, sube y baja por lo que haces.
@@ -170,16 +168,19 @@ export function ageClubs(st: CareerState): void {
       const age = ageAt(q.birth, st.date);
       const youth = club.tier === 5 || club.parentId !== undefined;
       if (age > (club.parentId ? 21 : youth ? 18 : 33 + rng() * 4)) {
-        return makeSquadPlayer(`${club.id}-${q.jersey - 1}-${st.date.year}`, q.position, club.baseOvr - 1 + (rng() - 0.5) * 7, club.parentId ? 17 : youth ? 15 : 18 + Math.floor(rng() * 8), st.date.year, q.jersey, pool, rng);
+        const names = namesAt(club, rng);
+        const kid = makeSquadPlayer(`${club.id}-${q.jersey - 1}-${st.date.year}`, q.position, club.baseOvr - 1 + (rng() - 0.5) * 7, club.parentId ? 17 : youth ? 15 : 18 + Math.floor(rng() * 8), st.date.year, q.jersey, names, rng);
+        return { ...kid, name: unused(kid.name, names, taken, rng) };
       }
       const drift = age < 24 ? Math.min(3, (q.potential - q.ovr) * 0.4) : age < 30 ? 0.3 : -(age - 29) * 0.5;
       const pull = (club.baseOvr - q.ovr) * (q.ovr > club.baseOvr ? 0.1 : 0.25); // fichajes: el club tiende a su nivel
       return { ...q, ovr: clamp(Math.round(q.ovr + drift + pull + (rng() - 0.5) * 2), 50, 97) };
     });
-    const best = club.squad.map((q) => q.ovr).sort((a, b) => b - a).slice(0, 13);
-    club.ovr = Math.round(best.reduce((a, b) => a + b, 0) / best.length);
-    club.reputation = clamp((club.ovr - 52) * 2.5, 0, 100);
+    rate(club);
   }
+  // La selección es la misma gente que los clubes, también al cumplir años.
+  syncNations(st.clubs, st.date.year, before);
+  for (const c of st.clubs) if (isNationId(c.id)) rate(c);
 }
 
 /** Antes de colgar las botas, un último partido en tu estadio. En el barrio no hay despedida. */

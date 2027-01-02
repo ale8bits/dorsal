@@ -1,3 +1,4 @@
+import { namesAnywhere } from '../career/locals.ts';
 import { MANAGER } from '../../config/manager.ts';
 import { TRADE } from '../../config/trade.ts';
 import type { CareerState, Club, Euros, SquadPlayer, TradeState } from '../../types/index.ts';
@@ -92,8 +93,7 @@ export function freeJersey(club: Club, want: number): number {
   while (used.has(n)) n++;
   return n;
 }
-const namesOf = (st: CareerState, rng: Rng) => { const some = Array.from({ length: 24 }, () => pick(rng, pick(rng, st.clubs.filter((c) => c.squad.length > 0)).squad).name.split(' ')); return { firstNames: some.map((n) => n[0]!), lastNames: some.map((n) => n.at(-1)!) }; };
-export const newFace = (st: CareerState, id: string, position: SquadPlayer['position'], ovr: number, age: number, jersey: number, rng: Rng): SquadPlayer => makeSquadPlayer(id, position, ovr, age, st.date.year, jersey, namesOf(st, rng), rng);
+export const newFace = (st: CareerState, id: string, position: SquadPlayer['position'], ovr: number, age: number, jersey: number, rng: Rng): SquadPlayer => makeSquadPlayer(id, position, ovr, age, st.date.year, jersey, namesAnywhere(rng), rng);
 
 /** Sale de un club de la máquina, que se busca un recambio parecido. */
 export function pluck(st: CareerState, club: Club, id: string, rng: Rng): SquadPlayer {

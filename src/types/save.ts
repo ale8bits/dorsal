@@ -4,7 +4,7 @@ import type { Journey } from './journey.ts';
 import type { ClubId, Euros, GameDate, RngStream } from './common.ts';
 import type { Club } from './club.ts';
 import type { Contract, TransferOffer } from './contract.ts';
-import type { Player, StatLine } from './player.ts';
+import type { AttributeKey, Player, StatLine } from './player.ts';
 import type { Honour, RetirementSummary } from './retirement.ts';
 import type { Skills } from './skills.ts';
 import type { Social } from './social.ts';
@@ -42,6 +42,8 @@ export interface DramaEffects {
   morale?: number; energy?: number; charisma?: number; reputation?: number; form?: number;
   /** Semanas de sueldo (negativo = pagas). */
   money?: number;
+  /** Puntos de atributo que ganas para siempre. */
+  learn?: Partial<Record<AttributeKey, number>>;
   sponsor?: 1;
   training?: 1;
   /** Tu amigo ficha por tu club. */
@@ -162,6 +164,10 @@ export interface CareerState {
   heard?: string[];
   /** Lo último que te preguntaron y los últimos sucesos, para no repetir. */
   asked?: string[];
+  /** Cuándo viste la última historia con decisiones. */
+  tale?: number;
+  /** Cuándo viste cada estampa, para no repetirla pronto. */
+  told?: Record<string, number>;
   /** Mesa de negociación abierta. */
   table?: BargainTable;
   life?: Life;

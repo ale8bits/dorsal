@@ -1,3 +1,4 @@
+import { namesIn } from './locals.ts';
 import { ACADEMY as A, RESERVE, RESERVE_NAMES, RESERVES, type Reserve } from '../../config/academy.ts';
 import type { CareerState, Club, TransferOffer } from '../../types/index.ts';
 import { clamp } from '../core/math.ts';
@@ -40,8 +41,7 @@ export function openAcademy(st: CareerState, parent: Club): Club {
   const country = parent.identity.country;
   const style = RESERVES[country] ?? RESERVE;
   const league = `filial-${country.toLowerCase()}`;
-  const words = st.clubs.filter((c) => c.competitionId === parent.competitionId).flatMap((c) => c.squad).map((q) => q.name.split(' ')).filter((w) => w.length > 1);
-  const names = { firstNames: words.map((w) => w[0]!), lastNames: words.map((w) => w.slice(1).join(' ')) };
+  const names = namesIn(country);
   for (const c of st.clubs) if (c.competitionId === league) c.competitionId = ARCHIVE;
   const enter = (id: string, make: (rng: Rng) => Omit<Club, 'id' | 'competitionId' | 'tier' | 'coachName'>): void => {
     const old = st.clubs.find((c) => c.id === id);

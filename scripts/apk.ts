@@ -1,3 +1,4 @@
+import { VERSION } from '../src/config/version.ts';
 /** Mete jugable/index.html en una app de Android: jugable/Dorsal.apk. Usa el SDK de esta PC, sin descargar nada. */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
@@ -25,7 +26,7 @@ drawIcon();
 run(join(tools, 'aapt2'), 'compile', '--dir', join(app, 'res'), '-o', join(out, 'res.zip'));
 // El número de versión sube solo, para instalar encima sin perder la partida.
 run(join(tools, 'aapt2'), 'link', '-I', platform, '--manifest', join(app, 'AndroidManifest.xml'), '-A', join(out, 'assets'), '--min-sdk-version', '28', '--target-sdk-version', '34',
-  '--version-code', String(Math.floor(Date.now() / 60_000)), '--version-name', new Date().toISOString().slice(0, 10), '-o', join(out, 'base.apk'), join(out, 'res.zip'));
+  '--version-code', String(Math.floor(Date.now() / 60_000)), '--version-name', VERSION, '-o', join(out, 'base.apk'), join(out, 'res.zip'));
 run(join(jdk, 'javac'), '-encoding', 'UTF-8', '-Xlint:-options', '-nowarn', '--release', '11', '-cp', platform, '-d', join(out, 'classes'), join(app, 'src/fc/ballszn/app/Link.java'), join(app, 'src/fc/ballszn/app/MainActivity.java'));
 const classes = join(out, 'classes/fc/ballszn/app');
 java('d8.jar', 'com.android.tools.r8.D8', '--min-api', '28', '--lib', platform, '--output', out, ...readdirSync(classes).map((f) => join(classes, f)));

@@ -12,19 +12,18 @@ import { academyClubs, academyGap, missing, openAcademy, parentOf } from './acad
 import { ageAt } from '../core/calendar.ts';
 import { clamp } from '../core/math.ts';
 import { isProdigy, reachOf, zoneOf } from './homeland.ts';
-import { marketValue, releaseClause, settleClause, weeklyWage } from './market.ts';
+import { marketValue, payValue, releaseClause, settleClause, weeklyWage } from './market.ts';
 import { computeStatus } from './squads.ts';
 import { clubOf, draw, emptyStats, inLeague, pushLog, userOvr, isMinor } from './world.ts';
 
 const { market, season: S } = BALANCE_CONFIG;
 const J = JOURNEY.agent;
 
-export function userValue(st: CareerState): Euros {
-  return marketValue({
-    ovr: userOvr(st), potential: st.player.potential, age: ageAt(st.player.birth, st.date),
-    contractYearsLeft: Math.max(0, st.contract.end.year - st.date.year), form: st.player.form,
-  });
-}
+const worth = (st: CareerState) => ({
+  ovr: userOvr(st), potential: st.player.potential, age: ageAt(st.player.birth, st.date),
+  contractYearsLeft: Math.max(0, st.contract.end.year - st.date.year), form: st.player.form,
+});
+export const userValue = (st: CareerState): Euros => marketValue(worth(st));
 
 function statusAt(st: CareerState, club: Club): SquadStatus {
   const gap = userOvr(st) - club.ovr;
@@ -34,7 +33,7 @@ function statusAt(st: CareerState, club: Club): SquadStatus {
 export function draftContract(st: CareerState, club: Club, years: number, policy: ClausePolicy = 'estandar'): Contract {
   const value = userValue(st);
   const tierPay = { 1: 1.35, 2: 1.15, 3: 0.8, 4: 0.7, 5: 0.3 }[club.tier];
-  const wage = Math.round(weeklyWage(value, policy) * tierPay * wageFactor(st));
+  const wage = Math.round(weeklyWage(payValue(worth(st)), policy) * tierPay * wageFactor(st));
   return {
     kind: club.tier === 5 ? 'formativo' : 'profesional', ownerClubId: club.id, playingClubId: club.id,
     start: st.date, end: { year: st.date.year + years, week: 26 }, weeklyWage: club.tier === 5 ? BALANCE_CONFIG.career.youthWage : Math.max(market.wage.min, wage),

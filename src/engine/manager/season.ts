@@ -1,3 +1,4 @@
+import { namesAt, unused } from '../career/locals.ts';
 import { BALANCE_CONFIG } from '../../config/balance.ts';
 import { MANAGER } from '../../config/manager.ts';
 import type { CareerState, Club, Honour, MatchState } from '../../types/index.ts';
@@ -25,8 +26,8 @@ import { endLoans, part, stockFree, toFree } from './trade.ts';
 /** Cubre los huecos de la plantilla con chicos del club, en los puestos que más faltan. */
 export function fillSquad(st: CareerState, club: Club): string[] {
   const rng = dice(st);
-  const names = { firstNames: st.clubs.slice(0, 40).map((c) => pick(rng, c.squad).name.split(' ')[0]!), lastNames: st.clubs.slice(0, 40).map((c) => pick(rng, c.squad).name.split(' ').at(-1)!) };
   const added: string[] = [];
+  const taken = new Set(st.clubs.flatMap((c) => c.squad.map((q) => q.name)));
   const want = ['POR', 'POR', 'DFC', 'DFC', 'DFC', 'DFC', 'LI', 'LD', 'MCD', 'MCD', 'MC', 'MC', 'MC', 'EI', 'EI', 'ED', 'ED', 'DC', 'DC', 'DC'] as const;
   const missing = [...want] as Club['squad'][number]['position'][];
   for (const q of club.squad) { const at = missing.indexOf(q.position); if (at >= 0) missing.splice(at, 1); }
@@ -35,7 +36,9 @@ export function fillSquad(st: CareerState, club: Club): string[] {
     let jersey = 2;
     while (used.has(jersey)) jersey++;
     const age = 17 + Math.floor(rng() * 3);
+    const names = namesAt(club, rng);
     const q = makeSquadPlayer(`${club.id}-c${st.date.year}-${jersey}`, missing.shift() ?? 'MC', club.baseOvr + MANAGER.squad.filler + (rng() - 0.5) * 5, age, st.date.year, jersey, names, rng);
+    q.name = unused(q.name, names, taken, rng);
     q.potential = clamp(q.potential + Math.round(rng() * 8), q.ovr, 97);
     club.squad.push(q);
     added.push(q.name);
@@ -71,6 +74,7 @@ export function finishDt(st: CareerState): void {
     goals = structuredClone(closeGoals(st));
     // Quien llegó a mitad de curso responde solo por su parte.
     const part = Math.min(1, m.stints.at(-1)!.played / MANAGER.board.whole);
+    const failed = goals.some((g) => (g.id === 'liga' || g.id === 'grupo') && g.state === 'fallido');
     for (const g of goals) {
       const [won, lost] = MANAGER.board.goals[g.priority];
       const [up, down] = MANAGER.fameMoves.goals[g.priority];
@@ -78,11 +82,17 @@ export function finishDt(st: CareerState): void {
       const near = MANAGER.board.close;
       const hit = ok || g.id !== 'liga' ? 1 : Math.min(1, near.least + (1 - near.least) * (position - g.target - 1) / (near.share * table.length));
       m.board = pct(m.board + (ok ? won : lost) * part * hit);
-      m.fame = pct(m.fame + (ok ? up : down) * part * hit);
+      // Con la liga perdida, el resto no da nombre a nadie.
+      m.fame = pct(m.fame + (ok ? (failed ? 0 : up) : down) * part * hit);
       if (g.kind === 'aficion' || g.id === 'liga') m.fans = pct(m.fans + (ok ? 5 : -5));
     }
     // El prestigio tira hacia el del club que diriges.
-    m.fame = pct(m.fame + (club.reputation - m.fame) * MANAGER.fameMoves.pull);
+    const pull = (club.reputation - m.fame) * MANAGER.fameMoves.pull;
+    m.fame = pct(m.fame + (failed ? Math.min(0, pull) : pull));
+    if (failed && !country && position > table.length - 2) {
+      m.board = pct(m.board + MANAGER.board.sunk.board * part);
+      m.fame = pct(m.fame + MANAGER.board.sunk.fame * part);
+    }
   }
   summerMarket(st, (c) => places.get(c.id) ?? { position: 1, teams: 1 }, rng);
   st.date = { year: year + 1, week: 30 };
@@ -104,7 +114,7 @@ export function finishDt(st: CareerState): void {
   if (club) {
     // Los que se retiran ya no están; los que acaban contrato se van libres.
     const ended = club.squad.filter((q) => m.deals[q.id] && m.deals[q.id]!.until <= st.date.year);
-    leavers.push(...[...keep].filter(([id]) => !club.squad.some((q) => q.id === id)).map(([, name]) => `${name} (se retira)`));
+    leavers.push(...[...keep].filter(([id]) => !club.squad.some((q) => q.id === id)).map(([, name]) => `${name} (${country ? 'deja la selección' : 'se retira'})`));
     for (const q of ended) {
       toFree(st, part(st, q.id));
       leavers.push(q.name);
@@ -114,6 +124,8 @@ export function finishDt(st: CareerState): void {
     if (country) callUp(st, club); else signSquad(st, club);
     syncShape(st);
     resetShape(st);
+    const stint = m.stints.at(-1)!;
+    stint.level = (stint.level ?? club.ovr) + (club.ovr - (stint.level ?? club.ovr)) * (club.ovr > (stint.level ?? 0) ? 1 : MANAGER.board.adapt);
     if (!country) {
       freshCandidates(st, rng);
       leavers.push(...summerAcademy(st, rng).map((name) => `${name} (cantera)`));
